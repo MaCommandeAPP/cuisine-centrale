@@ -126,15 +126,17 @@ cd ~/Documents/cuisine-centrale
 npm run dev
 ```
 
-## 6. Récupérer une nouvelle version du code
+## 6. Après chaque mise à jour du code
+
+Arrêtez l'application (`Ctrl + C`), puis :
 
 ```bash
 cd ~/Documents/cuisine-centrale
-git pull
-npm install
-npx prisma migrate deploy
+npm run mise-a-jour
 npm run dev
 ```
+
+`npm run mise-a-jour` enchaîne les quatre étapes nécessaires : récupérer le code (`git pull`), installer les nouvelles dépendances (`npm install`), mettre à jour la base (`npx prisma migrate deploy`) et régénérer le client de base de données (`npx prisma generate`). Si vous voulez repartir des données d'exemple : `npm run db:seed` (cela efface la base).
 
 ## En cas de problème
 
@@ -143,6 +145,7 @@ npm run dev
 | `command not found: psql` | Refaites l'étape 4 de Postgres.app, puis fermez et rouvrez le Terminal |
 | `command not found: node` ou `npm` | Fermez et rouvrez le Terminal ; sinon réinstallez le .pkg de Node.js |
 | `Can't reach database server at localhost:5432` | Ouvrez Postgres.app et cliquez sur **Start** |
+| `Cannot read properties of undefined (reading 'count')` ou `findMany` | Le client de base de données n'est pas à jour : arrêtez l'application, lancez `npm run mise-a-jour`, puis `npm run dev` |
 | `role "cuisine" already exists` | La base a déjà été créée : passez à l'étape 3 |
 | `EBADENGINE` ou erreur à `npm install` | Vérifiez que `node -v` affiche bien v20 ou plus récent |
 | `password authentication failed` | Le mot de passe du fichier `.env` ne correspond pas à celui de l'étape 2 |

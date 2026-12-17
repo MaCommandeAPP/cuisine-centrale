@@ -9,7 +9,10 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "verrouillage": "tsx scripts/verrouillage.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "postinstall": "prisma generate",
+    "predev": "prisma generate",
+    "mise-a-jour": "git pull && npm install && prisma migrate deploy && prisma generate"
   },
   "author": "",
   "license": "ISC",

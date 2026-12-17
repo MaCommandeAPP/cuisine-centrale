@@ -1,45 +1,60 @@
 # Installer l'application sur un Mac
 
-Comptez environ 20 minutes la première fois. Toutes les commandes se tapent dans l'application **Terminal** (Applications > Utilitaires > Terminal), une ligne à la fois.
+Comptez environ 30 minutes la première fois. Toutes les commandes se tapent dans l'application **Terminal** (Applications > Utilitaires > Terminal), une ligne à la fois.
+
+## 0. Vérifier votre Mac
+
+Menu Pomme > **À propos de ce Mac** : il faut **macOS 11 (Big Sur) ou plus récent**. Le guide fonctionne sur les Mac Intel comme sur les Mac à puce Apple, sans Homebrew.
 
 ## 1. Installer les outils (une seule fois)
 
-### Homebrew (gestionnaire d'installation)
+### Outils de développement Apple (contient Git)
 
 ```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+xcode-select --install
 ```
 
-Suivez les instructions affichées. Sur un Mac à puce Apple (M1, M2…), exécutez aussi les deux lignes « Next steps » que Homebrew affiche à la fin.
+Une fenêtre s'ouvre : cliquez sur **Installer** et attendez la fin (quelques minutes). Si le Terminal répond « already installed », passez à la suite.
 
-### Node.js, PostgreSQL et Git
+### Node.js
+
+1. Allez sur [nodejs.org/fr/download](https://nodejs.org/fr/download).
+2. Choisissez la version **LTS 22**, système **macOS**, puis téléchargez le **programme d'installation (.pkg)** : x64 pour un Mac Intel, ARM64 pour une puce Apple.
+3. Ouvrez le fichier téléchargé et suivez l'installation.
+
+### PostgreSQL avec Postgres.app
+
+1. Téléchargez Postgres.app sur [postgresapp.com/downloads.html](https://postgresapp.com/downloads.html) (version « Universal », valable pour Intel et puce Apple).
+2. Glissez **Postgres** dans le dossier **Applications**, puis ouvrez-le.
+3. Cliquez sur **Initialize** : le serveur démarre (pastille verte).
+4. Rendez les commandes PostgreSQL disponibles dans le Terminal :
 
 ```bash
-brew install node@22 postgresql@16 git
-brew link --force node@22
-brew services start postgresql@16
+sudo mkdir -p /etc/paths.d && echo /Applications/Postgres.app/Contents/Versions/latest/bin | sudo tee /etc/paths.d/postgresapp
 ```
 
-Vérifiez :
+Le Terminal demande le mot de passe de votre session Mac (rien ne s'affiche pendant la frappe, c'est normal). **Fermez puis rouvrez le Terminal.**
+
+5. Pour que la base démarre avec le Mac : dans Postgres.app, menu **Postgres > Settings** (Réglages), cochez **Start Postgres automatically after login**.
+
+### Vérifier
 
 ```bash
-node -v     # doit afficher v22…
+node -v      # doit afficher v22…
+git --version
 psql --version
-```
-
-Si `psql` est introuvable :
-
-```bash
-echo 'export PATH="$(brew --prefix postgresql@16)/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
 ```
 
 ## 2. Créer la base de données (une seule fois)
 
+Postgres.app doit être ouvert (pastille verte).
+
 ```bash
-createuser cuisine --createdb
-psql postgres -c "ALTER USER cuisine WITH PASSWORD 'choisissez-un-mot-de-passe';"
-createdb cuisine -O cuisine
+psql -c "CREATE USER cuisine WITH PASSWORD 'choisissez-un-mot-de-passe' CREATEDB;"
+psql -c "CREATE DATABASE cuisine OWNER cuisine;"
 ```
+
+Chaque commande doit répondre `CREATE ROLE` puis `CREATE DATABASE`.
 
 ## 3. Récupérer le code
 
@@ -101,8 +116,11 @@ npm run dev
 
 | Message | Solution |
 | --- | --- |
-| `command not found: brew` | Fermez et rouvrez le Terminal, ou relancez les lignes « Next steps » de Homebrew |
-| `Can't reach database server at localhost:5432` | `brew services start postgresql@16` |
+| `command not found: psql` | Refaites l'étape 4 de Postgres.app, puis fermez et rouvrez le Terminal |
+| `command not found: node` ou `npm` | Fermez et rouvrez le Terminal ; sinon réinstallez le .pkg de Node.js |
+| `Can't reach database server at localhost:5432` | Ouvrez Postgres.app et cliquez sur **Start** |
+| `role "cuisine" already exists` | La base a déjà été créée : passez à l'étape 3 |
+| `EBADENGINE` ou erreur à `npm install` | Vérifiez que `node -v` affiche bien v20 ou plus récent |
 | `password authentication failed` | Le mot de passe du fichier `.env` ne correspond pas à celui de l'étape 2 |
 | `Port 3000 is in use` | `PORT=3001 npm run dev` puis ouvrez http://localhost:3001 |
 

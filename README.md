@@ -25,7 +25,7 @@ Guide pas à pas : [INSTALLATION-MAC.md](INSTALLATION-MAC.md).
 
 ## Installation (résumé)
 
-Prérequis : Node.js 20 ou plus, PostgreSQL.
+Prérequis : Node.js 20 ou plus (22 LTS conseillé), PostgreSQL 14 ou plus. Sur Mac Intel, Homebrew n’est plus pris en charge : voir le guide Mac (installateur Node.js + Postgres.app).
 
 ```bash
 npm install

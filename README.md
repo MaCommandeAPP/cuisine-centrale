@@ -1,0 +1,70 @@
+# Cuisine centrale : gestion des commandes
+
+Application web avec deux espaces :
+
+- **Cuisine et administration** : types de convives, fournisseurs, catalogue produits, fiches recettes avec grammages par type de convive, établissements (jours et repas servis 7j/7 midi et soir, heure limite, nombre de plats au choix, coefficient de portion), menus, commandes reçues, plan de production.
+- **Site de commande des établissements** (`/client`) : commande des quantités par plat, type de convive et texture, jusqu'à l'heure limite propre à chaque établissement.
+
+À l'heure limite, les commandes se verrouillent automatiquement. Le plan de production calcule alors :
+
+1. les portions à produire par recette, convive et texture ;
+2. les besoins en matières premières (somme des portions × grammage × coefficient de l'établissement × (1 + taux de perte)) ;
+3. les quantités à commander après déduction du stock, par fournisseur et en conditionnements ;
+4. les bons d'allotissement par établissement, dans l'ordre des tournées ;
+5. les étiquettes (allergènes, date de fabrication, DLC).
+
+## Technologies
+
+- Next.js 15 (React 19, TypeScript), rendu serveur et « server actions »
+- PostgreSQL 14 ou plus, via Prisma 6
+- Aucune autre dépendance
+
+## Installation (poste de développement)
+
+Prérequis : Node.js 20 ou plus, PostgreSQL.
+
+```bash
+npm install
+cp .env.example .env          # puis renseigner DATABASE_URL
+npx prisma migrate deploy     # crée les tables
+npm run db:seed               # facultatif : données d'exemple (efface la base !)
+npm run dev                   # http://localhost:3000
+```
+
+## Mise en production
+
+```bash
+npm ci
+npx prisma migrate deploy
+npm run build
+TZ=Europe/Paris npm start     # port 3000 par défaut (PORT=8080 pour changer)
+```
+
+Tâche planifiée de verrouillage (les pages cuisine verrouillent aussi à l'ouverture) :
+
+```cron
+*/5 * * * * cd /chemin/vers/app && npm run verrouillage >> /var/log/verrouillage.log 2>&1
+```
+
+## Organisation du code
+
+| Dossier | Contenu |
+| --- | --- |
+| `prisma/schema.prisma` | Modèle de données |
+| `prisma/seed.ts` | Données d'exemple |
+| `lib/actions.ts` | Toutes les actions d'enregistrement (formulaires) |
+| `lib/production.ts` | Verrouillage automatique, calcul de production, coût et allergènes des recettes |
+| `lib/dates.ts` | Dates de service et heures limites (heure de Paris) |
+| `lib/constantes.ts` | Allergènes, composantes, régimes, textures, types d'établissement |
+| `app/admin/*` | Écrans d'administration |
+| `app/commandes`, `app/production` | Écrans cuisine |
+| `app/client/*` | Site de commande des établissements |
+| `components/FormCommande.tsx` | Formulaire de commande (client et correction cuisine) |
+
+## Prochaines étapes prévues
+
+- Comptes et connexion (administrateur, cuisine, établissements) : pour l'instant, aucune authentification, à ne pas exposer sur Internet en l'état.
+- Envoi des e-mails (confirmation, relance des établissements sans commande).
+- Gestion des stocks (entrées, sorties automatiques à la production) et bons de commande fournisseurs.
+- Tournées et bons de livraison signés, traçabilité des lots et des températures (liaison froide).
+- Facturation mensuelle et export comptable.

@@ -1,0 +1,200 @@
+// Modèle de données de l'application cuisine centrale
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Repas {
+  MIDI
+  SOIR
+}
+
+enum StatutCommande {
+  BROUILLON
+  ENVOYEE
+  VERROUILLEE
+  EN_PRODUCTION
+  PREPAREE
+  EN_LIVRAISON
+  LIVREE
+  FACTUREE
+}
+
+// Types de convives (maternelle, adulte, personne âgée...), créés librement
+model TypeConvive {
+  id        Int     @id @default(autoincrement())
+  nom       String  @unique
+  ordre     Int     @default(0)
+  actif     Boolean @default(true)
+  grammages Grammage[]
+  etablissements EtablissementConvive[]
+  lignes    LigneCommande[]
+}
+
+model Fournisseur {
+  id          Int      @id @default(autoincrement())
+  nom         String   @unique
+  contact     String?
+  email       String?
+  telephone   String?
+  delaiJours  Int      @default(2)
+  produits    Produit[]
+}
+
+// Catalogue produits (matières premières)
+model Produit {
+  id              Int      @id @default(autoincrement())
+  nom             String   @unique
+  famille         String?
+  fournisseurId   Int?
+  fournisseur     Fournisseur? @relation(fields: [fournisseurId], references: [id])
+  uniteBase       String   @default("g")      // g, ml ou pièce : unité des grammages
+  conditionnement String?                       // ex. "carton 5 kg"
+  qteParCond      Float    @default(1000)      // quantité d'unité de base par conditionnement
+  prixCond        Float    @default(0)         // prix HT d'un conditionnement
+  allergenes      String[]
+  labels          String[]
+  origine         String?
+  stock           Float    @default(0)         // en unité de base
+  actif           Boolean  @default(true)
+  ingredients     IngredientRecette[]
+}
+
+// Fiche recette (fiche technique)
+model Recette {
+  id          Int      @id @default(autoincrement())
+  nom         String
+  composante  String   // Entrée, Plat, Garniture, Laitage, Dessert...
+  tauxPerte   Float    @default(0)   // en %, appliqué au besoin brut
+  regimes     String[] // végétarien, sans porc...
+  textures    String[] // normal, haché, mixé
+  dlcJours    Int      @default(3)
+  etapes      String?
+  cuisson     String?
+  version     Int      @default(1)
+  actif       Boolean  @default(true)
+  creeLe      DateTime @default(now())
+  majLe       DateTime @updatedAt
+  ingredients IngredientRecette[]
+  menus       PlatMenu[]
+  lignes      LigneCommande[]
+}
+
+model IngredientRecette {
+  id         Int      @id @default(autoincrement())
+  recetteId  Int
+  recette    Recette  @relation(fields: [recetteId], references: [id], onDelete: Cascade)
+  produitId  Int
+  produit    Produit  @relation(fields: [produitId], references: [id])
+  grammages  Grammage[]
+
+  @@unique([recetteId, produitId])
+}
+
+// Grammage brut par portion pour un ingrédient et un type de convive
+model Grammage {
+  id             Int               @id @default(autoincrement())
+  ingredientId   Int
+  ingredient     IngredientRecette @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  typeConviveId  Int
+  typeConvive    TypeConvive       @relation(fields: [typeConviveId], references: [id], onDelete: Cascade)
+  quantite       Float
+
+  @@unique([ingredientId, typeConviveId])
+}
+
+model Etablissement {
+  id            Int      @id @default(autoincrement())
+  nom           String   @unique
+  type          String   // École, EHPAD, Crèche, Entreprise...
+  adresse       String?
+  contact       String?
+  email         String?
+  heureLimite   String   @default("10:00") // HH:MM
+  joursAvance   Int      @default(2)       // commande verrouillée J-n à heureLimite
+  coefficient   Float    @default(1)       // ajustement des portions
+  nbChoixMax    Int      @default(2)       // nombre de plats au choix par composante
+  tournee       String?
+  actif         Boolean  @default(true)
+  services      ServiceEtablissement[]
+  convives      EtablissementConvive[]
+  commandes     Commande[]
+}
+
+// Jours et repas servis (7j/7, midi et/ou soir)
+model ServiceEtablissement {
+  id              Int           @id @default(autoincrement())
+  etablissementId Int
+  etablissement   Etablissement @relation(fields: [etablissementId], references: [id], onDelete: Cascade)
+  jour            Int           // 1 = lundi ... 7 = dimanche
+  repas           Repas
+
+  @@unique([etablissementId, jour, repas])
+}
+
+model EtablissementConvive {
+  etablissementId Int
+  etablissement   Etablissement @relation(fields: [etablissementId], references: [id], onDelete: Cascade)
+  typeConviveId   Int
+  typeConvive     TypeConvive   @relation(fields: [typeConviveId], references: [id], onDelete: Cascade)
+
+  @@id([etablissementId, typeConviveId])
+}
+
+// Menu d'un jour et d'un repas : plusieurs plats au choix par composante
+model Menu {
+  id     Int      @id @default(autoincrement())
+  date   DateTime @db.Date
+  repas  Repas
+  publie Boolean  @default(false)
+  plats  PlatMenu[]
+
+  @@unique([date, repas])
+}
+
+model PlatMenu {
+  id        Int     @id @default(autoincrement())
+  menuId    Int
+  menu      Menu    @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  recetteId Int
+  recette   Recette @relation(fields: [recetteId], references: [id])
+  composante String
+  ordre     Int     @default(0)
+
+  @@unique([menuId, recetteId])
+}
+
+model Commande {
+  id              Int            @id @default(autoincrement())
+  etablissementId Int
+  etablissement   Etablissement  @relation(fields: [etablissementId], references: [id])
+  date            DateTime       @db.Date
+  repas           Repas
+  statut          StatutCommande @default(BROUILLON)
+  envoyeeLe       DateTime?
+  verrouilleeLe   DateTime?
+  modifApresLimite Boolean       @default(false)
+  lignes          LigneCommande[]
+  creeLe          DateTime       @default(now())
+  majLe           DateTime       @updatedAt
+
+  @@unique([etablissementId, date, repas])
+}
+
+model LigneCommande {
+  id            Int         @id @default(autoincrement())
+  commandeId    Int
+  commande      Commande    @relation(fields: [commandeId], references: [id], onDelete: Cascade)
+  recetteId     Int
+  recette       Recette     @relation(fields: [recetteId], references: [id])
+  typeConviveId Int
+  typeConvive   TypeConvive @relation(fields: [typeConviveId], references: [id])
+  texture       String      @default("Normale")
+  quantite      Int
+
+  @@unique([commandeId, recetteId, typeConviveId, texture])
+}

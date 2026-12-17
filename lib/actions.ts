@@ -1,0 +1,239 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { db } from "./db";
+import { versDate, heureLimiteCommande } from "./dates";
+import type { Repas, StatutCommande } from "@prisma/client";
+
+const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const opt = (f: FormData, k: string) => txt(f, k) || null;
+const num = (f: FormData, k: string, def = 0) => {
+  const v = parseFloat(txt(f, k).replace(",", "."));
+  return Number.isFinite(v) ? v : def;
+};
+const liste = (f: FormData, k: string) => f.getAll(k).map(String).filter(Boolean);
+
+// ---------- Types de convives ----------
+export async function creerConvive(f: FormData) {
+  const nom = txt(f, "nom");
+  if (!nom) return;
+  const max = await db.typeConvive.aggregate({ _max: { ordre: true } });
+  await db.typeConvive.create({ data: { nom, ordre: (max._max.ordre ?? 0) + 1 } });
+  revalidatePath("/admin/convives");
+}
+export async function majConvive(f: FormData) {
+  await db.typeConvive.update({
+    where: { id: num(f, "id") },
+    data: { nom: txt(f, "nom"), ordre: num(f, "ordre"), actif: f.get("actif") === "on" },
+  });
+  revalidatePath("/admin/convives");
+}
+
+// ---------- Fournisseurs ----------
+export async function enregistrerFournisseur(f: FormData) {
+  const id = num(f, "id");
+  const data = { nom: txt(f, "nom"), contact: opt(f, "contact"), email: opt(f, "email"), telephone: opt(f, "telephone"), delaiJours: num(f, "delaiJours", 2) };
+  if (!data.nom) return;
+  if (id) await db.fournisseur.update({ where: { id }, data });
+  else await db.fournisseur.create({ data });
+  revalidatePath("/admin/fournisseurs");
+}
+
+// ---------- Produits ----------
+export async function enregistrerProduit(f: FormData) {
+  const id = num(f, "id");
+  const data = {
+    nom: txt(f, "nom"), famille: opt(f, "famille"), fournisseurId: num(f, "fournisseurId") || null,
+    uniteBase: txt(f, "uniteBase") || "g", conditionnement: opt(f, "conditionnement"),
+    qteParCond: num(f, "qteParCond", 1000), prixCond: num(f, "prixCond"), stock: num(f, "stock"),
+    origine: opt(f, "origine"), allergenes: liste(f, "allergenes"), labels: liste(f, "labels"),
+    actif: f.get("actif") === "on" || !id,
+  };
+  if (!data.nom) return;
+  if (id) await db.produit.update({ where: { id }, data });
+  else await db.produit.create({ data });
+  revalidatePath("/admin/produits");
+  redirect("/admin/produits");
+}
+
+// ---------- Recettes ----------
+export async function creerRecette(f: FormData) {
+  const nom = txt(f, "nom");
+  if (!nom) return;
+  const r = await db.recette.create({ data: { nom, composante: txt(f, "composante") || "Plat", textures: ["Normale"] } });
+  redirect(`/admin/recettes/${r.id}`);
+}
+export async function majRecette(f: FormData) {
+  const id = num(f, "id");
+  await db.recette.update({
+    where: { id },
+    data: {
+      nom: txt(f, "nom"), composante: txt(f, "composante"), tauxPerte: num(f, "tauxPerte"), dlcJours: num(f, "dlcJours", 3),
+      regimes: liste(f, "regimes"), textures: liste(f, "textures").length ? liste(f, "textures") : ["Normale"],
+      etapes: opt(f, "etapes"), cuisson: opt(f, "cuisson"), actif: f.get("actif") === "on",
+      version: { increment: 1 },
+    },
+  });
+  revalidatePath(`/admin/recettes/${id}`);
+}
+export async function ajouterIngredient(f: FormData) {
+  const recetteId = num(f, "recetteId");
+  const produitId = num(f, "produitId");
+  if (!produitId) return;
+  await db.ingredientRecette.upsert({ where: { recetteId_produitId: { recetteId, produitId } }, create: { recetteId, produitId }, update: {} });
+  revalidatePath(`/admin/recettes/${recetteId}`);
+}
+export async function retirerIngredient(f: FormData) {
+  const recetteId = num(f, "recetteId");
+  await db.ingredientRecette.delete({ where: { id: num(f, "ingredientId") } });
+  revalidatePath(`/admin/recettes/${recetteId}`);
+}
+// Grille de grammages : champs nommés g_<ingredientId>_<typeConviveId>
+export async function enregistrerGrammages(f: FormData) {
+  const recetteId = num(f, "recetteId");
+  const ops = [];
+  for (const [cle, valeur] of f.entries()) {
+    const m = cle.match(/^g_(\d+)_(\d+)$/);
+    if (!m) continue;
+    const ingredientId = Number(m[1]), typeConviveId = Number(m[2]);
+    const v = parseFloat(String(valeur).replace(",", "."));
+    if (String(valeur).trim() === "" || !Number.isFinite(v)) {
+      ops.push(db.grammage.deleteMany({ where: { ingredientId, typeConviveId } }));
+    } else {
+      ops.push(db.grammage.upsert({
+        where: { ingredientId_typeConviveId: { ingredientId, typeConviveId } },
+        create: { ingredientId, typeConviveId, quantite: v }, update: { quantite: v },
+      }));
+    }
+  }
+  await db.$transaction(ops);
+  await db.recette.update({ where: { id: recetteId }, data: { version: { increment: 1 } } });
+  revalidatePath(`/admin/recettes/${recetteId}`);
+}
+
+// ---------- Établissements ----------
+export async function enregistrerEtablissement(f: FormData) {
+  const id = num(f, "id");
+  const data = {
+    nom: txt(f, "nom"), type: txt(f, "type") || "Autre", adresse: opt(f, "adresse"), contact: opt(f, "contact"), email: opt(f, "email"),
+    heureLimite: txt(f, "heureLimite") || "10:00", joursAvance: num(f, "joursAvance", 2), coefficient: num(f, "coefficient", 1),
+    nbChoixMax: num(f, "nbChoixMax", 2), tournee: opt(f, "tournee"), actif: f.get("actif") === "on" || !id,
+  };
+  if (!data.nom) return;
+  const services = liste(f, "services").map((s) => { const [jour, repas] = s.split("_"); return { jour: Number(jour), repas: repas as Repas }; });
+  const convives = liste(f, "convives").map(Number);
+  let etabId = id;
+  if (id) {
+    await db.$transaction([
+      db.etablissement.update({ where: { id }, data }),
+      db.serviceEtablissement.deleteMany({ where: { etablissementId: id } }),
+      db.etablissementConvive.deleteMany({ where: { etablissementId: id } }),
+    ]);
+  } else {
+    etabId = (await db.etablissement.create({ data })).id;
+  }
+  await db.serviceEtablissement.createMany({ data: services.map((s) => ({ ...s, etablissementId: etabId })) });
+  await db.etablissementConvive.createMany({ data: convives.map((typeConviveId) => ({ typeConviveId, etablissementId: etabId })) });
+  revalidatePath("/admin/etablissements");
+  redirect("/admin/etablissements");
+}
+
+// ---------- Menus ----------
+async function menuDe(f: FormData) {
+  const date = versDate(txt(f, "date"));
+  const repas = txt(f, "repas") as Repas;
+  return db.menu.upsert({ where: { date_repas: { date, repas } }, create: { date, repas }, update: {} });
+}
+export async function ajouterPlatMenu(f: FormData) {
+  const menu = await menuDe(f);
+  const recette = await db.recette.findUnique({ where: { id: num(f, "recetteId") } });
+  if (!recette) return;
+  await db.platMenu.upsert({
+    where: { menuId_recetteId: { menuId: menu.id, recetteId: recette.id } },
+    create: { menuId: menu.id, recetteId: recette.id, composante: recette.composante }, update: {},
+  });
+  revalidatePath("/admin/menus");
+}
+export async function retirerPlatMenu(f: FormData) {
+  await db.platMenu.delete({ where: { id: num(f, "platId") } });
+  revalidatePath("/admin/menus");
+}
+export async function publierMenu(f: FormData) {
+  const menu = await menuDe(f);
+  await db.menu.update({ where: { id: menu.id }, data: { publie: f.get("publie") === "1" } });
+  revalidatePath("/admin/menus");
+}
+// Recopie les menus d'une semaine sur la suivante
+export async function dupliquerSemaine(f: FormData) {
+  const lundi = versDate(txt(f, "lundi"));
+  const fin = new Date(lundi.getTime() + 7 * 86400000);
+  const menus = await db.menu.findMany({ where: { date: { gte: lundi, lt: fin } }, include: { plats: true } });
+  for (const m of menus) {
+    const date = new Date(m.date.getTime() + 7 * 86400000);
+    const nouveau = await db.menu.upsert({ where: { date_repas: { date, repas: m.repas } }, create: { date, repas: m.repas }, update: {} });
+    for (const p of m.plats) {
+      await db.platMenu.upsert({
+        where: { menuId_recetteId: { menuId: nouveau.id, recetteId: p.recetteId } },
+        create: { menuId: nouveau.id, recetteId: p.recetteId, composante: p.composante, ordre: p.ordre }, update: {},
+      });
+    }
+  }
+  redirect(`/admin/menus?semaine=${new Date(fin).toISOString().slice(0, 10)}`);
+}
+
+// ---------- Commandes ----------
+// Quantités nommées q_<recetteId>_<typeConviveId>_<texture>
+export async function enregistrerCommande(f: FormData) {
+  const etablissementId = num(f, "etablissementId");
+  const date = versDate(txt(f, "date"));
+  const repas = txt(f, "repas") as Repas;
+  const depuisCuisine = txt(f, "origine") === "cuisine";
+  const envoyer = txt(f, "envoyer") === "1";
+  const etab = await db.etablissement.findUniqueOrThrow({ where: { id: etablissementId } });
+  const limite = heureLimiteCommande(date, etab.joursAvance, etab.heureLimite);
+  const existante = await db.commande.findUnique({ where: { etablissementId_date_repas: { etablissementId, date, repas } } });
+  const verrouillee = new Date() >= limite || (existante && !["BROUILLON", "ENVOYEE"].includes(existante.statut));
+  const retour = txt(f, "retour");
+  const erreur = (m: string) => redirect(`${retour}?erreur=${encodeURIComponent(m)}`);
+  if (verrouillee && !depuisCuisine) erreur("L'heure limite de commande est dépassée : contactez la cuisine.");
+
+  const lignes: { recetteId: number; typeConviveId: number; texture: string; quantite: number }[] = [];
+  for (const [cle, valeur] of f.entries()) {
+    const m = cle.match(/^q_(\d+)_(\d+)_(.+)$/);
+    const q = parseInt(String(valeur));
+    if (m && q > 0) lignes.push({ recetteId: Number(m[1]), typeConviveId: Number(m[2]), texture: m[3], quantite: q });
+  }
+
+  // Contrôle du nombre de plats au choix par composante
+  const menu = await db.menu.findUnique({ where: { date_repas: { date, repas } }, include: { plats: true } });
+  const parComposante = new Map<string, Set<number>>();
+  for (const l of lignes) {
+    const comp = menu?.plats.find((p) => p.recetteId === l.recetteId)?.composante ?? "?";
+    parComposante.set(comp, (parComposante.get(comp) ?? new Set()).add(l.recetteId));
+  }
+  for (const [comp, s] of parComposante) {
+    if (s.size > etab.nbChoixMax && !depuisCuisine) erreur(`Au plus ${etab.nbChoixMax} plat(s) au choix pour « ${comp} ».`);
+  }
+
+  const statut: StatutCommande = existante && !["BROUILLON", "ENVOYEE"].includes(existante.statut)
+    ? existante.statut : envoyer || existante?.statut === "ENVOYEE" ? "ENVOYEE" : "BROUILLON";
+  const commande = await db.commande.upsert({
+    where: { etablissementId_date_repas: { etablissementId, date, repas } },
+    create: { etablissementId, date, repas, statut, envoyeeLe: envoyer ? new Date() : null },
+    update: { statut, envoyeeLe: envoyer ? new Date() : undefined, modifApresLimite: verrouillee ? true : undefined },
+  });
+  await db.$transaction([
+    db.ligneCommande.deleteMany({ where: { commandeId: commande.id } }),
+    db.ligneCommande.createMany({ data: lignes.map((l) => ({ ...l, commandeId: commande.id })) }),
+  ]);
+  revalidatePath("/commandes");
+  redirect(depuisCuisine ? `/commandes?date=${txt(f, "date")}` : `/client/${etablissementId}?ok=1`);
+}
+
+export async function changerStatut(f: FormData) {
+  const ids = liste(f, "ids").map(Number);
+  await db.commande.updateMany({ where: { id: { in: ids } }, data: { statut: txt(f, "statut") as StatutCommande } });
+  revalidatePath("/commandes");
+  revalidatePath("/production");
+}

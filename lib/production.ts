@@ -1,0 +1,132 @@
+import { db } from "./db";
+import { heureLimiteCommande } from "./dates";
+import type { Repas } from "@prisma/client";
+import { COMPOSANTES } from "./constantes";
+
+const rang = (c: string) => { const i = COMPOSANTES.indexOf(c); return i < 0 ? 99 : i; };
+
+// Tâche automatique : verrouille toutes les commandes envoyées dont l'heure limite est passée.
+// Appelée à l'ouverture des pages cuisine et par le script planifié (scripts/verrouillage.ts).
+export async function verrouillerCommandesEchues(maintenant = new Date()) {
+  const ouvertes = await db.commande.findMany({
+    where: { statut: { in: ["BROUILLON", "ENVOYEE"] }, date: { gte: new Date(maintenant.getTime() - 86400000 * 1) } },
+    include: { etablissement: true },
+  });
+  let n = 0;
+  for (const c of ouvertes) {
+    const limite = heureLimiteCommande(c.date, c.etablissement.joursAvance, c.etablissement.heureLimite);
+    if (limite <= maintenant) {
+      // Une commande restée en brouillon à l'heure limite est quand même prise en compte
+      await db.commande.update({ where: { id: c.id }, data: { statut: "VERROUILLEE", verrouilleeLe: maintenant } });
+      n++;
+    }
+  }
+  return n;
+}
+
+export type LigneBesoin = {
+  produitId: number; produit: string; unite: string; fournisseur: string;
+  besoin: number; stock: number; aCommander: number; nbCond: number; conditionnement: string; cout: number;
+};
+
+export async function calculerProduction(date: Date, repas: Repas) {
+  const commandes = await db.commande.findMany({
+    where: { date, repas, statut: { not: "BROUILLON" }, lignes: { some: {} } },
+    include: {
+      etablissement: true,
+      lignes: {
+        include: {
+          typeConvive: true,
+          recette: { include: { ingredients: { include: { produit: { include: { fournisseur: true } }, grammages: true } } } },
+        },
+      },
+    },
+    orderBy: [{ etablissement: { tournee: "asc" } }, { etablissement: { nom: "asc" } }],
+  });
+  const brouillons = await db.commande.count({ where: { date, repas, statut: "BROUILLON" } });
+
+  // 1. Portions par recette, type de convive et texture
+  const portions = new Map<string, { recette: string; composante: string; convive: string; texture: string; quantite: number }>();
+  // 2. Besoins par produit
+  const besoins = new Map<number, LigneBesoin>();
+  const alertes = new Set<string>();
+
+  for (const c of commandes) {
+    for (const l of c.lignes) {
+      const cle = `${l.recetteId}|${l.typeConviveId}|${l.texture}`;
+      const p = portions.get(cle) ?? { recette: l.recette.nom, composante: l.recette.composante, convive: l.typeConvive.nom, texture: l.texture, quantite: 0 };
+      p.quantite += l.quantite;
+      portions.set(cle, p);
+
+      if (l.recette.ingredients.length === 0) alertes.add(`La recette « ${l.recette.nom} » n'a aucun ingrédient.`);
+      for (const ing of l.recette.ingredients) {
+        const g = ing.grammages.find((x) => x.typeConviveId === l.typeConviveId);
+        if (!g) {
+          alertes.add(`Grammage manquant : « ${ing.produit.nom} » dans « ${l.recette.nom} » pour ${l.typeConvive.nom}.`);
+          continue;
+        }
+        const qte = l.quantite * g.quantite * c.etablissement.coefficient * (1 + l.recette.tauxPerte / 100);
+        const pr = ing.produit;
+        const b = besoins.get(pr.id) ?? {
+          produitId: pr.id, produit: pr.nom, unite: pr.uniteBase, fournisseur: pr.fournisseur?.nom ?? "Sans fournisseur",
+          besoin: 0, stock: pr.stock, aCommander: 0, nbCond: 0, conditionnement: pr.conditionnement ?? `${pr.qteParCond} ${pr.uniteBase}`, cout: 0,
+        };
+        b.besoin += qte;
+        besoins.set(pr.id, b);
+      }
+    }
+  }
+
+  const produits = await db.produit.findMany({ where: { id: { in: [...besoins.keys()] } } });
+  for (const b of besoins.values()) {
+    const pr = produits.find((p) => p.id === b.produitId)!;
+    b.besoin = Math.round(b.besoin);
+    b.aCommander = Math.max(0, b.besoin - b.stock);
+    b.nbCond = pr.qteParCond > 0 ? Math.ceil(b.aCommander / pr.qteParCond) : 0;
+    b.cout = b.nbCond * pr.prixCond;
+  }
+
+  const listeBesoins = [...besoins.values()].sort((a, b) => a.fournisseur.localeCompare(b.fournisseur) || a.produit.localeCompare(b.produit));
+  const parFournisseur = new Map<string, LigneBesoin[]>();
+  for (const b of listeBesoins.filter((x) => x.nbCond > 0)) {
+    parFournisseur.set(b.fournisseur, [...(parFournisseur.get(b.fournisseur) ?? []), b]);
+  }
+
+  return {
+    commandes,
+    brouillons,
+    portions: [...portions.values()].sort((a, b) => rang(a.composante) - rang(b.composante) || a.recette.localeCompare(b.recette) || a.convive.localeCompare(b.convive)),
+    besoins: listeBesoins,
+    parFournisseur,
+    alertes: [...alertes],
+    totalRepas: commandes.reduce((s, c) => s + Math.max(0, ...groupeParComposante(c.lignes)), 0),
+  };
+}
+
+// Nombre de repas d'une commande = la composante la plus commandée
+function groupeParComposante(lignes: { quantite: number; recette: { composante: string } }[]) {
+  const m = new Map<string, number>();
+  for (const l of lignes) m.set(l.recette.composante, (m.get(l.recette.composante) ?? 0) + l.quantite);
+  return [...m.values()];
+}
+
+// Allergènes et coût de revient d'une recette par type de convive
+export function analyseRecette(recette: {
+  ingredients: { produit: { allergenes: string[]; qteParCond: number; prixCond: number }; grammages: { typeConviveId: number; quantite: number }[] }[];
+  tauxPerte: number;
+}, convives: { id: number }[]) {
+  const allergenes = [...new Set(recette.ingredients.flatMap((i) => i.produit.allergenes))].sort();
+  const couts: Record<number, number | null> = {};
+  for (const tc of convives) {
+    let total = 0;
+    let complet = recette.ingredients.length > 0;
+    for (const i of recette.ingredients) {
+      const g = i.grammages.find((x) => x.typeConviveId === tc.id);
+      if (!g) { complet = false; continue; }
+      const prixUnite = i.produit.qteParCond > 0 ? i.produit.prixCond / i.produit.qteParCond : 0;
+      total += g.quantite * (1 + recette.tauxPerte / 100) * prixUnite;
+    }
+    couts[tc.id] = complet ? total : null;
+  }
+  return { allergenes, couts };
+}

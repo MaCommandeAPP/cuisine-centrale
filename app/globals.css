@@ -22,7 +22,7 @@ textarea { width:100%; min-height:80px; }
 button, .bouton { font:inherit; background:var(--bleu); color:#fff; border:0; border-radius:6px; padding:7px 14px; cursor:pointer; display:inline-block; }
 button.second, .bouton.second { background:#fff; color:var(--bleu); border:1px solid var(--bleu); }
 button.danger { background:#fff; color:var(--rouge); border:1px solid var(--rouge); padding:3px 9px; font-size:13px; }
-.ligne { display:flex; gap:10px; flex-wrap:wrap; align-items:end; margin-bottom:10px; }
+.ligne { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px; }
 .champ { display:flex; flex-direction:column; gap:3px; font-size:13px; color:#374151; }
 .champ.large input, .champ.large select { min-width:260px; }
 .coches { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:14px; }
@@ -36,3 +36,6 @@ button.danger { background:#fff; color:var(--rouge); border:1px solid var(--roug
 .semaine { display:grid; grid-template-columns: repeat(7, 1fr); gap:8px; }
 .semaine .jour { background:#fff; border:1px solid var(--bord); border-radius:8px; padding:8px; font-size:13px; min-height:120px; }
 @media print { nav.menu, .no-print { display:none !important; } main { padding:0; } .carte { border:0; } .saut { page-break-before: always; } }
+.entete-client { background:#14213d; color:#fff; padding:14px 32px; display:flex; gap:16px; align-items:baseline; }
+.entete-client a { color:#fff; font-size:17px; } .entete-client .muted { color:#9fb0cf; }
+main.client { margin:0 auto; max-width:1100px; }

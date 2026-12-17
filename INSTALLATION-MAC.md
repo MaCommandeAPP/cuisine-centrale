@@ -95,6 +95,15 @@ npm run dev
 
 Ouvrez **http://localhost:3000** dans votre navigateur. Pour arrêter : `Ctrl + C` dans le Terminal.
 
+Deux espaces sont disponibles :
+
+| Espace | Adresse | Pour qui |
+| --- | --- | --- |
+| Cuisine et administration | http://localhost:3000 | Vous et l'équipe cuisine |
+| Site de commande des établissements | http://localhost:3000/client | Les clients |
+
+Sur le site client, choisissez un établissement pour commander à sa place (version de démonstration, en attendant les comptes clients). Pour qu'un établissement puisse commander, il faut côté cuisine : l'établissement créé, ses jours et repas cochés, ses types de convives cochés, et un menu **publié** pour la date voulue.
+
 Les fois suivantes, il suffit de :
 
 ```bash

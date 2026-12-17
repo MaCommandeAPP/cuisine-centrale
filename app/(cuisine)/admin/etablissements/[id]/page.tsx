@@ -1,3 +1,4 @@
+import { exigerRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { enregistrerEtablissement } from "@/lib/actions";
 import { JOURS, TYPES_ETABLISSEMENT } from "@/lib/constantes";
@@ -5,6 +6,7 @@ import { JOURS, TYPES_ETABLISSEMENT } from "@/lib/constantes";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  await exigerRole("ADMIN");
   const { id } = await params;
   const e = id === "nouveau" ? null : await db.etablissement.findUnique({ where: { id: Number(id) }, include: { services: true, convives: true } });
   const convives = await db.typeConvive.findMany({ where: { actif: true }, orderBy: { ordre: "asc" } });

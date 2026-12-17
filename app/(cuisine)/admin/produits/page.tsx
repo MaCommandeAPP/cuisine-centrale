@@ -1,9 +1,11 @@
+import { exigerRole } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  await exigerRole("ADMIN");
   const { q } = await searchParams;
   const produits = await db.produit.findMany({
     where: q ? { OR: [{ nom: { contains: q, mode: "insensitive" } }, { famille: { contains: q, mode: "insensitive" } }] } : {},
@@ -18,7 +20,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
         <form className="ligne" style={{ margin: 0 }}><input name="q" defaultValue={q} placeholder="Rechercher un produit ou une famille" /><button className="second">Rechercher</button></form>
         <Link className="bouton" href="/admin/produits/nouveau">Nouveau produit</Link>
       </div>
-      <table>
+      <div className="tableau"><table>
         <thead><tr><th>Produit</th><th>Famille</th><th>Fournisseur</th><th>Conditionnement</th><th className="n">Prix / cond.</th><th className="n">Prix / kg ou L</th><th className="n">Stock</th><th>Allergènes</th><th>Labels</th></tr></thead>
         <tbody>
           {produits.map((p) => (
@@ -35,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </>
   );
 }

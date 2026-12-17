@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
+import { exigerRole, exigerAccesEtablissement } from "./auth";
 import { versDate, heureLimiteCommande } from "./dates";
 import type { Repas, StatutCommande } from "@prisma/client";
 
@@ -16,6 +17,7 @@ const liste = (f: FormData, k: string) => f.getAll(k).map(String).filter(Boolean
 
 // ---------- Types de convives ----------
 export async function creerConvive(f: FormData) {
+  await exigerRole("ADMIN");
   const nom = txt(f, "nom");
   if (!nom) return;
   const max = await db.typeConvive.aggregate({ _max: { ordre: true } });
@@ -23,6 +25,7 @@ export async function creerConvive(f: FormData) {
   revalidatePath("/admin/convives");
 }
 export async function majConvive(f: FormData) {
+  await exigerRole("ADMIN");
   await db.typeConvive.update({
     where: { id: num(f, "id") },
     data: { nom: txt(f, "nom"), ordre: num(f, "ordre"), actif: f.get("actif") === "on" },
@@ -32,6 +35,7 @@ export async function majConvive(f: FormData) {
 
 // ---------- Fournisseurs ----------
 export async function enregistrerFournisseur(f: FormData) {
+  await exigerRole("ADMIN");
   const id = num(f, "id");
   const data = { nom: txt(f, "nom"), contact: opt(f, "contact"), email: opt(f, "email"), telephone: opt(f, "telephone"), delaiJours: num(f, "delaiJours", 2) };
   if (!data.nom) return;
@@ -42,6 +46,7 @@ export async function enregistrerFournisseur(f: FormData) {
 
 // ---------- Produits ----------
 export async function enregistrerProduit(f: FormData) {
+  await exigerRole("ADMIN");
   const id = num(f, "id");
   const data = {
     nom: txt(f, "nom"), famille: opt(f, "famille"), fournisseurId: num(f, "fournisseurId") || null,
@@ -59,12 +64,14 @@ export async function enregistrerProduit(f: FormData) {
 
 // ---------- Recettes ----------
 export async function creerRecette(f: FormData) {
+  await exigerRole("ADMIN");
   const nom = txt(f, "nom");
   if (!nom) return;
   const r = await db.recette.create({ data: { nom, composante: txt(f, "composante") || "Plat", textures: ["Normale"] } });
   redirect(`/admin/recettes/${r.id}`);
 }
 export async function majRecette(f: FormData) {
+  await exigerRole("ADMIN");
   const id = num(f, "id");
   await db.recette.update({
     where: { id },
@@ -78,6 +85,7 @@ export async function majRecette(f: FormData) {
   revalidatePath(`/admin/recettes/${id}`);
 }
 export async function ajouterIngredient(f: FormData) {
+  await exigerRole("ADMIN");
   const recetteId = num(f, "recetteId");
   const produitId = num(f, "produitId");
   if (!produitId) return;
@@ -85,12 +93,14 @@ export async function ajouterIngredient(f: FormData) {
   revalidatePath(`/admin/recettes/${recetteId}`);
 }
 export async function retirerIngredient(f: FormData) {
+  await exigerRole("ADMIN");
   const recetteId = num(f, "recetteId");
   await db.ingredientRecette.delete({ where: { id: num(f, "ingredientId") } });
   revalidatePath(`/admin/recettes/${recetteId}`);
 }
 // Grille de grammages : champs nommés g_<ingredientId>_<typeConviveId>
 export async function enregistrerGrammages(f: FormData) {
+  await exigerRole("ADMIN");
   const recetteId = num(f, "recetteId");
   const ops = [];
   for (const [cle, valeur] of f.entries()) {
@@ -114,6 +124,7 @@ export async function enregistrerGrammages(f: FormData) {
 
 // ---------- Établissements ----------
 export async function enregistrerEtablissement(f: FormData) {
+  await exigerRole("ADMIN");
   const id = num(f, "id");
   const data = {
     nom: txt(f, "nom"), type: txt(f, "type") || "Autre", adresse: opt(f, "adresse"), contact: opt(f, "contact"), email: opt(f, "email"),
@@ -146,6 +157,7 @@ async function menuDe(f: FormData) {
   return db.menu.upsert({ where: { date_repas: { date, repas } }, create: { date, repas }, update: {} });
 }
 export async function ajouterPlatMenu(f: FormData) {
+  await exigerRole("ADMIN");
   const menu = await menuDe(f);
   const recette = await db.recette.findUnique({ where: { id: num(f, "recetteId") } });
   if (!recette) return;
@@ -156,16 +168,19 @@ export async function ajouterPlatMenu(f: FormData) {
   revalidatePath("/admin/menus");
 }
 export async function retirerPlatMenu(f: FormData) {
+  await exigerRole("ADMIN");
   await db.platMenu.delete({ where: { id: num(f, "platId") } });
   revalidatePath("/admin/menus");
 }
 export async function publierMenu(f: FormData) {
+  await exigerRole("ADMIN");
   const menu = await menuDe(f);
   await db.menu.update({ where: { id: menu.id }, data: { publie: f.get("publie") === "1" } });
   revalidatePath("/admin/menus");
 }
 // Recopie les menus d'une semaine sur la suivante
 export async function dupliquerSemaine(f: FormData) {
+  await exigerRole("ADMIN");
   const lundi = versDate(txt(f, "lundi"));
   const fin = new Date(lundi.getTime() + 7 * 86400000);
   const menus = await db.menu.findMany({ where: { date: { gte: lundi, lt: fin } }, include: { plats: true } });
@@ -188,7 +203,9 @@ export async function enregistrerCommande(f: FormData) {
   const etablissementId = num(f, "etablissementId");
   const date = versDate(txt(f, "date"));
   const repas = txt(f, "repas") as Repas;
-  const depuisCuisine = txt(f, "origine") === "cuisine";
+  const u = await exigerAccesEtablissement(etablissementId);
+  // Seules l'administration et la cuisine peuvent corriger une commande après l'heure limite
+  const depuisCuisine = txt(f, "origine") === "cuisine" && u.role !== "ETABLISSEMENT";
   const envoyer = txt(f, "envoyer") === "1";
   const etab = await db.etablissement.findUniqueOrThrow({ where: { id: etablissementId } });
   const limite = heureLimiteCommande(date, etab.joursAvance, etab.heureLimite);
@@ -232,6 +249,7 @@ export async function enregistrerCommande(f: FormData) {
 }
 
 export async function changerStatut(f: FormData) {
+  await exigerRole("ADMIN", "CUISINE");
   const ids = liste(f, "ids").map(Number);
   await db.commande.updateMany({ where: { id: { in: ids } }, data: { statut: txt(f, "statut") as StatutCommande } });
   revalidatePath("/commandes");

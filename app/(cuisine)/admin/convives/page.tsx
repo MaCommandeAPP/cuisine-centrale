@@ -1,9 +1,11 @@
+import { exigerRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { creerConvive, majConvive } from "@/lib/actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
+  await exigerRole("ADMIN");
   const convives = await db.typeConvive.findMany({ orderBy: { ordre: "asc" }, include: { _count: { select: { grammages: true, etablissements: true } } } });
   return (
     <>
@@ -13,7 +15,7 @@ export default async function Page() {
         <label className="champ large">Nouveau type de convive<input name="nom" placeholder="ex. Maternelle, Adulte, Personne âgée" required /></label>
         <button>Ajouter</button>
       </form>
-      <table>
+      <div className="tableau"><table>
         <thead><tr><th>Nom</th><th className="n">Ordre</th><th>Actif</th><th className="n">Grammages saisis</th><th className="n">Établissements</th><th></th></tr></thead>
         <tbody>
           {convives.map((c) => (
@@ -32,7 +34,7 @@ export default async function Page() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </>
   );
 }

@@ -95,6 +95,21 @@ npm run dev
 
 Ouvrez **http://localhost:3000** dans votre navigateur. Pour arrêter : `Ctrl + C` dans le Terminal.
 
+### Se connecter
+
+- **Premier lancement sans données d'exemple** : la page de connexion propose de créer le compte administrateur.
+- **Avec les données d'exemple** (`npm run db:seed`) : comptes de démonstration ci-dessous.
+
+| Compte | E-mail | Mot de passe |
+| --- | --- | --- |
+| Administrateur | admin@demo.fr | demo-admin-2026 |
+| Équipe cuisine | cuisine@demo.fr | demo-cuisine-2026 |
+| École (client) | ecole@demo.fr | demo-client-2026 |
+| EHPAD (client) | ehpad@demo.fr | demo-client-2026 |
+| Entreprise (client) | entreprise@demo.fr | demo-client-2026 |
+
+Les comptes de l'équipe et des établissements se créent ensuite dans **Administration > Utilisateurs**.
+
 Deux espaces sont disponibles :
 
 | Espace | Adresse | Pour qui |
@@ -102,7 +117,7 @@ Deux espaces sont disponibles :
 | Cuisine et administration | http://localhost:3000 | Vous et l'équipe cuisine |
 | Site de commande des établissements | http://localhost:3000/client | Les clients |
 
-Sur le site client, choisissez un établissement pour commander à sa place (version de démonstration, en attendant les comptes clients). Pour qu'un établissement puisse commander, il faut côté cuisine : l'établissement créé, ses jours et repas cochés, ses types de convives cochés, et un menu **publié** pour la date voulue.
+Un compte établissement arrive directement sur ses commandes et ne voit que les siennes. Un compte administrateur peut aussi ouvrir le site client et commander pour n'importe quel établissement. Pour qu'un établissement puisse commander, il faut côté cuisine : l'établissement créé, ses jours et repas cochés, ses types de convives cochés, et un menu **publié** pour la date voulue.
 
 Les fois suivantes, il suffit de :
 
@@ -133,4 +148,4 @@ npm run dev
 | `password authentication failed` | Le mot de passe du fichier `.env` ne correspond pas à celui de l'étape 2 |
 | `Port 3000 is in use` | `PORT=3001 npm run dev` puis ouvrez http://localhost:3001 |
 
-L'application n'a pas encore de connexion par mot de passe : gardez-la sur votre Mac ou votre réseau interne tant que les comptes ne sont pas en place.
+Avant toute mise en ligne : supprimez les comptes de démonstration (ou ne lancez pas `npm run db:seed`) et servez l'application en HTTPS.

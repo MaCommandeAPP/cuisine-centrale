@@ -13,6 +13,16 @@ Application web avec deux espaces :
 4. les bons d'allotissement par établissement, dans l'ordre des tournées ;
 5. les étiquettes (allergènes, date de fabrication, DLC).
 
+## Comptes et droits
+
+| Rôle | Accès |
+| --- | --- |
+| Administrateur | Tout, dont la gestion des utilisateurs |
+| Équipe cuisine | Tableau de bord, commandes (y compris corrections après l'heure limite), plan de production |
+| Établissement | Uniquement les commandes de son établissement, jusqu'à l'heure limite |
+
+Mots de passe hachés (scrypt), sessions de 14 jours en cookie `httpOnly`, blocage de 15 minutes après 5 essais ratés. Chaque page et chaque action vérifie le rôle côté serveur. Au premier lancement (base vide), la page de connexion crée le compte administrateur.
+
 ## Technologies
 
 - Next.js 15 (React 19, TypeScript), rendu serveur et « server actions »
@@ -67,7 +77,6 @@ Tâche planifiée de verrouillage (les pages cuisine verrouillent aussi à l'ouv
 
 ## Prochaines étapes prévues
 
-- Comptes et connexion (administrateur, cuisine, établissements) : pour l'instant, aucune authentification, à ne pas exposer sur Internet en l'état.
 - Envoi des e-mails (confirmation, relance des établissements sans commande).
 - Gestion des stocks (entrées, sorties automatiques à la production) et bons de commande fournisseurs.
 - Tournées et bons de livraison signés, traçabilité des lots et des températures (liaison froide).

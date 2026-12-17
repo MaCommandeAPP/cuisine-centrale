@@ -1,3 +1,4 @@
+import { exigerRole } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { majRecette, ajouterIngredient, retirerIngredient, enregistrerGrammages } from "@/lib/actions";
@@ -7,6 +8,7 @@ import { analyseRecette } from "@/lib/production";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  await exigerRole("ADMIN");
   const { id } = await params;
   const r = await db.recette.findUnique({
     where: { id: Number(id) },

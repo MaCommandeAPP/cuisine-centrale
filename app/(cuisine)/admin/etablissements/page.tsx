@@ -1,3 +1,4 @@
+import { exigerRole } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { JOURS } from "@/lib/constantes";
@@ -5,13 +6,14 @@ import { JOURS } from "@/lib/constantes";
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
+  await exigerRole("ADMIN");
   const etabs = await db.etablissement.findMany({ orderBy: [{ tournee: "asc" }, { nom: "asc" }], include: { services: true, convives: { include: { typeConvive: true } } } });
   return (
     <>
       <h2>Établissements</h2>
       <p className="sous">Jours, repas, heure limite, convives et nombre de choix se règlent établissement par établissement.</p>
       <p><Link className="bouton" href="/admin/etablissements/nouveau">Nouvel établissement</Link></p>
-      <table>
+      <div className="tableau"><table>
         <thead><tr><th>Établissement</th><th>Type</th><th>Tournée</th><th>Services</th><th>Heure limite</th><th>Convives</th><th className="n">Coef.</th><th className="n">Choix max</th></tr></thead>
         <tbody>
           {etabs.map((e) => {
@@ -29,7 +31,7 @@ export default async function Page() {
             );
           })}
         </tbody>
-      </table>
+      </table></div>
     </>
   );
 }

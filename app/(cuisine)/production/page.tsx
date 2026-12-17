@@ -1,3 +1,4 @@
+import { exigerRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { calculerProduction, verrouillerCommandesEchues } from "@/lib/production";
 import { aujourdhuiISO, versDate, versISO, ajouterJours, formatDate } from "@/lib/dates";
@@ -12,6 +13,7 @@ const fmt = (v: number, u: string) => u === "g" && v >= 1000 ? `${(v / 1000).toL
   : u === "ml" && v >= 1000 ? `${(v / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} L` : `${v.toLocaleString("fr-FR")} ${u}`;
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string; repas?: string }> }) {
+  await exigerRole("ADMIN", "CUISINE");
   await verrouillerCommandesEchues();
   const sp = await searchParams;
   const dateISO = sp.date ?? versISO(ajouterJours(versDate(aujourdhuiISO()), 1));
@@ -37,19 +39,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       {plan.alertes.map((a) => <div key={a} className="alerte">{a}</div>)}
 
       <h3>1. Portions à produire</h3>
-      <table>
+      <div className="tableau"><table>
         <thead><tr><th>Composante</th><th>Recette</th><th>Convive</th><th>Texture</th><th className="n">Portions</th></tr></thead>
         <tbody>{plan.portions.map((p, i) => <tr key={i}><td>{p.composante}</td><td>{p.recette}</td><td>{p.convive}</td><td>{p.texture}</td><td className="n">{p.quantite.toLocaleString("fr-FR")}</td></tr>)}</tbody>
-      </table>
+      </table></div>
 
       <h3>2. Besoins en matières premières</h3>
-      <table>
+      <div className="tableau"><table>
         <thead><tr><th>Produit</th><th>Fournisseur</th><th className="n">Besoin brut</th><th className="n">Stock</th><th className="n">À commander</th><th>Conditionnement</th><th className="n">Nb</th><th className="n">Coût</th></tr></thead>
         <tbody>{plan.besoins.map((b) => (
           <tr key={b.produitId}><td>{b.produit}</td><td>{b.fournisseur}</td><td className="n">{fmt(b.besoin, b.unite)}</td><td className="n">{fmt(b.stock, b.unite)}</td>
             <td className="n">{b.aCommander > 0 ? fmt(b.aCommander, b.unite) : "—"}</td><td>{b.conditionnement}</td><td className="n">{b.nbCond || "—"}</td><td className="n">{b.cout ? eur.format(b.cout) : "—"}</td></tr>
         ))}</tbody>
-      </table>
+      </table></div>
 
       <h3>3. Commandes fournisseurs à passer</h3>
       {plan.parFournisseur.size === 0 ? <p className="muted">Le stock couvre tous les besoins.</p> : [...plan.parFournisseur].map(([f, lignes]) => (
@@ -63,12 +65,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       {plan.commandes.map((c) => (
         <div key={c.id} className="carte">
           <strong>{c.etablissement.nom}</strong> <span className="muted">{c.etablissement.tournee} · {c.etablissement.adresse}</span>
-          <table style={{ marginTop: 8 }}>
+          <div className="tableau" style={{ marginTop: 8, boxShadow: "none" }}><table>
             <thead><tr><th>Plat</th><th>Convive</th><th>Texture</th><th className="n">Portions</th><th>Prêt</th></tr></thead>
             <tbody>{[...c.lignes].sort((a, b) => rang(a.recette.composante) - rang(b.recette.composante) || a.recette.nom.localeCompare(b.recette.nom)).map((l) => (
               <tr key={l.id}><td>{l.recette.nom}</td><td>{l.typeConvive.nom}</td><td>{l.texture}</td><td className="n">{l.quantite}</td><td>☐</td></tr>
             ))}</tbody>
-          </table>
+          </table></div>
         </div>
       ))}
 

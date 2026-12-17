@@ -1,3 +1,4 @@
+import { exigerAccesEtablissement } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { aujourdhuiISO, versDate, versISO, ajouterJours, jourSemaine, formatDate, heureLimiteCommande, formatDateHeure } from "@/lib/dates";
@@ -8,6 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({ params, searchParams }: { params: Promise<{ etab: string }>; searchParams: Promise<{ ok?: string }> }) {
   const { etab: id } = await params;
   const { ok } = await searchParams;
+  await exigerAccesEtablissement(Number(id));
   const etab = await db.etablissement.findUniqueOrThrow({ where: { id: Number(id) }, include: { services: true } });
   const debut = versDate(aujourdhuiISO());
   const fin = ajouterJours(debut, 21);
@@ -24,10 +26,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   }
   return (
     <>
-      <h2>{etab.nom}</h2>
-      <p className="sous">Commandes des trois prochaines semaines · heure limite : J-{etab.joursAvance} à {etab.heureLimite}</p>
-      {ok && <div className="ok">Commande enregistrée. Un récapitulatif vous sera envoyé par e-mail.</div>}
-      <table>
+      <div className="bandeau-client">
+        <div><h2>{etab.nom}</h2><p>Vos commandes des trois prochaines semaines. Heure limite : {etab.joursAvance} jour(s) avant, à {etab.heureLimite}.</p></div>
+        <div className="chiffre-cle"><strong>{creneaux.filter(({ d, repas }) => !commandes.some((c) => versISO(c.date) === versISO(d) && c.repas === repas) && menus.some((m) => versISO(m.date) === versISO(d) && m.repas === repas) && new Date() < heureLimiteCommande(d, etab.joursAvance, etab.heureLimite)).length}</strong><span className="muted">repas à commander</span></div>
+      </div>
+      {ok && <div className="ok">Commande enregistrée.</div>}
+      <div className="tableau"><table>
         <thead><tr><th>Date</th><th>Repas</th><th>Menu</th><th>Heure limite</th><th>Commande</th><th></th></tr></thead>
         <tbody>
           {creneaux.map(({ d, repas }) => {
@@ -47,7 +51,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             );
           })}
         </tbody>
-      </table>
+      </table></div>
     </>
   );
 }

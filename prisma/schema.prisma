@@ -123,6 +123,7 @@ model Etablissement {
   services      ServiceEtablissement[]
   convives      EtablissementConvive[]
   commandes     Commande[]
+  utilisateurs  Utilisateur[]
 }
 
 // Jours et repas servis (7j/7, midi et/ou soir)
@@ -197,4 +198,32 @@ model LigneCommande {
   quantite      Int
 
   @@unique([commandeId, recetteId, typeConviveId, texture])
+}
+
+enum Role {
+  ADMIN          // gestionnaire : tout
+  CUISINE        // équipe cuisine : commandes et production
+  ETABLISSEMENT  // client : commandes de son établissement uniquement
+}
+
+model Utilisateur {
+  id              Int            @id @default(autoincrement())
+  email           String         @unique
+  nom             String
+  motDePasse      String         // empreinte scrypt
+  role            Role
+  etablissementId Int?
+  etablissement   Etablissement? @relation(fields: [etablissementId], references: [id], onDelete: Cascade)
+  actif           Boolean        @default(true)
+  derniereConnexion DateTime?
+  creeLe          DateTime       @default(now())
+  sessions        Session[]
+}
+
+model Session {
+  id            String      @id          // empreinte SHA-256 du jeton du cookie
+  utilisateurId Int
+  utilisateur   Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  expireLe      DateTime
+  creeLe        DateTime    @default(now())
 }

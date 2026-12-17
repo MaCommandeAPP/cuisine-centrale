@@ -1,3 +1,4 @@
+import { exigerRole } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { creerRecette } from "@/lib/actions";
@@ -7,6 +8,7 @@ import { analyseRecette } from "@/lib/production";
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
+  await exigerRole("ADMIN");
   const convives = await db.typeConvive.findMany({ where: { actif: true }, orderBy: { ordre: "asc" } });
   const recettes = await db.recette.findMany({
     orderBy: [{ composante: "asc" }, { nom: "asc" }],
@@ -22,7 +24,7 @@ export default async function Page() {
         <label className="champ">Composante<select name="composante">{COMPOSANTES.map((c) => <option key={c}>{c}</option>)}</select></label>
         <button>Créer la fiche</button>
       </form>
-      <table>
+      <div className="tableau"><table>
         <thead><tr><th>Recette</th><th>Composante</th><th>Allergènes</th><th>Régimes</th>{convives.map((c) => <th key={c.id} className="n">Coût {c.nom}</th>)}</tr></thead>
         <tbody>
           {recettes.map((r) => {
@@ -38,7 +40,7 @@ export default async function Page() {
             );
           })}
         </tbody>
-      </table>
+      </table></div>
     </>
   );
 }

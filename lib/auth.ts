@@ -1,0 +1,73 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { randomBytes, scrypt as _scrypt, timingSafeEqual, createHash } from "node:crypto";
+import { promisify } from "node:util";
+import { db } from "./db";
+import type { Role } from "@prisma/client";
+
+const scrypt = promisify(_scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
+export const COOKIE = "session_cuisine";
+const DUREE_JOURS = 14;
+
+export async function hacherMotDePasse(mdp: string): Promise<string> {
+  const sel = randomBytes(16);
+  const h = await scrypt(mdp, sel, 64);
+  return `scrypt$${sel.toString("hex")}$${h.toString("hex")}`;
+}
+export async function verifierMotDePasse(mdp: string, empreinte: string): Promise<boolean> {
+  const [algo, sel, h] = empreinte.split("$");
+  if (algo !== "scrypt" || !sel || !h) return false;
+  const calc = await scrypt(mdp, Buffer.from(sel, "hex"), 64);
+  const attendu = Buffer.from(h, "hex");
+  return calc.length === attendu.length && timingSafeEqual(calc, attendu);
+}
+export function motDePasseValide(mdp: string): string | null {
+  if (mdp.length < 10) return "Le mot de passe doit contenir au moins 10 caractères.";
+  return null;
+}
+
+const empreinteJeton = (jeton: string) => createHash("sha256").update(jeton).digest("hex");
+
+export async function ouvrirSession(utilisateurId: number) {
+  const jeton = randomBytes(32).toString("base64url");
+  const expireLe = new Date(Date.now() + DUREE_JOURS * 86400000);
+  await db.session.create({ data: { id: empreinteJeton(jeton), utilisateurId, expireLe } });
+  await db.utilisateur.update({ where: { id: utilisateurId }, data: { derniereConnexion: new Date() } });
+  (await cookies()).set(COOKIE, jeton, {
+    httpOnly: true, sameSite: "lax", path: "/", expires: expireLe,
+    secure: process.env.NODE_ENV === "production" && process.env.COOKIE_NON_SECURISE !== "1",
+  });
+}
+
+export async function fermerSession() {
+  const c = await cookies();
+  const jeton = c.get(COOKIE)?.value;
+  if (jeton) await db.session.deleteMany({ where: { id: empreinteJeton(jeton) } });
+  c.delete(COOKIE);
+}
+
+export type UtilisateurConnecte = { id: number; nom: string; email: string; role: Role; etablissementId: number | null };
+
+export async function utilisateurConnecte(): Promise<UtilisateurConnecte | null> {
+  const jeton = (await cookies()).get(COOKIE)?.value;
+  if (!jeton) return null;
+  const s = await db.session.findUnique({ where: { id: empreinteJeton(jeton) }, include: { utilisateur: true } });
+  if (!s || s.expireLe < new Date() || !s.utilisateur.actif) return null;
+  const u = s.utilisateur;
+  return { id: u.id, nom: u.nom, email: u.email, role: u.role, etablissementId: u.etablissementId };
+}
+
+// À appeler en tête de chaque page et de chaque action protégée
+export async function exigerRole(...roles: Role[]): Promise<UtilisateurConnecte> {
+  const u = await utilisateurConnecte();
+  if (!u) redirect("/connexion");
+  if (roles.length && !roles.includes(u.role)) redirect(u.role === "ETABLISSEMENT" ? "/client" : "/");
+  return u;
+}
+
+// Un compte établissement ne voit que son établissement ; admin et cuisine voient tout
+export async function exigerAccesEtablissement(etablissementId: number): Promise<UtilisateurConnecte> {
+  const u = await exigerRole("ADMIN", "CUISINE", "ETABLISSEMENT");
+  if (u.role === "ETABLISSEMENT" && u.etablissementId !== etablissementId) redirect("/client");
+  return u;
+}

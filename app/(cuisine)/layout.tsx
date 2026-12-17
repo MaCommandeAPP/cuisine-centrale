@@ -1,24 +1,46 @@
 import Link from "next/link";
+import LienMenu from "@/components/LienMenu";
+import { exigerRole } from "@/lib/auth";
+import { deconnexion } from "@/lib/actions-auth";
+
+export const dynamic = "force-dynamic";
+
+const LIBELLE_ROLE = { ADMIN: "Administrateur", CUISINE: "Équipe cuisine", ETABLISSEMENT: "Établissement" };
 
 // Espace cuisine et administration (menu latéral)
-export default function Layout({ children }: { children: React.ReactNode }) {
+export default async function Layout({ children }: { children: React.ReactNode }) {
+  const u = await exigerRole("ADMIN", "CUISINE");
+  const admin = u.role === "ADMIN";
   return (
     <div className="app">
       <nav className="menu">
-        <h1>Cuisine centrale</h1>
-        <Link href="/">Tableau de bord</Link>
+        <div className="marque"><div className="logo">CC</div><div><strong>Cuisine centrale</strong><span>Gestion des commandes</span></div></div>
+        <LienMenu href="/" icone="accueil">Tableau de bord</LienMenu>
         <div className="groupe">Cuisine</div>
-        <Link href="/commandes">Commandes</Link>
-        <Link href="/production">Plan de production</Link>
-        <div className="groupe">Administration</div>
-        <Link href="/admin/menus">Menus</Link>
-        <Link href="/admin/recettes">Fiches recettes</Link>
-        <Link href="/admin/produits">Catalogue produits</Link>
-        <Link href="/admin/fournisseurs">Fournisseurs</Link>
-        <Link href="/admin/convives">Types de convives</Link>
-        <Link href="/admin/etablissements">Établissements</Link>
-        <div className="groupe">Côté client</div>
-        <Link href="/client" target="_blank">Ouvrir le site de commande ↗</Link>
+        <LienMenu href="/commandes" icone="commandes">Commandes</LienMenu>
+        <LienMenu href="/production" icone="production">Plan de production</LienMenu>
+        {admin && (
+          <>
+            <div className="groupe">Administration</div>
+            <LienMenu href="/admin/menus" icone="menus">Menus</LienMenu>
+            <LienMenu href="/admin/recettes" icone="recettes">Fiches recettes</LienMenu>
+            <LienMenu href="/admin/produits" icone="produits">Catalogue produits</LienMenu>
+            <LienMenu href="/admin/fournisseurs" icone="fournisseurs">Fournisseurs</LienMenu>
+            <LienMenu href="/admin/convives" icone="convives">Types de convives</LienMenu>
+            <LienMenu href="/admin/etablissements" icone="etablissements">Établissements</LienMenu>
+            <LienMenu href="/admin/utilisateurs" icone="utilisateurs">Utilisateurs</LienMenu>
+            <div className="groupe">Côté client</div>
+            <LienMenu href="/client" icone="client" nouvelOnglet>Site de commande</LienMenu>
+          </>
+        )}
+        <div className="pied">
+          <div className="nom">{u.nom}</div>
+          <div className="role">{LIBELLE_ROLE[u.role]} · {u.email}</div>
+          <div className="actions">
+            <Link href="/compte">Mon compte</Link>
+            <form action={deconnexion}><button className="lien-bouton">Se déconnecter</button></form>
+          </div>
+        </div>
       </nav>
       <main>{children}</main>
     </div>

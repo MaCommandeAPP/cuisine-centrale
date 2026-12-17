@@ -1,11 +1,13 @@
 // Données d'exemple pour essayer l'application (à ne pas lancer en production)
 import { PrismaClient, Repas } from "@prisma/client";
+import { hacherMotDePasse } from "../lib/auth";
 import { aujourdhuiISO, versDate, ajouterJours, jourSemaine } from "../lib/dates";
 
 const db = new PrismaClient();
 
 async function main() {
   await db.$transaction([
+    db.session.deleteMany(), db.utilisateur.deleteMany(),
     db.ligneCommande.deleteMany(), db.commande.deleteMany(), db.platMenu.deleteMany(), db.menu.deleteMany(),
     db.grammage.deleteMany(), db.ingredientRecette.deleteMany(), db.recette.deleteMany(), db.produit.deleteMany(),
     db.fournisseur.deleteMany(), db.serviceEtablissement.deleteMany(), db.etablissementConvive.deleteMany(),
@@ -99,7 +101,18 @@ async function main() {
     await commander(ehpad.id, [["Plat", pa.id, 60], ["Plat", pa.id, 15, "Mixée"], ["Garniture", pa.id, 75], ["Dessert", pa.id, 75], ["Fromage / laitage", pa.id, 75], ["Plat", adu.id, 8]]);
     if (jourSemaine(date) <= 5) await commander(entreprise.id, [["Entrée", adu.id, 45], ["Plat", adu.id, 35], ["PlatV", adu.id, 10], ["Garniture", adu.id, 45], ["Dessert", adu.id, 45]]);
   }
-  console.log("Données d'exemple créées.");
+  // Comptes de démonstration (à changer avant toute mise en ligne)
+  const comptes: [string, string, "ADMIN" | "CUISINE" | "ETABLISSEMENT", number | null, string][] = [
+    ["Administrateur démo", "admin@demo.fr", "ADMIN", null, "demo-admin-2026"],
+    ["Équipe cuisine démo", "cuisine@demo.fr", "CUISINE", null, "demo-cuisine-2026"],
+    ["Directrice école", "ecole@demo.fr", "ETABLISSEMENT", ecole.id, "demo-client-2026"],
+    ["Cadre de santé EHPAD", "ehpad@demo.fr", "ETABLISSEMENT", ehpad.id, "demo-client-2026"],
+    ["Service RH Martin", "entreprise@demo.fr", "ETABLISSEMENT", entreprise.id, "demo-client-2026"],
+  ];
+  for (const [nom, email, role, etablissementId, mdp] of comptes) {
+    await db.utilisateur.create({ data: { nom, email, role, etablissementId, motDePasse: await hacherMotDePasse(mdp) } });
+  }
+  console.log("Données d'exemple créées. Comptes : admin@demo.fr / demo-admin-2026, cuisine@demo.fr / demo-cuisine-2026, ecole@demo.fr / demo-client-2026");
 }
 
 main().finally(() => db.$disconnect());

@@ -1,3 +1,4 @@
+import { exigerRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { enregistrerProduit } from "@/lib/actions";
 import { ALLERGENES, LABELS, UNITES } from "@/lib/constantes";
@@ -5,6 +6,7 @@ import { ALLERGENES, LABELS, UNITES } from "@/lib/constantes";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  await exigerRole("ADMIN");
   const { id } = await params;
   const p = id === "nouveau" ? null : await db.produit.findUnique({ where: { id: Number(id) } });
   const fournisseurs = await db.fournisseur.findMany({ orderBy: { nom: "asc" } });

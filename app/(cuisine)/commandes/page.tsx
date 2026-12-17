@@ -1,3 +1,4 @@
+import { exigerRole } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { changerStatut } from "@/lib/actions";
@@ -8,6 +9,7 @@ import { LIBELLE_STATUT } from "@/lib/constantes";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
+  await exigerRole("ADMIN", "CUISINE");
   await verrouillerCommandesEchues();
   const { date: q } = await searchParams;
   const date = versDate(q ?? versISO(ajouterJours(versDate(aujourdhuiISO()), 1)));
@@ -32,7 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
             <h3>{repas === "MIDI" ? "Midi" : "Soir"} · {cmds.filter((c) => c.statut !== "BROUILLON").length} / {attendus.length} commandes reçues
               {" "}<Link href={`/production?date=${versISO(date)}&repas=${repas}`} style={{ fontSize: 14, fontWeight: 400 }}>Voir le plan de production</Link></h3>
             <form action={changerStatut}>
-              <table>
+              <div className="tableau"><table>
                 <thead><tr><th></th><th>Établissement</th><th>Tournée</th><th>Heure limite</th><th>Statut</th><th className="n">Portions</th><th></th></tr></thead>
                 <tbody>
                   {attendus.map((e) => {
@@ -51,7 +53,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
                     );
                   })}
                 </tbody>
-              </table>
+              </table></div>
               <p className="ligne">
                 <select name="statut" defaultValue="EN_PRODUCTION">{Object.entries(LIBELLE_STATUT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
                 <button className="second">Changer le statut des commandes cochées</button>

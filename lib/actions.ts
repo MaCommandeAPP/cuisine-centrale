@@ -255,3 +255,34 @@ export async function changerStatut(f: FormData) {
   revalidatePath("/commandes");
   revalidatePath("/production");
 }
+
+// ---------- Plans de production enregistrés ----------
+export async function enregistrerPlan(f: FormData) {
+  const u = await exigerRole("ADMIN", "CUISINE");
+  const { instantaneProduction } = await import("./production");
+  const dateISO = txt(f, "date");
+  const date = versDate(dateISO);
+  const repas = txt(f, "repas") as Repas;
+  const p = await instantaneProduction(date, repas);
+  const der = await db.planProduction.aggregate({ where: { date, repas }, _max: { version: true } });
+  const plan = await db.planProduction.create({
+    data: {
+      date, repas, version: (der._max.version ?? 0) + 1, commentaire: txt(f, "commentaire") || null,
+      totalRepas: p.totalRepas, coutAchats: p.coutAchats, donnees: p as unknown as object, auteurId: u.id,
+    },
+  });
+  revalidatePath("/production/historique");
+  redirect(`/production/historique/${plan.id}?enregistre=1`);
+}
+
+// ---------- Paramètres de la cuisine ----------
+export async function enregistrerParametres(f: FormData) {
+  await exigerRole("ADMIN");
+  const data = {
+    nomCuisine: txt(f, "nomCuisine") || "Cuisine centrale", adresse: opt(f, "adresse"), telephone: opt(f, "telephone"),
+    numeroAgrement: opt(f, "numeroAgrement"), conservation: txt(f, "conservation") || "À conserver entre 0 et 3 °C",
+    mentionEtiquette: opt(f, "mentionEtiquette"),
+  };
+  await db.parametres.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
+  redirect("/admin/parametres?ok=1");
+}

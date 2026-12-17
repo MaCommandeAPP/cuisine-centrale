@@ -7,7 +7,7 @@ const db = new PrismaClient();
 
 async function main() {
   await db.$transaction([
-    db.session.deleteMany(), db.utilisateur.deleteMany(),
+    db.planProduction.deleteMany(), db.session.deleteMany(), db.utilisateur.deleteMany(),
     db.ligneCommande.deleteMany(), db.commande.deleteMany(), db.platMenu.deleteMany(), db.menu.deleteMany(),
     db.grammage.deleteMany(), db.ingredientRecette.deleteMany(), db.recette.deleteMany(), db.produit.deleteMany(),
     db.fournisseur.deleteMany(), db.serviceEtablissement.deleteMany(), db.etablissementConvive.deleteMany(),
@@ -101,6 +101,11 @@ async function main() {
     await commander(ehpad.id, [["Plat", pa.id, 60], ["Plat", pa.id, 15, "Mixée"], ["Garniture", pa.id, 75], ["Dessert", pa.id, 75], ["Fromage / laitage", pa.id, 75], ["Plat", adu.id, 8]]);
     if (jourSemaine(date) <= 5) await commander(entreprise.id, [["Entrée", adu.id, 45], ["Plat", adu.id, 35], ["PlatV", adu.id, 10], ["Garniture", adu.id, 45], ["Dessert", adu.id, 45]]);
   }
+  await db.parametres.upsert({
+    where: { id: 1 }, update: {},
+    create: { id: 1, nomCuisine: "Cuisine centrale (démo)", adresse: "Adresse à compléter", numeroAgrement: "FR 00.000.000 CE", mentionEtiquette: "Remettre en température à cœur à 63 °C minimum" },
+  });
+
   // Comptes de démonstration (à changer avant toute mise en ligne)
   const comptes: [string, string, "ADMIN" | "CUISINE" | "ETABLISSEMENT", number | null, string][] = [
     ["Administrateur démo", "admin@demo.fr", "ADMIN", null, "demo-admin-2026"],

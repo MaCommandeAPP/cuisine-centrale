@@ -124,3 +124,33 @@ main.client { margin:0 auto; max-width:1120px; padding:32px 24px 56px; }
 
 /* ===== Impression ===== */
 @media print { nav.menu, .no-print, .entete-client { display:none !important; } main { padding:0; } .carte, .tableau { border:0; box-shadow:none; } .saut { page-break-before: always; } body { background:#fff; } }
+
+/* ===== Onglets ===== */
+.onglets { display:flex; gap:4px; border-bottom:1px solid var(--bord); margin:8px 0 18px; overflow-x:auto; }
+.onglets button { background:none; border:0; border-bottom:2px solid transparent; border-radius:0; color:var(--texte-2); padding:10px 14px; font-weight:600; margin-bottom:-1px; }
+.onglets button:hover { background:none; color:var(--texte); }
+.onglets button.actif { color:var(--primaire-fonce); border-bottom-color:var(--primaire); }
+.onglets .compte { background:#eef1f4; color:var(--texte-2); border-radius:999px; padding:0 7px; font-size:11.5px; margin-left:6px; }
+.onglets button.actif .compte { background:var(--primaire-clair); color:var(--primaire-fonce); }
+.panneau { display:none; } .panneau.visible { display:block; }
+.titre-impression { display:none; }
+
+/* ===== Étiquettes ===== */
+.planche-etiquettes { display:grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap:12px; }
+.etiquette { background:#fff; border:1px solid #c9cfd6; border-radius:8px; padding:12px 14px; font-size:12.5px; display:flex; flex-direction:column; gap:8px; break-inside:avoid; }
+.etq-haut { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+.etq-plat { font-weight:700; font-size:15px; line-height:1.2; }
+.etq-dest { color:var(--texte-2); margin-top:2px; }
+.estampille { flex-shrink:0; border:2px solid #111; border-radius:50%; width:116px; height:58px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:700; font-size:10px; line-height:1.25; text-align:center; color:#111; white-space:nowrap; padding:0 6px; }
+.etq-grille { display:grid; grid-template-columns: auto auto auto 1fr; gap:6px 14px; border-top:1px solid var(--bord); border-bottom:1px solid var(--bord); padding:6px 0; }
+.etq-grille span { display:block; font-size:10.5px; color:var(--texte-3); text-transform:uppercase; letter-spacing:.04em; }
+.etq-grille strong { font-size:12.5px; white-space:nowrap; }
+.etq-allerg strong { color:var(--rouge); }
+.etq-bas { font-size:11px; color:var(--texte-2); }
+
+@media print {
+  .panneau { display:block !important; page-break-before: always; } .panneau:first-of-type { page-break-before: auto; }
+  .titre-impression { display:block; }
+  .planche-etiquettes { grid-template-columns: repeat(2, 1fr); gap:6mm; }
+  .bon { page-break-inside: avoid; }
+}

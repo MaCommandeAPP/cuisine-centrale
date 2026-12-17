@@ -130,3 +130,50 @@ export function analyseRecette(recette: {
   }
   return { allergenes, couts };
 }
+
+// ---------- Plan sous forme de données simples (affichage, impression, enregistrement) ----------
+export type Instantane = {
+  dateISO: string; repas: Repas; totalRepas: number; nbEtablissements: number; brouillons: number; alertes: string[];
+  portions: { recette: string; composante: string; convive: string; texture: string; quantite: number }[];
+  besoins: LigneBesoin[];
+  fournisseurs: { nom: string; total: number; lignes: { produit: string; nbCond: number; conditionnement: string; cout: number }[] }[];
+  allotissement: { etablissement: string; tournee: string | null; adresse: string | null; lignes: { plat: string; composante: string; convive: string; texture: string; quantite: number }[] }[];
+  etiquettes: { plat: string; etablissement: string; convive: string; texture: string; quantite: number; allergenes: string[]; fabrication: string; dlc: string; lot?: string; regimes?: string[] }[];
+  coutAchats: number;
+  cuisine?: { nom: string; adresse: string | null; telephone: string | null; agrement: string | null; conservation: string; mention: string | null };
+};
+
+export async function instantaneProduction(date: Date, repas: Repas): Promise<Instantane> {
+  const plan = await calculerProduction(date, repas);
+  const recettes = await db.recette.findMany({
+    where: { id: { in: plan.commandes.flatMap((c) => c.lignes.map((l) => l.recetteId)) } },
+    include: { ingredients: { include: { produit: true } } },
+  });
+  const prm = (await db.parametres.findUnique({ where: { id: 1 } })) ?? { nomCuisine: "Cuisine centrale", adresse: null, telephone: null, numeroAgrement: null, conservation: "À conserver entre 0 et 3 °C", mentionEtiquette: null };
+  const fab = new Date(date.getTime() - 86400000);
+  const jour = (n: number) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC" }).format(new Date(date.getTime() + n * 86400000));
+  const fournisseurs = [...plan.parFournisseur].map(([nom, lignes]) => ({
+    nom, total: lignes.reduce((s, l) => s + l.cout, 0),
+    lignes: lignes.map((l) => ({ produit: l.produit, nbCond: l.nbCond, conditionnement: l.conditionnement, cout: l.cout })),
+  }));
+  return {
+    dateISO: date.toISOString().slice(0, 10), repas, totalRepas: plan.totalRepas, nbEtablissements: plan.commandes.length,
+    brouillons: plan.brouillons, alertes: plan.alertes, portions: plan.portions, besoins: plan.besoins, fournisseurs,
+    coutAchats: fournisseurs.reduce((s, f) => s + f.total, 0),
+    cuisine: { nom: prm.nomCuisine, adresse: prm.adresse, telephone: prm.telephone, agrement: prm.numeroAgrement, conservation: prm.conservation, mention: prm.mentionEtiquette },
+    allotissement: plan.commandes.map((c) => ({
+      etablissement: c.etablissement.nom, tournee: c.etablissement.tournee, adresse: c.etablissement.adresse,
+      lignes: [...c.lignes].sort((a, b) => rang(a.recette.composante) - rang(b.recette.composante) || a.recette.nom.localeCompare(b.recette.nom))
+        .map((l) => ({ plat: l.recette.nom, composante: l.recette.composante, convive: l.typeConvive.nom, texture: l.texture, quantite: l.quantite })),
+    })),
+    etiquettes: plan.commandes.flatMap((c) => c.lignes.map((l) => {
+      const r = recettes.find((x) => x.id === l.recetteId)!;
+      return {
+        plat: r.nom, etablissement: c.etablissement.nom, convive: l.typeConvive.nom, texture: l.texture, quantite: l.quantite,
+        allergenes: [...new Set(r.ingredients.flatMap((i) => i.produit.allergenes))].sort(), fabrication: jour(-1), dlc: jour(r.dlcJours - 1),
+        // Numéro de lot : date de fabrication + recette (traçabilité vers la fiche et le plan enregistré)
+        lot: `L${fab.toISOString().slice(2, 10).replace(/-/g, "")}-${String(r.id).padStart(3, "0")}`, regimes: r.regimes,
+      };
+    })),
+  };
+}

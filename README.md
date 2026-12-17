@@ -11,7 +11,9 @@ Application web avec deux espaces :
 2. les besoins en matières premières (somme des portions × grammage × coefficient de l'établissement × (1 + taux de perte)) ;
 3. les quantités à commander après déduction du stock, par fournisseur et en conditionnements ;
 4. les bons d'allotissement par établissement, dans l'ordre des tournées ;
-5. les étiquettes (allergènes, date de fabrication, DLC).
+5. les étiquettes (estampille avec numéro d'agrément, lot, allergènes, date de fabrication, DLC).
+
+Le plan s'affiche en onglets et peut être **enregistré** : il est figé tel quel (versions successives conservées) et reste consultable et imprimable dans « Plans enregistrés », même si les recettes ou les commandes changent ensuite. Le numéro d'agrément et les mentions d'étiquette se règlent dans Administration > Paramètres.
 
 ## Comptes et droits
 

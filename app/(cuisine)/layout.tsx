@@ -19,6 +19,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         <div className="groupe">Cuisine</div>
         <LienMenu href="/commandes" icone="commandes">Commandes</LienMenu>
         <LienMenu href="/production" icone="production">Plan de production</LienMenu>
+        <LienMenu href="/production/historique" icone="historique">Plans enregistrés</LienMenu>
         {admin && (
           <>
             <div className="groupe">Administration</div>
@@ -29,6 +30,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
             <LienMenu href="/admin/convives" icone="convives">Types de convives</LienMenu>
             <LienMenu href="/admin/etablissements" icone="etablissements">Établissements</LienMenu>
             <LienMenu href="/admin/utilisateurs" icone="utilisateurs">Utilisateurs</LienMenu>
+            <LienMenu href="/admin/parametres" icone="parametres">Paramètres</LienMenu>
             <div className="groupe">Côté client</div>
             <LienMenu href="/client" icone="client" nouvelOnglet>Site de commande</LienMenu>
           </>

@@ -218,6 +218,7 @@ model Utilisateur {
   derniereConnexion DateTime?
   creeLe          DateTime       @default(now())
   sessions        Session[]
+  plans           PlanProduction[]
 }
 
 model Session {
@@ -226,4 +227,33 @@ model Session {
   utilisateur   Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
   expireLe      DateTime
   creeLe        DateTime    @default(now())
+}
+
+// Plan de production figé au moment de l'enregistrement, consultable plus tard
+model PlanProduction {
+  id          Int          @id @default(autoincrement())
+  date        DateTime     @db.Date
+  repas       Repas
+  version     Int
+  commentaire String?
+  totalRepas  Int
+  coutAchats  Float
+  donnees     Json         // copie complète du plan calculé
+  auteurId    Int?
+  auteur      Utilisateur? @relation(fields: [auteurId], references: [id], onDelete: SetNull)
+  creeLe      DateTime     @default(now())
+
+  @@unique([date, repas, version])
+  @@index([date])
+}
+
+// Paramètres de la cuisine centrale (une seule ligne, id = 1)
+model Parametres {
+  id               Int     @id @default(1)
+  nomCuisine       String  @default("Cuisine centrale")
+  adresse          String?
+  telephone        String?
+  numeroAgrement   String? // ex. FR 75.056.001 CE
+  conservation     String  @default("À conserver entre 0 et 3 °C")
+  mentionEtiquette String? // mention libre en bas d'étiquette
 }

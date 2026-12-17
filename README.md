@@ -19,7 +19,11 @@ Application web avec deux espaces :
 - PostgreSQL 14 ou plus, via Prisma 6
 - Aucune autre dépendance
 
-## Installation (poste de développement)
+## Installation sur Mac
+
+Guide pas à pas : [INSTALLATION-MAC.md](INSTALLATION-MAC.md).
+
+## Installation (résumé)
 
 Prérequis : Node.js 20 ou plus, PostgreSQL.
 

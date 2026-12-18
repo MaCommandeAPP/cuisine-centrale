@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 const fmt = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC" });
 const nombre = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 
-export default async function Page({ params, searchParams }: { params: Promise<{ site: string; id: string }>; searchParams: Promise<{ erreur?: string; ok?: string; emise?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ site: string; id: string }>; searchParams: Promise<{ erreur?: string; ok?: string; emise?: string; generee?: string }> }) {
   const { site: sid, id } = await params;
   const { site } = await exigerSiteGestion(Number(sid) || 0);
   const sp = await searchParams;
@@ -41,6 +41,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </div>
         {sp.erreur && <div className="erreur">{sp.erreur}</div>}
         {sp.ok && <div className="ok">Enregistré.</div>}
+        {sp.generee && <div className="ok">Brouillon préparé d&apos;après les effectifs du mois. Vérifiez-le, puis cliquez sur « Émettre la facture ».</div>}
         {sp.emise && <div className="ok">{titre} émis{f.type === "AVOIR" ? "" : "e"} sous le numéro {f.numero}. Elle compte désormais dans les ventes et la TVA collectée.</div>}
 
         {brouillon && (

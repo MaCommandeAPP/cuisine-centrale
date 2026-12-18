@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { exigerRole, utilisateurConnecte, type UtilisateurConnecte } from "./auth";
-import { aujourdhuiISO } from "./dates";
+import { aujourdhuiISO, versDate } from "./dates";
 
 // ---------- Référentiels par défaut ----------
 export const SERVICES_GESTION = ["Petit-déjeuner", "Collation", "Déjeuner", "Goûter", "Dîner"];
@@ -260,4 +260,34 @@ export function alertes(a: Analyse, site: { coutDenreeCible: number | null }) {
   if (a.repas && a.resultat < 0) l.push(`Résultat négatif : ${euros(a.resultat)}.`);
   if (a.egalim.partDurable !== null && a.egalim.partDurable < OBJECTIFS_EGALIM.durable) l.push(`EGalim : ${pct(a.egalim.partDurable)} de produits durables (objectif ${OBJECTIFS_EGALIM.durable} %).`);
   return l;
+}
+
+// ---------- Facture mensuelle des repas : effectifs du mois × tarifs du site ----------
+export type LigneRepasMois = { service: string; convive: string; nb: number; prixHT: number | null; tauxTva: number };
+
+export async function repasAFacturer(site: { id: number; services: string[]; convives: string[] }, mois: string) {
+  const [debut, fin] = [versDate(`${mois}-01`), versDate(`${moisSuivant(mois)}-01`)];
+  const [groupes, tarifs, facture] = await Promise.all([
+    db.frequentation.groupBy({ by: ["service", "categorie"], where: { siteId: site.id, date: { gte: debut, lt: fin } }, _sum: { nbRepas: true } }),
+    db.tarifRepas.findMany({ where: { siteId: site.id } }),
+    db.facture.findFirst({ where: { siteId: site.id, type: "REPAS", mois, statut: { not: "ANNULEE" } }, orderBy: { id: "desc" } }),
+  ]);
+  const rangS = (s: string) => { const i = SERVICES_GESTION.indexOf(s); return i < 0 ? 99 : i; };
+  const rangC = (c: string) => { const i = site.convives.indexOf(c); return i < 0 ? 99 : i; };
+  const lignes: LigneRepasMois[] = groupes
+    .map((g) => { const t = tarifs.find((x) => x.service === g.service && x.convive === g.categorie); return { service: g.service, convive: g.categorie, nb: g._sum.nbRepas ?? 0, prixHT: t?.prixHT ?? null, tauxTva: t?.tauxTva ?? 10 }; })
+    .filter((l) => l.nb > 0)
+    .sort((a, b) => rangS(a.service) - rangS(b.service) || rangC(a.convive) - rangC(b.convive) || a.convive.localeCompare(b.convive));
+  const manquants = lignes.filter((l) => l.prixHT === null);
+  const totalHT = lignes.reduce((s, l) => s + Math.round(l.nb * (l.prixHT ?? 0) * 100) / 100, 0);
+  return { lignes, manquants, totalHT, facture, aDesTarifs: tarifs.length > 0 };
+}
+
+// Rappel : le mois précédent a des effectifs et des tarifs, mais pas encore de facture émise
+export async function rappelFactureRepas(site: { id: number; services: string[]; convives: string[] }) {
+  const mois = moisSuivant(moisCourant(), -1);
+  const r = await repasAFacturer(site, mois);
+  if (!r.aDesTarifs || !r.lignes.length) return null;
+  if (r.facture && r.facture.statut !== "BROUILLON") return null;
+  return { mois, brouillon: r.facture?.id ?? null, totalHT: r.totalHT };
 }

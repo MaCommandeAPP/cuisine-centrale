@@ -13,6 +13,6 @@ export function totauxFacture(lignes: { quantite: number; prixHT: number; tauxTv
   return { ventilation, ht, tva, ttc: ht + tva };
 }
 
-export const LIBELLE_TYPE_FACTURE: Record<string, string> = { EXCEPTIONNELLE: "Facture exceptionnelle", MAD: "Mise à disposition", AVOIR: "Avoir" };
+export const LIBELLE_TYPE_FACTURE: Record<string, string> = { REPAS: "Repas du mois", EXCEPTIONNELLE: "Facture exceptionnelle", MAD: "Mise à disposition", AVOIR: "Avoir" };
 export const LIBELLE_STATUT_FACTURE: Record<string, string> = { BROUILLON: "Brouillon", EMISE: "Émise", PAYEE: "Payée", ANNULEE: "Annulée par avoir" };
 export const COULEUR_STATUT_FACTURE: Record<string, string> = { BROUILLON: "gris", EMISE: "bleu", PAYEE: "vert", ANNULEE: "orange" };

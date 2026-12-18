@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { exigerRole, hacherMotDePasse, verifierMotDePasse, ouvrirSession, motDePasseValide } from "./auth";
-import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois } from "./gestion";
+import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, libelleMois, moisSuivant } from "./gestion";
 import { versDate } from "./dates";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -470,4 +470,52 @@ export async function creerAvoir(f: FormData) {
   });
   revalidatePath(`/gestion/${siteId}`, "layout");
   redirect(`/gestion/${siteId}/factures/${avoir.id}?emise=1`);
+}
+
+// ---------- Facture mensuelle des repas (d'après les effectifs) ----------
+// Tarifs par service et type de convive, et client facturé chaque mois
+export async function enregistrerTarifsRepas(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  const { site } = await exigerSiteGestion(siteId);
+  const retour = `/gestion/${siteId}/factures/tarifs`;
+  const ops = [];
+  for (const cle of f.getAll("cle").map(String)) {
+    const [service, convive] = cle.split("|");
+    if (!service || !convive) continue;
+    const brut = txt(f, `prix|${cle}`), prixHT = dec(brut), tauxTva = decf(f, `tva|${cle}`) ?? 10;
+    if (brut && (prixHT === null || prixHT < 0)) err(retour, `Prix invalide pour ${service} · ${convive}.`);
+    const where = { siteId_service_convive: { siteId, service, convive } };
+    ops.push(prixHT === null ? db.tarifRepas.deleteMany({ where: { siteId, service, convive } }) : db.tarifRepas.upsert({ where, update: { prixHT, tauxTva }, create: { siteId, service, convive, prixHT, tauxTva } }));
+  }
+  ops.push(db.siteGestion.update({ where: { id: site.id }, data: { clientNom: opt(f, "clientNom"), clientAdresse: opt(f, "clientAdresse"), clientSiret: opt(f, "clientSiret"), clientTva: opt(f, "clientTva") } }));
+  await db.$transaction(ops);
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(`${retour}?ok=1`);
+}
+
+// Crée (ou met à jour, tant qu'elle est en brouillon) la facture des repas du mois à partir des effectifs saisis
+export async function genererFactureRepas(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  const { site } = await exigerSiteGestion(siteId);
+  const mois = moisValide(txt(f, "mois"));
+  const retour = `/gestion/${siteId}/factures?mois=${mois}`;
+  if (!site.clientNom) err(retour, "Indiquez d'abord le client à facturer dans « Tarifs et client ».");
+  const r = await repasAFacturer(site, mois);
+  if (!r.lignes.length) err(retour, `Aucun effectif saisi en ${libelleMois(mois)}.`);
+  if (r.manquants.length) err(retour, `Tarif manquant : ${r.manquants.map((l) => `${l.service} · ${l.convive}`).join(", ")}.`);
+  if (r.facture && r.facture.statut !== "BROUILLON") err(retour, `La facture des repas de ${libelleMois(mois)} est déjà émise (${r.facture.numero}). Pour la refaire, annulez-la par un avoir.`);
+  // Datée du dernier jour du mois facturé (ou d'aujourd'hui si le mois n'est pas terminé) : elle compte dans le bon mois
+  const aujourdhui = versDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()));
+  const finMois = new Date(versDate(`${moisSuivant(mois)}-01`).getTime() - 86400000);
+  const date = aujourdhui < finMois ? aujourdhui : finMois;
+  const lignes = r.lignes.map((l, i) => ({ designation: `${l.service} · ${l.convive}`, quantite: l.nb, unite: "repas", prixHT: l.prixHT!, tauxTva: l.tauxTva, ordre: i + 1 }));
+  const donnees = {
+    date, echeance: new Date(date.getTime() + site.delaiPaiement * 86400000), clientNom: site.clientNom!, clientAdresse: site.clientAdresse, clientSiret: site.clientSiret, clientTva: site.clientTva,
+    objet: `Repas servis en ${libelleMois(mois).toLowerCase()} (d'après les effectifs saisis)`,
+  };
+  const facture = r.facture
+    ? await db.$transaction(async (tx) => { await tx.ligneFacture.deleteMany({ where: { factureId: r.facture!.id } }); return tx.facture.update({ where: { id: r.facture!.id }, data: { ...donnees, lignes: { create: lignes } } }); })
+    : await db.facture.create({ data: { siteId, type: "REPAS", mois, ...donnees, lignes: { create: lignes } } });
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(`/gestion/${siteId}/factures/${facture.id}?generee=1`);
 }

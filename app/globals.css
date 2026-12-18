@@ -593,3 +593,9 @@ fieldset.coches legend { font-size:13px; font-weight:600; padding:0 4px; }
   .gs-app nav, .gs-menu { display:none !important; }
   .facture { border:0; padding:0; max-width:none; }
 }
+
+/* Facture mensuelle des repas */
+.facture-mensuelle { display:flex; flex-direction:column; gap:12px; margin-bottom:16px; }
+.facture-mensuelle .entete-page { margin:0; }
+.table-gestion tr.total td { font-weight:600; border-top:2px solid var(--bordure, #d0d7de); }
+.table-tarifs tr.debut-groupe td { border-top:2px solid var(--bordure, #d0d7de); }

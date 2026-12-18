@@ -388,6 +388,11 @@ model SiteGestion {
   tvaIntra        String?
   iban            String?
   delaiPaiement   Int       @default(30) // jours
+  clientNom       String?   // client facturé chaque mois à partir des effectifs
+  clientAdresse   String?
+  clientSiret     String?
+  clientTva       String?
+  tarifs          TarifRepas[]
   coutDenreeCible Float?    // objectif de coût denrées par repas (€ HT)
   actif           Boolean   @default(true)
   creeLe          DateTime  @default(now())
@@ -542,7 +547,8 @@ model Facture {
   id            Int         @id @default(autoincrement())
   siteId        Int
   site          SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
-  type          String      @default("EXCEPTIONNELLE") // EXCEPTIONNELLE, MAD, AVOIR
+  type          String      @default("EXCEPTIONNELLE") // REPAS (mensuelle d'après les effectifs), EXCEPTIONNELLE, MAD, AVOIR
+  mois          String?     // AAAA-MM pour une facture mensuelle des repas
   numero        String?     // attribué à l'émission, chronologique et sans trou
   statut        String      @default("BROUILLON") // BROUILLON, EMISE, PAYEE, ANNULEE
   date          DateTime    @db.Date
@@ -574,4 +580,17 @@ model LigneFacture {
   tauxTva     Float
   salarieId   Int?    // ligne de mise à disposition : salarié concerné
   ordre       Int     @default(0)
+}
+
+// Prix facturé au client par repas, pour un service et un type de convive
+model TarifRepas {
+  id        Int         @id @default(autoincrement())
+  siteId    Int
+  site      SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  service   String
+  convive   String
+  prixHT    Float
+  tauxTva   Float       @default(10)
+
+  @@unique([siteId, service, convive])
 }

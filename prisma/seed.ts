@@ -1,7 +1,7 @@
 // Données d'exemple pour essayer l'application (à ne pas lancer en production)
 import { PrismaClient, Repas } from "@prisma/client";
 import { hacherMotDePasse } from "../lib/auth";
-import { initialiserParametresGestion, joursDuMois } from "../lib/gestion";
+import { initialiserParametresGestion, joursDuMois, libelleMois } from "../lib/gestion";
 import { randomBytes } from "node:crypto";
 import { aujourdhuiISO, versDate, ajouterJours, jourSemaine } from "../lib/dates";
 
@@ -193,11 +193,31 @@ async function main() {
   });
   for (const site of [scolaire, rie]) await db.budget.createMany({ data: [["VENTES", site === scolaire ? 270000 : 205000], ["DENREES", site === scolaire ? 100000 : 85000], ["PERSONNEL", site === scolaire ? 160000 : 115000], ["FRAIS", site === scolaire ? 40000 : 36000]].map(([poste, montant]) => ({ siteId: site.id, annee: 2026, poste: poste as string, montant: montant as number })) });
 
-  // Factures d'exemple : une mise à disposition de personnel (émise) et une facture exceptionnelle (payée)
-  await db.facture.create({ data: { siteId: scolaire.id, type: "MAD", numero: "FA-2026-0001", statut: "EMISE", date: versDate("2026-11-30"), echeance: versDate("2026-12-30"), emiseLe: versDate("2026-11-30"),
+  // Facturation : le restaurant scolaire facture chaque mois les repas à la mairie d'après les effectifs (tarifs par service et convive)
+  await db.siteGestion.update({ where: { id: scolaire.id }, data: { clientNom: "Mairie de Saint-Didier", clientAdresse: "Place de la Mairie, 69370 Saint-Didier", clientSiret: "216 902 000 00015" } });
+  await db.siteGestion.update({ where: { id: rie.id }, data: { clientNom: "Martin SAS", clientAdresse: "4 avenue de l'Industrie, 69100 Villeurbanne" } });
+  const tarifs: [number, string, string, number, number][] = [
+    [scolaire.id, "Déjeuner", "Maternelle", 3.6, 5.5], [scolaire.id, "Déjeuner", "Élémentaire", 3.6, 5.5], [scolaire.id, "Déjeuner", "Adultes", 6.27, 10],
+    [scolaire.id, "Goûter", "Maternelle", 0.85, 5.5], [scolaire.id, "Goûter", "Élémentaire", 0.85, 5.5],
+    [rie.id, "Déjeuner", "Personnel", 4.45, 10], [rie.id, "Déjeuner", "Extérieurs", 8.64, 10], [rie.id, "Petit-déjeuner", "Personnel", 1.8, 10],
+  ];
+  await db.tarifRepas.createMany({ data: tarifs.map(([siteId, service, convive, prixHT, tauxTva]) => ({ siteId, service, convive, prixHT, tauxTva })) });
+  // Les repas du scolaire sont facturés (septembre à novembre émis, décembre reste à faire) et non saisis en ventes
+  await db.vente.deleteMany({ where: { siteId: scolaire.id, categorie: { startsWith: "Repas" } } });
+  let numero = 0;
+  const num = () => `FA-2026-${String(++numero).padStart(4, "0")}`;
+  for (const m of ["2026-09", "2026-10", "2026-11"]) {
+    const fin = versDate(`${m}-${joursDuMois(m)}`);
+    const groupes = await db.frequentation.groupBy({ by: ["service", "categorie"], where: { siteId: scolaire.id, date: { gte: versDate(`${m}-01`), lte: fin } }, _sum: { nbRepas: true } });
+    const lignes = tarifs.filter((t) => t[0] === scolaire.id).map(([, service, convive, prixHT, tauxTva], i) => ({ designation: `${service} · ${convive}`, quantite: groupes.find((g) => g.service === service && g.categorie === convive)?._sum.nbRepas ?? 0, unite: "repas", prixHT, tauxTva, ordre: i + 1 })).filter((l) => l.quantite > 0);
+    await db.facture.create({ data: { siteId: scolaire.id, type: "REPAS", mois: m, numero: num(), statut: m === "2026-11" ? "EMISE" : "PAYEE", date: fin, echeance: new Date(fin.getTime() + 30 * 86400000), emiseLe: fin, payeeLe: m === "2026-11" ? null : new Date(fin.getTime() + 25 * 86400000),
+      clientNom: "Mairie de Saint-Didier", clientAdresse: "Place de la Mairie, 69370 Saint-Didier", clientSiret: "216 902 000 00015", objet: `Repas servis en ${libelleMois(m).toLowerCase()} (d'après les effectifs saisis)`, lignes: { create: lignes } } });
+  }
+  // Une mise à disposition de personnel (émise) et une facture exceptionnelle (payée)
+  await db.facture.create({ data: { siteId: scolaire.id, type: "MAD", numero: num(), statut: "EMISE", date: versDate("2026-11-30"), echeance: versDate("2026-12-30"), emiseLe: versDate("2026-11-30"),
     clientNom: "Mairie de Saint-Didier", clientAdresse: "Place de la Mairie, 69370 Saint-Didier", objet: "Mise à disposition de personnel – novembre 2026",
     lignes: { create: [{ designation: "Mise à disposition de Julie Moreau (Agent de restauration) – centre de loisirs", quantite: 24, unite: "h", prixHT: 18.42, tauxTva: 20, ordre: 1 }] } } });
-  await db.facture.create({ data: { siteId: scolaire.id, type: "EXCEPTIONNELLE", numero: "FA-2026-0002", statut: "PAYEE", date: versDate("2026-12-12"), echeance: versDate("2027-01-11"), emiseLe: versDate("2026-12-12"), payeeLe: versDate("2026-12-16"),
+  await db.facture.create({ data: { siteId: scolaire.id, type: "EXCEPTIONNELLE", numero: num(), statut: "PAYEE", date: versDate("2026-12-12"), echeance: versDate("2027-01-11"), emiseLe: versDate("2026-12-12"), payeeLe: versDate("2026-12-16"),
     clientNom: "Association des parents d'élèves", objet: "Goûter de Noël", lignes: { create: [{ designation: "Goûter de Noël (buffet)", quantite: 120, unite: "pers.", prixHT: 3.5, tauxTva: 10, ordre: 1 }] } } });
 
   // Accès clients : adresses autorisées par établissement (direction@demo.fr a accès à deux sites)

@@ -28,7 +28,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <h2>Effectifs</h2>
       <p className="sous">Nombre de convives servis par jour, pour chaque type de convive du site. Un onglet par service. Laissez vide les jours sans service ; Tabulation pour passer d'une case à l'autre.</p>
       <SelecteurMois mois={mois} base={b} extra={`&service=${encodeURIComponent(service)}`} />
-      {sp.ok && <div className="ok">Effectifs enregistrés.</div>}
+      {sp.ok && <div className="ok">Effectifs enregistrés. <Link href={`/gestion/${site.id}/factures?mois=${mois}`}>Voir la facture des repas du mois</Link></div>}
       <div className="onglets">
         {site.services.map((s) => (
           <Link key={s} href={`${b}?mois=${mois}&service=${encodeURIComponent(s)}`} className={s === service ? "actif" : ""}>

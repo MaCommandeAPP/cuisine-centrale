@@ -24,20 +24,22 @@ export default async function Layout({ children, params }: { children: React.Rea
         )}
         <LienMenu href={b} icone="analyse" exact>Tableau de bord</LienMenu>
         <div className="groupe">Saisies</div>
-        <LienMenu href={`${b}/frequentation`} icone="convives">Fréquentation</LienMenu>
+        <LienMenu href={`${b}/effectifs`} icone="convives">Effectifs</LienMenu>
         <LienMenu href={`${b}/achats`} icone="panier">Achats et stocks</LienMenu>
         <LienMenu href={`${b}/frais`} icone="euro">Frais généraux</LienMenu>
         <LienMenu href={`${b}/personnel`} icone="utilisateurs">Personnel et paie</LienMenu>
         <LienMenu href={`${b}/ventes`} icone="commandes">Ventes</LienMenu>
+        <LienMenu href={`${b}/factures`} icone="recettes">Factures et MAD</LienMenu>
         <div className="groupe">Pilotage</div>
         <LienMenu href={`${b}/budget`} icone="budget">Budget</LienMenu>
         <LienMenu href={`${b}/rapport`} icone="recettes">Rapport et EGalim</LienMenu>
         <LienMenu href={`${b}/reglages`} icone="parametres">Réglages du site</LienMenu>
+        {site.accesCuisineCentrale && (<><div className="groupe">Cuisine centrale</div><LienMenu href="/" icone="production">Application cuisine centrale</LienMenu></>)}
         <div className="pied">
           <div className="nom">{u.role === "ADMIN" ? u.nom : site.responsable ?? site.nom}</div>
           <div className="role">{u.role === "ADMIN" ? "Administrateur" : `Code ${site.code}`}</div>
           <div className="actions">
-            {u.role === "ADMIN" && <Link href="/">Application cuisine</Link>}
+            {(u.role === "ADMIN" || site.accesCuisineCentrale) && <Link href="/">Application cuisine</Link>}
             <form action={deconnexion}><button className="lien-bouton">Se déconnecter</button></form>
           </div>
         </div>

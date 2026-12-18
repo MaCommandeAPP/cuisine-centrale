@@ -381,6 +381,13 @@ model SiteGestion {
   adresse         String?
   responsable     String?
   services        String[]  @default(["Déjeuner"])
+  convives        String[]  @default([]) // colonnes de la saisie des effectifs (types de convives choisis)
+  accesCuisineCentrale Boolean @default(false) // le site utilise aussi l'application cuisine centrale
+  raisonSociale   String?   // émetteur des factures
+  siret           String?
+  tvaIntra        String?
+  iban            String?
+  delaiPaiement   Int       @default(30) // jours
   coutDenreeCible Float?    // objectif de coût denrées par repas (€ HT)
   actif           Boolean   @default(true)
   creeLe          DateTime  @default(now())
@@ -393,6 +400,7 @@ model SiteGestion {
   ventes          Vente[]
   inventaires     Inventaire[]
   budgets         Budget[]
+  factures        Facture[]
 }
 
 // Profil de taux de charges (non-cadre, cadre, contrat aidé...) détaillé par cotisation
@@ -527,4 +535,43 @@ model Budget {
   montant Float
 
   @@unique([siteId, annee, poste])
+}
+
+// Factures émises par un site : exceptionnelles, mise à disposition (MAD) de personnel, avoirs
+model Facture {
+  id            Int         @id @default(autoincrement())
+  siteId        Int
+  site          SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  type          String      @default("EXCEPTIONNELLE") // EXCEPTIONNELLE, MAD, AVOIR
+  numero        String?     // attribué à l'émission, chronologique et sans trou
+  statut        String      @default("BROUILLON") // BROUILLON, EMISE, PAYEE, ANNULEE
+  date          DateTime    @db.Date
+  echeance      DateTime?   @db.Date
+  clientNom     String
+  clientAdresse String?
+  clientSiret   String?
+  clientTva     String?
+  objet         String?
+  notes         String?
+  factureOrigineId Int?     // pour un avoir : facture annulée
+  emiseLe       DateTime?
+  payeeLe       DateTime?
+  creeLe        DateTime    @default(now())
+  lignes        LigneFacture[]
+
+  @@unique([siteId, numero])
+  @@index([siteId, date])
+}
+
+model LigneFacture {
+  id          Int     @id @default(autoincrement())
+  factureId   Int
+  facture     Facture @relation(fields: [factureId], references: [id], onDelete: Cascade)
+  designation String
+  quantite    Float
+  unite       String  @default("unité")
+  prixHT      Float
+  tauxTva     Float
+  salarieId   Int?    // ligne de mise à disposition : salarié concerné
+  ordre       Int     @default(0)
 }

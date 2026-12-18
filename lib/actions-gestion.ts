@@ -58,9 +58,15 @@ export async function creerSiteGestion(_: ResultatCode, f: FormData): Promise<Re
   const motDePasse = txt(f, "motDePasse") || motDePasseAleatoire();
   const pb = motDePasseValide(motDePasse);
   if (pb) return { erreur: pb };
+  const convives = f.getAll("convives").map(String).filter(Boolean);
+  const services = f.getAll("services").map(String).filter((s) => SERVICES_GESTION.includes(s));
+  if (!convives.length) return { erreur: "Cochez au moins un type de convive : ce seront les colonnes de la saisie des effectifs." };
+  if (!services.length) return { erreur: "Cochez au moins un service (petit-déjeuner, déjeuner…)." };
+  const type = txt(f, "type") || "Autre";
   await db.siteGestion.create({
     data: {
-      code, nom, type: txt(f, "type") || "Autre", responsable: opt(f, "responsable"),
+      code, nom, type, responsable: opt(f, "responsable"), convives, services,
+      accesCuisineCentrale: type === "Cuisine centrale" || f.get("accesCuisineCentrale") === "on",
       utilisateur: { create: { email: `${code.toLowerCase()}@code-gestion`, nom, role: "GESTION", motDePasse: await hacherMotDePasse(motDePasse) } },
     },
   });
@@ -94,11 +100,18 @@ export async function enregistrerReglagesSite(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
   const { u } = await exigerSiteGestion(siteId);
   const services = f.getAll("services").map(String).filter((s) => SERVICES_GESTION.includes(s));
+  const convives = f.getAll("convives").map(String).filter(Boolean);
+  const type = txt(f, "type") || "Autre";
   await db.siteGestion.update({
     where: { id: siteId },
     data: {
       adresse: opt(f, "adresse"), responsable: opt(f, "responsable"), services: services.length ? services : ["Déjeuner"], coutDenreeCible: decf(f, "coutDenreeCible"),
-      ...(u.role === "ADMIN" && txt(f, "nom") ? { nom: txt(f, "nom"), type: txt(f, "type") || "Autre" } : {}),
+      raisonSociale: opt(f, "raisonSociale"), siret: opt(f, "siret"), tvaIntra: opt(f, "tvaIntra"), iban: opt(f, "iban"), delaiPaiement: ent(f, "delaiPaiement") ?? 30,
+      // Identité, convives et accès à la cuisine centrale : choisis par l'administrateur
+      ...(u.role === "ADMIN" && txt(f, "nom") ? {
+        nom: txt(f, "nom"), type, accesCuisineCentrale: type === "Cuisine centrale" || f.get("accesCuisineCentrale") === "on",
+        ...(convives.length ? { convives } : {}),
+      } : {}),
     },
   });
   revalidatePath(`/gestion/${siteId}`, "layout");
@@ -182,7 +195,7 @@ export async function enregistrerFrequentation(f: FormData) {
   }
   await db.$transaction(ops);
   revalidatePath(`/gestion/${siteId}`, "layout");
-  redirect(`/gestion/${siteId}/frequentation?mois=${mois}&service=${encodeURIComponent(service)}&ok=1`);
+  redirect(`/gestion/${siteId}/effectifs?mois=${mois}&service=${encodeURIComponent(service)}&ok=1`);
 }
 
 export async function ajouterDepense(f: FormData) {
@@ -318,4 +331,143 @@ export async function enregistrerBudget(f: FormData) {
   }
   revalidatePath(`/gestion/${siteId}`, "layout");
   redirect(`/gestion/${siteId}/budget?annee=${annee}&ok=1`);
+}
+
+// ---------- Factures : exceptionnelles, mise à disposition de personnel (MAD), avoirs ----------
+async function factureModifiable(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  const { site } = await exigerSiteGestion(siteId);
+  const facture = await db.facture.findFirst({ where: { id: ent(f, "factureId") ?? 0, siteId } });
+  if (!facture) redirect(`/gestion/${siteId}/factures`);
+  const retour = `/gestion/${siteId}/factures/${facture.id}`;
+  if (facture.statut !== "BROUILLON") err(retour, "Une facture émise ne se modifie plus : établissez un avoir.");
+  return { site, facture, retour };
+}
+
+export async function creerFacture(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  const { site } = await exigerSiteGestion(siteId);
+  const type = txt(f, "type") === "MAD" ? "MAD" : "EXCEPTIONNELLE";
+  const clientNom = txt(f, "clientNom");
+  if (!clientNom) err(`/gestion/${siteId}/factures`, "Indiquez le client à facturer.");
+  const date = versDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()));
+  const facture = await db.facture.create({
+    data: {
+      siteId, type, date, echeance: new Date(date.getTime() + site.delaiPaiement * 86400000), clientNom, clientAdresse: opt(f, "clientAdresse"),
+      objet: opt(f, "objet") ?? (type === "MAD" ? "Mise à disposition de personnel" : null),
+    },
+  });
+  redirect(`/gestion/${siteId}/factures/${facture.id}`);
+}
+
+export async function majFacture(f: FormData) {
+  const { facture, retour } = await factureModifiable(f);
+  const date = txt(f, "date"), echeance = txt(f, "echeance");
+  if (!txt(f, "clientNom") || !dateOk(date)) err(retour, "Client et date obligatoires.");
+  await db.facture.update({
+    where: { id: facture.id },
+    data: {
+      clientNom: txt(f, "clientNom"), clientAdresse: opt(f, "clientAdresse"), clientSiret: opt(f, "clientSiret"), clientTva: opt(f, "clientTva"),
+      objet: opt(f, "objet"), notes: opt(f, "notes"), date: versDate(date), echeance: dateOk(echeance) ? versDate(echeance) : null,
+    },
+  });
+  redirect(`${retour}?ok=1`);
+}
+
+export async function ajouterLigneFacture(f: FormData) {
+  const { facture, retour } = await factureModifiable(f);
+  const quantite = decf(f, "quantite"), prix = decf(f, "prixHT");
+  if (!txt(f, "designation") || quantite === null || prix === null) err(retour, "Désignation, quantité et prix unitaire HT obligatoires.");
+  await db.ligneFacture.create({
+    data: { factureId: facture.id, designation: txt(f, "designation"), quantite: quantite!, unite: txt(f, "unite") || "unité", prixHT: prix!, tauxTva: decf(f, "tauxTva") ?? 20, ordre: await db.ligneFacture.count({ where: { factureId: facture.id } }) },
+  });
+  redirect(retour);
+}
+
+// Coût horaire chargé d'un salarié : (brut mensuel × (1 + charges patronales)) ÷ (151,67 h × ETP)
+export async function ajouterLigneMad(f: FormData) {
+  const { site, facture, retour } = await factureModifiable(f);
+  const salarie = await db.salarie.findFirst({ where: { id: ent(f, "salarieId") ?? 0, siteId: site.id }, include: { profil: { include: { lignes: true } } } });
+  const heures = decf(f, "heures");
+  if (!salarie || heures === null || heures <= 0) err(retour, "Choisissez le salarié et le nombre d'heures mises à disposition.");
+  const taux = salarie!.profil.lignes.reduce((t, l) => t + l.tauxPatronal, 0);
+  const coutHoraire = (salarie!.salaireBrut * (1 + taux / 100)) / (151.67 * Math.max(salarie!.etp, 0.01));
+  const majoration = decf(f, "majoration") ?? 0;
+  const periode = txt(f, "periode");
+  await db.ligneFacture.create({
+    data: {
+      factureId: facture.id, salarieId: salarie!.id, quantite: heures!, unite: "heure", tauxTva: decf(f, "tauxTva") ?? 20,
+      prixHT: arrondi(coutHoraire * (1 + majoration / 100)),
+      designation: `Mise à disposition de ${salarie!.nom} (${salarie!.poste})${periode ? ` · ${periode}` : ""}${majoration ? ` · coût chargé majoré de ${String(majoration).replace(".", ",")} %` : " · refacturation au coût chargé"}`,
+      ordre: await db.ligneFacture.count({ where: { factureId: facture.id } }),
+    },
+  });
+  redirect(retour);
+}
+
+export async function supprimerLigneFacture(f: FormData) {
+  const { facture, retour } = await factureModifiable(f);
+  await db.ligneFacture.deleteMany({ where: { id: ent(f, "ligneId") ?? 0, factureId: facture.id } });
+  redirect(retour);
+}
+
+export async function supprimerBrouillon(f: FormData) {
+  const { site, facture } = await factureModifiable(f);
+  await db.facture.delete({ where: { id: facture.id } });
+  redirect(`/gestion/${site.id}/factures?ok=supprimee`);
+}
+
+// Numérotation chronologique et continue par site et par année : FA-2026-0001 (factures), AV-2026-0001 (avoirs)
+async function numeroSuivant(tx: Parameters<Parameters<typeof db.$transaction>[0]>[0], siteId: number, prefixe: string, annee: number) {
+  const debut = `${prefixe}-${annee}-`;
+  const der = await tx.facture.findFirst({ where: { siteId, numero: { startsWith: debut } }, orderBy: { numero: "desc" } });
+  return `${debut}${String((der ? Number(der.numero!.slice(debut.length)) : 0) + 1).padStart(4, "0")}`;
+}
+
+export async function emettreFacture(f: FormData) {
+  const { site, facture, retour } = await factureModifiable(f);
+  const nbLignes = await db.ligneFacture.count({ where: { factureId: facture.id } });
+  if (!nbLignes) err(retour, "Ajoutez au moins une ligne avant d'émettre la facture.");
+  await db.$transaction(async (tx) => {
+    // Verrou par site : deux émissions simultanées ne peuvent pas prendre le même numéro
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${site.id})`;
+    const numero = await numeroSuivant(tx, site.id, "FA", facture.date.getUTCFullYear());
+    await tx.facture.update({ where: { id: facture.id }, data: { numero, statut: "EMISE", emiseLe: new Date() } });
+  });
+  revalidatePath(`/gestion/${site.id}`, "layout");
+  redirect(`${retour}?emise=1`);
+}
+
+export async function marquerFacturePayee(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  await exigerSiteGestion(siteId);
+  const facture = await db.facture.findFirst({ where: { id: ent(f, "factureId") ?? 0, siteId, statut: { in: ["EMISE", "PAYEE"] } } });
+  if (facture) await db.facture.update({ where: { id: facture.id }, data: facture.statut === "PAYEE" ? { statut: "EMISE", payeeLe: null } : { statut: "PAYEE", payeeLe: new Date() } });
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(`/gestion/${siteId}/factures/${facture?.id ?? ""}`);
+}
+
+// Annulation d'une facture émise : avoir du même montant en négatif, émis immédiatement
+export async function creerAvoir(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  await exigerSiteGestion(siteId);
+  const origine = await db.facture.findFirst({ where: { id: ent(f, "factureId") ?? 0, siteId, type: { not: "AVOIR" }, statut: { in: ["EMISE", "PAYEE"] } }, include: { lignes: true } });
+  if (!origine) redirect(`/gestion/${siteId}/factures`);
+  const date = versDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()));
+  const avoir = await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${siteId})`;
+    const numero = await numeroSuivant(tx, siteId, "AV", date.getUTCFullYear());
+    const a = await tx.facture.create({
+      data: {
+        siteId, type: "AVOIR", numero, statut: "EMISE", emiseLe: new Date(), date, factureOrigineId: origine.id,
+        clientNom: origine.clientNom, clientAdresse: origine.clientAdresse, clientSiret: origine.clientSiret, clientTva: origine.clientTva,
+        objet: `Avoir sur la facture ${origine.numero}${txt(f, "motif") ? ` · ${txt(f, "motif")}` : ""}`,
+        lignes: { create: origine.lignes.map((l) => ({ designation: l.designation, quantite: -l.quantite, unite: l.unite, prixHT: l.prixHT, tauxTva: l.tauxTva, salarieId: l.salarieId, ordre: l.ordre })) },
+      },
+    });
+    await tx.facture.update({ where: { id: origine.id }, data: { statut: "ANNULEE" } });
+    return a;
+  });
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(`/gestion/${siteId}/factures/${avoir.id}?emise=1`);
 }

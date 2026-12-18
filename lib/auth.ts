@@ -67,7 +67,11 @@ export function accueilDe(role: Role): string {
 export async function exigerRole(...roles: Role[]): Promise<UtilisateurConnecte> {
   const u = await utilisateurConnecte();
   if (!u) redirect("/connexion");
-  if (roles.length && !roles.includes(u.role)) redirect(accueilDe(u.role));
+  if (roles.length && !roles.includes(u.role)) {
+    // Un site en gestion de type « cuisine centrale » utilise aussi l'application cuisine (droits de l'équipe cuisine)
+    const cuisine = u.role === "GESTION" && roles.includes("CUISINE") && (await db.siteGestion.findFirst({ where: { utilisateurId: u.id, actif: true, accesCuisineCentrale: true } }));
+    if (!cuisine) redirect(accueilDe(u.role));
+  }
   return u;
 }
 

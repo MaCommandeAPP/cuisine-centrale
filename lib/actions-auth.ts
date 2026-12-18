@@ -52,6 +52,7 @@ export async function creerPremierAdmin(f: FormData) {
 
 export async function changerMotDePasse(f: FormData) {
   const moi = await exigerRole();
+  if (moi.role === "GESTION") redirect("/gestion");
   const retour = moi.role === "ETABLISSEMENT" ? "/client/compte" : "/compte";
   const u = await db.utilisateur.findUniqueOrThrow({ where: { id: moi.id } });
   if (!u.motDePasse) err(retour, "Votre compte se connecte par lien e-mail : il n'a pas de mot de passe.");

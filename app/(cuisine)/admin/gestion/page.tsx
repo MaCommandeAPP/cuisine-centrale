@@ -2,7 +2,7 @@ import Link from "next/link";
 import { exigerRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { basculerSiteGestion } from "@/lib/actions-gestion";
-import { TYPES_SITE, initialiserParametresGestion } from "@/lib/gestion";
+import { TYPES_SITE, SERVICES_GESTION, referentielsGestion } from "@/lib/gestion";
 import { formatDateHeure } from "@/lib/dates";
 import { FormNouveauCode, FormReinitialiser } from "@/components/FormCodeGestion";
 
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page() {
   await exigerRole("ADMIN");
-  await initialiserParametresGestion();
+  const { convives } = await referentielsGestion();
   const sites = await db.siteGestion.findMany({ include: { utilisateur: true, _count: { select: { salaries: true } } }, orderBy: [{ actif: "desc" }, { code: "asc" }] });
   return (
     <>
@@ -21,14 +21,14 @@ export default async function Page() {
         </div>
         <div className="ligne"><Link className="bouton second" href="/admin/gestion/parametres">Taux de charges et TVA</Link><Link className="bouton" href="/gestion" target="_blank">Analyse consolidée</Link></div>
       </div>
-      <FormNouveauCode types={TYPES_SITE} />
+      <FormNouveauCode types={TYPES_SITE} convives={convives} services={SERVICES_GESTION} />
       <div className="tableau"><table>
-        <thead><tr><th>Code</th><th>Site</th><th>Type</th><th>Responsable</th><th>Salariés</th><th>Dernière connexion</th><th>Statut</th><th></th></tr></thead>
+        <thead><tr><th>Code</th><th>Site</th><th>Type</th><th>Convives et services</th><th>Salariés</th><th>Dernière connexion</th><th>Statut</th><th></th></tr></thead>
         <tbody>
           {sites.map((s) => (
             <tr key={s.id} className={s.actif ? "" : "inactif"}>
               <td><code>{s.code}</code></td>
-              <td><strong>{s.nom}</strong></td><td>{s.type}</td><td>{s.responsable}</td><td>{s._count.salaries}</td>
+              <td><strong>{s.nom}</strong></td><td>{s.type}{s.accesCuisineCentrale && <div><span className="badge bleu">App cuisine centrale</span></div>}</td><td className="petit">{s.convives.join(", ")}<div className="muted">{s.services.join(", ")}</div></td><td>{s._count.salaries}</td>
               <td className="muted">{s.utilisateur.derniereConnexion ? formatDateHeure(s.utilisateur.derniereConnexion) : "jamais"}</td>
               <td>{s.actif ? <span className="badge vert">Actif</span> : <span className="badge gris">Suspendu</span>}</td>
               <td>

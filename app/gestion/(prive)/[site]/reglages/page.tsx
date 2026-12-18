@@ -1,4 +1,4 @@
-import { exigerSiteGestion, SERVICES_GESTION, TYPES_SITE } from "@/lib/gestion";
+import { exigerSiteGestion, SERVICES_GESTION, TYPES_SITE, referentielsGestion } from "@/lib/gestion";
 import { enregistrerReglagesSite } from "@/lib/actions-gestion";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +8,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { u, site } = await exigerSiteGestion(Number(id) || 0);
   const sp = await searchParams;
   const admin = u.role === "ADMIN";
+  const { convives } = await referentielsGestion();
+  const listeConvives = [...new Set([...site.convives, ...convives])];
   return (
     <>
       <h2>Réglages du site</h2>
@@ -22,7 +24,22 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <fieldset className="coches"><legend>Services assurés</legend>
           {SERVICES_GESTION.map((s) => <label key={s} className="coche"><input type="checkbox" name="services" value={s} defaultChecked={site.services.includes(s)} /> {s}</label>)}
         </fieldset>
+        <fieldset className="coches"><legend>Convives servis (colonnes des effectifs){!admin && " : réglés par l'administrateur"}</legend>
+          {listeConvives.map((c) => <label key={c} className="coche"><input type="checkbox" name="convives" value={c} defaultChecked={site.convives.includes(c)} disabled={!admin} /> {c}</label>)}
+        </fieldset>
+        <label className="coche"><input type="checkbox" name="accesCuisineCentrale" defaultChecked={site.accesCuisineCentrale} disabled={!admin || site.type === "Cuisine centrale"} /> Accès à l&apos;application cuisine centrale</label>
         <label className="champ">Objectif de coût denrées par repas (€ HT)<input name="coutDenreeCible" inputMode="decimal" defaultValue={site.coutDenreeCible !== null ? String(site.coutDenreeCible).replace(".", ",") : ""} className="moyen" /></label>
+        <h3>Facturation</h3>
+        <p className="muted">Ces informations figurent sur les factures émises par le site (mentions obligatoires).</p>
+        <label className="champ">Raison sociale (émetteur)<input name="raisonSociale" defaultValue={site.raisonSociale ?? ""} placeholder={site.nom} /></label>
+        <div className="ligne">
+          <label className="champ">SIRET<input name="siret" defaultValue={site.siret ?? ""} /></label>
+          <label className="champ">N° de TVA intracommunautaire<input name="tvaIntra" defaultValue={site.tvaIntra ?? ""} /></label>
+        </div>
+        <div className="ligne">
+          <label className="champ large">IBAN<input name="iban" defaultValue={site.iban ?? ""} /></label>
+          <label className="champ">Délai de paiement (jours)<input name="delaiPaiement" type="number" min="0" defaultValue={site.delaiPaiement} className="petit" /></label>
+        </div>
         <button>Enregistrer</button>
       </form>
     </>

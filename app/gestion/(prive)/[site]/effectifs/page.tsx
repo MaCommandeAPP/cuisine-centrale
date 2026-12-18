@@ -17,17 +17,18 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { convives } = await referentielsGestion();
   const saisies = await db.frequentation.findMany({ where: { siteId: site.id, service, date: { gte: debutMois(mois), lt: debutMois(moisSuivant(mois)) } } });
   const parService = await db.frequentation.groupBy({ by: ["service"], where: { siteId: site.id, date: { gte: debutMois(mois), lt: debutMois(moisSuivant(mois)) } }, _sum: { nbRepas: true } });
-  const categories = [...new Set([...convives, ...saisies.map((s) => s.categorie)])];
+  // Colonnes : convives choisis pour le site (et toute catégorie déjà saisie, pour ne rien masquer)
+  const categories = [...new Set([...(site.convives.length ? site.convives : convives), ...saisies.map((s) => s.categorie)])];
   const n = joursDuMois(mois);
   const valeur = (j: number, c: string) => saisies.find((s) => s.date.getUTCDate() === j && s.categorie === c)?.nbRepas;
   const totalCat = (c: string) => saisies.filter((s) => s.categorie === c).reduce((t, s) => t + s.nbRepas, 0);
-  const b = `/gestion/${site.id}/frequentation`;
+  const b = `/gestion/${site.id}/effectifs`;
   return (
     <>
-      <h2>Fréquentation</h2>
-      <p className="sous">Repas servis par jour et par catégorie de convives. Laissez vide les jours sans service. Tabulation pour passer d'une case à l'autre.</p>
+      <h2>Effectifs</h2>
+      <p className="sous">Nombre de convives servis par jour, pour chaque type de convive du site. Un onglet par service. Laissez vide les jours sans service ; Tabulation pour passer d'une case à l'autre.</p>
       <SelecteurMois mois={mois} base={b} extra={`&service=${encodeURIComponent(service)}`} />
-      {sp.ok && <div className="ok">Fréquentation enregistrée.</div>}
+      {sp.ok && <div className="ok">Effectifs enregistrés.</div>}
       <div className="onglets">
         {site.services.map((s) => (
           <Link key={s} href={`${b}?mois=${mois}&service=${encodeURIComponent(s)}`} className={s === service ? "actif" : ""}>
@@ -58,7 +59,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <tfoot><tr><td>Total du mois</td>{categories.map((c) => <td key={c} className="n">{totalCat(c).toLocaleString("fr-FR")}</td>)}<td className="n"><strong>{saisies.reduce((t, s) => t + s.nbRepas, 0).toLocaleString("fr-FR")}</strong></td></tr></tfoot>
           </table>
         </div>
-        <div className="barre-actions"><button>Enregistrer la fréquentation · {service}</button></div>
+        <div className="barre-actions"><button>Enregistrer les effectifs · {service}</button></div>
       </form>
     </>
   );

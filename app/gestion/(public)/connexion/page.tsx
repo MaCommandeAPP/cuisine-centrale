@@ -13,7 +13,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       <div className="gs-connexion-carte">
         <div className="gs-marque"><span className="gs-logo">€</span><div><strong>Espace gestion</strong><span>{prm.nomCuisine}</span></div></div>
         <h1>Gestion de votre restaurant</h1>
-        <p className="muted">Fréquentation, achats, personnel, frais généraux et analyse du coût de revient. Connectez-vous avec le code de gestion fourni par votre administrateur.</p>
+        <p className="muted">Effectifs, achats, personnel, frais généraux et analyse du coût de revient. Connectez-vous avec le code de gestion fourni par votre administrateur.</p>
         {erreur && <div className="erreur">{erreur}</div>}
         <form action={connexionGestion}>
           <label className="champ">Code de gestion<input name="code" required autoComplete="username" placeholder="GES-0000" style={{ textTransform: "uppercase" }} /></label>

@@ -6,7 +6,7 @@ import { initialiserParametresGestion, tauxPatronal, tauxSalarial, pct } from "@
 export const dynamic = "force-dynamic";
 
 const TYPES = [
-  { type: "CONVIVE", titre: "Catégories de convives (fréquentation)" },
+  { type: "CONVIVE", titre: "Types de convives (effectifs)" },
   { type: "ACHAT", titre: "Familles de denrées (achats)" },
   { type: "FRAIS", titre: "Frais généraux" },
   { type: "VENTE", titre: "Catégories de ventes" },

@@ -105,7 +105,7 @@ Ouvrez **http://localhost:3000** dans votre navigateur. Pour arrêter : `Ctrl + 
 | Administrateur | admin@demo.fr | demo-admin-2026 |
 | Équipe cuisine | cuisine@demo.fr | demo-cuisine-2026 |
 | Chauffeur (sur téléphone) | chauffeur@demo.fr | demo-chauffeur-2026 |
-| Site en gestion (page http://localhost:3000/gestion/connexion) | code GES-0001 ou GES-0002 | demo-gestion-2026 |
+| Site en gestion (page http://localhost:3000/gestion/connexion) | code GES-0001, GES-0002 ou GES-0003 (cuisine centrale) | demo-gestion-2026 |
 
 Les comptes de l'équipe se créent ensuite dans **Administration > Utilisateurs**.
 
@@ -146,8 +146,9 @@ Pour essayer sur le Mac : connectez-vous avec chauffeur@demo.fr dans une fenêtr
 #### Espace gestion des sites en autogestion
 
 1. **Gestion des sites > Taux de charges et TVA** : vérifiez les profils de charges (taux 2026 préremplis, à ajuster : taux accidents du travail de la CARSAT, prévoyance, réductions) et les taux de TVA.
-2. **Gestion des sites > Codes de gestion** : créez un code pour chaque restaurant en autogestion. Le mot de passe n'est affiché qu'une fois : transmettez-le tout de suite. En cas d'oubli, cliquez sur « Nouveau mot de passe ».
-3. Le responsable du site se connecte sur http://adresse-du-site/gestion/connexion avec son code et saisit la fréquentation, les achats, l'inventaire de fin de mois, les frais généraux, le personnel et les ventes.
+2. **Gestion des sites > Codes de gestion** : créez un code pour chaque restaurant en autogestion. Cochez les types de convives (ce seront les colonnes des effectifs), les services (petit-déjeuner, collation, goûter…) et, si besoin, l'option « cuisine centrale » qui donne aussi accès à l'application cuisine. Le mot de passe n'est affiché qu'une fois : transmettez-le tout de suite. En cas d'oubli, cliquez sur « Nouveau mot de passe ».
+3. Le responsable du site se connecte sur http://adresse-du-site/gestion/connexion avec son code et saisit les effectifs, les achats, l'inventaire de fin de mois, les frais généraux, le personnel et les ventes.
+4. **Factures et MAD** : renseignez d'abord la raison sociale et le SIRET dans « Réglages du site ». Créez une facture exceptionnelle ou une facture de mise à disposition de personnel, ajoutez les lignes, puis « Émettre la facture » (numéro attribué automatiquement). Une facture émise s'annule par un avoir.
 4. Vous suivez tous les sites dans **Analyse consolidée** et pouvez entrer dans chacun.
 
 #### Menus en PDF

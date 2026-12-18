@@ -4,8 +4,8 @@ import { exigerRole, utilisateurConnecte, type UtilisateurConnecte } from "./aut
 import { aujourdhuiISO } from "./dates";
 
 // ---------- Référentiels par défaut ----------
-export const SERVICES_GESTION = ["Petit-déjeuner", "Déjeuner", "Goûter", "Dîner"];
-export const TYPES_SITE = ["Restaurant scolaire", "Restaurant d'entreprise", "EHPAD / résidence", "Établissement de santé", "Crèche", "Centre de loisirs", "Restaurant administratif", "Autre"];
+export const SERVICES_GESTION = ["Petit-déjeuner", "Collation", "Déjeuner", "Goûter", "Dîner"];
+export const TYPES_SITE = ["Cuisine centrale", "Restaurant scolaire", "Restaurant d'entreprise", "EHPAD / résidence", "Établissement de santé", "Crèche", "Centre de loisirs", "Restaurant administratif", "Autre"];
 export const CONTRATS = ["CDI", "CDD", "Titulaire", "Contractuel", "Contrat aidé", "Apprenti", "Intérim"];
 export const EGALIM = [
   { code: "BIO", libelle: "Bio (AB)" },
@@ -23,7 +23,7 @@ export const POSTES_BUDGET = [
 ] as const;
 
 const CATEGORIES_DEFAUT: Record<string, string[]> = {
-  CONVIVE: ["Élèves / enfants", "Adultes", "Personnel", "Extérieurs"],
+  CONVIVE: ["Petite enfance", "Maternelle", "Élémentaire", "Collège / lycée", "Adultes", "Personnel", "Personnes âgées", "Patients / résidents", "Extérieurs"],
   ACHAT: [FAMILLE_VIANDES_POISSONS, "Fruits et légumes", "Produits laitiers et œufs", "Épicerie", "Pain et viennoiseries", "Surgelés", "Boissons", "Autres denrées"],
   FRAIS: ["Énergie (électricité, gaz)", "Eau", "Entretien et maintenance", "Produits d'entretien", "Petit matériel et vaisselle", "Blanchisserie", "Assurances", "Loyers et charges locatives", "Transport", "Télécoms et informatique", "Honoraires", "Amortissements", "Autres frais"],
   VENTE: ["Repas élèves / enfants", "Repas adultes", "Repas personnel", "Repas extérieurs", "Subventions et participations", "Autres recettes"],
@@ -86,7 +86,9 @@ export async function referentielsGestion() {
     db.profilCharges.findMany({ include: { lignes: { orderBy: { ordre: "asc" } } }, orderBy: { ordre: "asc" } }),
   ]);
   const cat = (type: string) => categories.filter((c) => c.type === type).map((c) => c.libelle);
-  return { tva, profils, convives: cat("CONVIVE"), familles: cat("ACHAT"), frais: cat("FRAIS"), ventes: cat("VENTE") };
+  // Convives : catégories de la gestion + types de convives de la cuisine centrale
+  const typesCuisine = (await db.typeConvive.findMany({ where: { actif: true }, orderBy: { ordre: "asc" } })).map((t) => t.nom);
+  return { tva, profils, convives: [...new Set([...cat("CONVIVE"), ...typesCuisine])], familles: cat("ACHAT"), frais: cat("FRAIS"), ventes: cat("VENTE") };
 }
 
 // ---------- Accès ----------
@@ -158,7 +160,7 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
   const debut = debutMois(mDebut), fin = debutMois(moisSuivant(mFin));
   const mois = listeMois(mDebut, mFin);
   const periode = { gte: debut, lt: fin };
-  const [freq, depenses, ventes, inventaires, salaries, variables, budgets] = await Promise.all([
+  const [freq, depenses, ventes, inventaires, salaries, variables, budgets, factures] = await Promise.all([
     db.frequentation.findMany({ where: { siteId, date: periode } }),
     db.depense.findMany({ where: { siteId, date: periode } }),
     db.vente.findMany({ where: { siteId, date: periode } }),
@@ -166,6 +168,8 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
     db.salarie.findMany({ where: { siteId }, include: { profil: { include: { lignes: true } } } }),
     db.variablePaie.findMany({ where: { siteId, mois: { in: mois } } }),
     db.budget.findMany({ where: { siteId, annee: { in: [...new Set(mois.map((m) => Number(m.slice(0, 4))))] } } }),
+    // Factures émises (une facture annulée reste comptée : son avoir la compense)
+    db.facture.findMany({ where: { siteId, date: periode, statut: { in: ["EMISE", "PAYEE", "ANNULEE"] } }, include: { lignes: true } }),
   ]);
   const somme = <T,>(l: T[], f: (x: T) => number) => l.reduce((t, x) => t + f(x), 0);
 
@@ -192,17 +196,21 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
   const personnel = masseBrute + chargesPatronales;
   const etp = mois.length ? somme(paies, (p) => p.etp) / mois.length : 0;
 
-  const ventesHT = somme(ventes, (v) => v.montantHT);
+  const lignesFact = factures.flatMap((fa) => fa.lignes.map((l) => ({ type: fa.type, ht: l.quantite * l.prixHT, tva: l.quantite * l.prixHT * l.tauxTva / 100 })));
+  const facturesHT = somme(lignesFact, (l) => l.ht);
+  const madHT = somme(lignesFact.filter((l) => l.type === "MAD"), (l) => l.ht);
+  const ventesRepasHT = somme(ventes, (v) => v.montantHT);
+  const ventesHT = ventesRepasHT + facturesHT;
   const repasVendus = somme(ventes, (v) => v.nbRepas ?? 0);
-  const tvaCollectee = somme(ventes, (v) => v.montantHT * v.tauxTva / 100);
+  const tvaCollectee = somme(ventes, (v) => v.montantHT * v.tauxTva / 100) + somme(lignesFact, (l) => l.tva);
   const tvaDeductible = somme(depenses, (d) => d.montantHT * d.tauxTva / 100);
 
   const coutTotal = denrees + personnel + fraisHT;
   const parRepas = (x: number) => (repas ? x / repas : null);
   const resultat = ventesHT - coutTotal;
-  const prixMoyen = repas ? ventesHT / repas : null;
+  const prixMoyen = repas ? ventesRepasHT / repas : null; // prix moyen des repas (hors factures exceptionnelles et MAD)
   const coutVariable = parRepas(denrees);
-  const seuil = prixMoyen !== null && coutVariable !== null && prixMoyen > coutVariable ? Math.ceil((personnel + fraisHT) / (prixMoyen - coutVariable)) : null;
+  const seuil = prixMoyen !== null && coutVariable !== null && prixMoyen > coutVariable ? Math.max(0, Math.ceil((personnel + fraisHT - facturesHT) / (prixMoyen - coutVariable))) : null;
 
   const montant = (codes: string[], famille?: string) => somme(achats.filter((a) => codes.includes(a.egalim ?? "NON") && (!famille || a.categorie === famille)), (a) => a.montantHT);
   const tous = ["BIO", "SIQO", "DURABLE", "NON"];
@@ -223,7 +231,7 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
     mois, repas, jours, moyenneJour: jours ? repas / jours : null, parCategorie, parService,
     achatsHT, stockDebut, stockFin, stockComplet, denrees, fraisHT, fraisParCategorie,
     paies, masseBrute, chargesPatronales, personnel, etp, repasParEtp: etp ? repas / etp / mois.length : null,
-    ventesHT, repasVendus, tvaCollectee, tvaDeductible, tvaAReverser: tvaCollectee - tvaDeductible,
+    ventesHT, ventesRepasHT, facturesHT, madHT, repasVendus, tvaCollectee, tvaDeductible, tvaAReverser: tvaCollectee - tvaDeductible,
     coutTotal, coutRepas: parRepas(coutTotal), denreeRepas: coutVariable, personnelRepas: parRepas(personnel), fraisRepas: parRepas(fraisHT),
     resultat, margeRepas: parRepas(resultat), prixMoyen, seuil,
     ratioMasseSalariale: ventesHT ? (personnel / ventesHT) * 100 : null, ratioDenrees: ventesHT ? (denrees / ventesHT) * 100 : null,
@@ -244,7 +252,7 @@ export async function serieMensuelle(siteId: number, mFin: string, n = 12) {
 // Alertes de gestion d'un site pour une période
 export function alertes(a: Analyse, site: { coutDenreeCible: number | null }) {
   const l: string[] = [];
-  if (!a.saisies.frequentation) l.push("Aucune fréquentation saisie.");
+  if (!a.saisies.frequentation) l.push("Aucun effectif saisi.");
   if (!a.saisies.achats) l.push("Aucun achat de denrées saisi.");
   if (!a.saisies.ventes) l.push("Aucune vente saisie.");
   if (!a.saisies.inventaire) l.push("Inventaire de fin de période manquant : la consommation de denrées est estimée sur les achats.");

@@ -57,7 +57,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           <div className="nom">{u.nom}</div>
           <div className="role">{LIBELLE_ROLE[u.role]} · {u.email}</div>
           <div className="actions">
-            <Link href="/compte">Mon compte</Link>
+            {u.role === "GESTION" ? <Link href="/gestion">Espace gestion</Link> : <Link href="/compte">Mon compte</Link>}
             <form action={deconnexion}><button className="lien-bouton">Se déconnecter</button></form>
           </div>
         </div>

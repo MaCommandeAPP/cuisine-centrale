@@ -1,5 +1,6 @@
 "use server";
 
+import { LIBELLE_STATUT } from "./constantes";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
@@ -130,8 +131,13 @@ export async function enregistrerEtablissement(f: FormData) {
   const data = {
     nom: txt(f, "nom"), type: txt(f, "type") || "Autre", adresse: opt(f, "adresse"), contact: opt(f, "contact"), email: opt(f, "email"),
     heureLimite: txt(f, "heureLimite") || "10:00", joursAvance: num(f, "joursAvance", 2), coefficient: num(f, "coefficient", 1),
-    nbChoixMax: num(f, "nbChoixMax", 2), tournee: opt(f, "tournee"), actif: f.get("actif") === "on" || !id,
+    nbChoixMax: num(f, "nbChoixMax", 2), tourneeId: num(f, "tourneeId") || null, consignesLivraison: opt(f, "consignesLivraison"), actif: f.get("actif") === "on" || !id,
+    ordreTournee: 0,
   };
+  // Changement de tournée : l'établissement passe en fin de tournée
+  const avant = id ? await db.etablissement.findUnique({ where: { id }, select: { tourneeId: true, ordreTournee: true } }) : null;
+  if (avant && avant.tourneeId === data.tourneeId) data.ordreTournee = avant.ordreTournee;
+  else if (data.tourneeId) data.ordreTournee = ((await db.etablissement.aggregate({ where: { tourneeId: data.tourneeId }, _max: { ordreTournee: true } }))._max.ordreTournee ?? 0) + 1;
   if (!data.nom) return;
   const services = liste(f, "services").map((s) => { const [jour, repas] = s.split("_"); return { jour: Number(jour), repas: repas as Repas }; });
   const convives = liste(f, "convives").map(Number);
@@ -256,6 +262,17 @@ export async function changerStatut(f: FormData) {
   await db.commande.updateMany({ where: { id: { in: ids } }, data: { statut: txt(f, "statut") as StatutCommande } });
   revalidatePath("/commandes");
   revalidatePath("/production");
+}
+
+// Changement de statut d'une seule commande (sélecteur rapide de la liste)
+export async function changerStatutCommande(id: number, statut: string) {
+  await exigerRole("ADMIN", "CUISINE");
+  if (!Object.keys(LIBELLE_STATUT).includes(statut)) return { ok: false };
+  await db.commande.update({ where: { id }, data: { statut: statut as StatutCommande } });
+  revalidatePath("/commandes");
+  revalidatePath("/production");
+  revalidatePath("/");
+  return { ok: true };
 }
 
 // ---------- Plans de production enregistrés ----------

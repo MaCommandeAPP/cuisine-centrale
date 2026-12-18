@@ -5,7 +5,7 @@ import { deconnexion } from "@/lib/actions-auth";
 
 export const dynamic = "force-dynamic";
 
-const LIBELLE_ROLE = { ADMIN: "Administrateur", CUISINE: "Équipe cuisine", ETABLISSEMENT: "Établissement" };
+const LIBELLE_ROLE = { ADMIN: "Administrateur", CUISINE: "Équipe cuisine", ETABLISSEMENT: "Établissement", CHAUFFEUR: "Chauffeur" };
 
 // Espace cuisine et administration (menu latéral)
 export default async function Layout({ children }: { children: React.ReactNode }) {
@@ -20,6 +20,9 @@ export default async function Layout({ children }: { children: React.ReactNode }
         <LienMenu href="/commandes" icone="commandes">Commandes</LienMenu>
         <LienMenu href="/production" icone="production">Plan de production</LienMenu>
         <LienMenu href="/production/historique" icone="historique">Plans enregistrés</LienMenu>
+        <div className="groupe">Livraisons</div>
+        <LienMenu href="/livraisons" icone="livraison">Plan de livraison</LienMenu>
+        <LienMenu href="/chauffeur" icone="telephone" nouvelOnglet>Espace chauffeur</LienMenu>
         {admin && (
           <>
             <div className="groupe">Administration</div>
@@ -29,6 +32,9 @@ export default async function Layout({ children }: { children: React.ReactNode }
             <LienMenu href="/admin/fournisseurs" icone="fournisseurs">Fournisseurs</LienMenu>
             <LienMenu href="/admin/convives" icone="convives">Types de convives</LienMenu>
             <LienMenu href="/admin/etablissements" icone="etablissements">Établissements</LienMenu>
+            <LienMenu href="/admin/tournees" icone="tournees">Tournées</LienMenu>
+            <LienMenu href="/admin/chauffeurs" icone="chauffeurs">Chauffeurs</LienMenu>
+            <LienMenu href="/admin/vehicules" icone="livraison">Véhicules</LienMenu>
             <LienMenu href="/admin/utilisateurs" icone="utilisateurs">Utilisateurs</LienMenu>
             <LienMenu href="/admin/parametres" icone="parametres">Paramètres</LienMenu>
             <div className="groupe">Côté client</div>

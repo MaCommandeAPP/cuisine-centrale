@@ -59,10 +59,15 @@ export async function utilisateurConnecte(): Promise<UtilisateurConnecte | null>
 }
 
 // À appeler en tête de chaque page et de chaque action protégée
+// Page d'arrivée selon le rôle
+export function accueilDe(role: Role): string {
+  return role === "ETABLISSEMENT" ? "/client" : role === "CHAUFFEUR" ? "/chauffeur" : "/";
+}
+
 export async function exigerRole(...roles: Role[]): Promise<UtilisateurConnecte> {
   const u = await utilisateurConnecte();
   if (!u) redirect("/connexion");
-  if (roles.length && !roles.includes(u.role)) redirect(u.role === "ETABLISSEMENT" ? "/client" : "/");
+  if (roles.length && !roles.includes(u.role)) redirect(accueilDe(u.role));
   return u;
 }
 

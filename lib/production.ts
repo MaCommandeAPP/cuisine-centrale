@@ -33,7 +33,7 @@ export async function calculerProduction(date: Date, repas: Repas) {
   const commandes = await db.commande.findMany({
     where: { date, repas, statut: { not: "BROUILLON" }, lignes: { some: {} } },
     include: {
-      etablissement: true,
+      etablissement: { include: { tournee: true } },
       lignes: {
         include: {
           typeConvive: true,
@@ -41,7 +41,7 @@ export async function calculerProduction(date: Date, repas: Repas) {
         },
       },
     },
-    orderBy: [{ etablissement: { tournee: "asc" } }, { etablissement: { nom: "asc" } }],
+    orderBy: [{ etablissement: { tournee: { nom: "asc" } } }, { etablissement: { ordreTournee: "asc" } }, { etablissement: { nom: "asc" } }],
   });
   const brouillons = await db.commande.count({ where: { date, repas, statut: "BROUILLON" } });
 
@@ -162,7 +162,7 @@ export async function instantaneProduction(date: Date, repas: Repas): Promise<In
     coutAchats: fournisseurs.reduce((s, f) => s + f.total, 0),
     cuisine: { nom: prm.nomCuisine, adresse: prm.adresse, telephone: prm.telephone, agrement: prm.numeroAgrement, conservation: prm.conservation, mention: prm.mentionEtiquette },
     allotissement: plan.commandes.map((c) => ({
-      etablissement: c.etablissement.nom, tournee: c.etablissement.tournee, adresse: c.etablissement.adresse,
+      etablissement: c.etablissement.nom, tournee: c.etablissement.tournee?.nom ?? null, adresse: c.etablissement.adresse,
       lignes: [...c.lignes].sort((a, b) => rang(a.recette.composante) - rang(b.recette.composante) || a.recette.nom.localeCompare(b.recette.nom))
         .map((l) => ({ plat: l.recette.nom, composante: l.recette.composante, convive: l.typeConvive.nom, texture: l.texture, quantite: l.quantite })),
     })),

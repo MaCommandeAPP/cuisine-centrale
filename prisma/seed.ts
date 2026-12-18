@@ -8,11 +8,11 @@ const db = new PrismaClient();
 
 async function main() {
   await db.$transaction([
-    db.planProduction.deleteMany(), db.session.deleteMany(), db.utilisateur.deleteMany(), db.jetonConnexion.deleteMany(), db.accesEtablissement.deleteMany(),
+    db.arretLivraison.deleteMany(), db.tourneeJour.deleteMany(), db.planProduction.deleteMany(), db.session.deleteMany(), db.utilisateur.deleteMany(), db.jetonConnexion.deleteMany(), db.accesEtablissement.deleteMany(),
     db.ligneCommande.deleteMany(), db.commande.deleteMany(), db.platMenu.deleteMany(), db.menu.deleteMany(),
     db.grammage.deleteMany(), db.ingredientRecette.deleteMany(), db.recette.deleteMany(), db.produit.deleteMany(),
     db.fournisseur.deleteMany(), db.serviceEtablissement.deleteMany(), db.etablissementConvive.deleteMany(),
-    db.etablissement.deleteMany(), db.typeConvive.deleteMany(),
+    db.etablissement.deleteMany(), db.typeConvive.deleteMany(), db.tournee.deleteMany(), db.chauffeur.deleteMany(), db.vehicule.deleteMany(),
   ]);
 
   const noms = ["Maternelle", "Élémentaire", "Adulte", "Personne âgée"];
@@ -61,16 +61,40 @@ async function main() {
   const yaourtR = await R("Yaourt nature bio", "Fromage / laitage", 0, ["Végétarien"], ["Normale"], [[yaourt.id, [1, 1, 1, 1]]]);
   const compote = await R("Pomme fraîche", "Dessert", 10, ["Végétarien", "Sans porc"], ["Normale"], [[pomme.id, [100, 120, 150, 120]]]);
 
+  // Livraisons : véhicules, chauffeurs (avec accès téléphone) et tournées types
+  const camion1 = await db.vehicule.create({ data: { nom: "Camion frigo 1", immatriculation: "AA-101-CC", type: "Frigorifique", capacite: 40 } });
+  const camion2 = await db.vehicule.create({ data: { nom: "Camion frigo 2", immatriculation: "AA-202-CC", type: "Frigorifique", capacite: 30 } });
+  await db.vehicule.create({ data: { nom: "Utilitaire isotherme", immatriculation: "AA-303-CC", type: "Isotherme", capacite: 12 } });
+  const compteChauffeur = await db.utilisateur.create({ data: { nom: "Karim Benali", email: "chauffeur@demo.fr", role: "CHAUFFEUR", motDePasse: await hacherMotDePasse("demo-chauffeur-2026") } });
+  const karim = await db.chauffeur.create({ data: { nom: "Karim Benali", telephone: "06 00 00 00 01", permis: "C", vehiculeId: camion1.id, utilisateurId: compteChauffeur.id } });
+  const sophie = await db.chauffeur.create({ data: { nom: "Sophie Martin", telephone: "06 00 00 00 02", permis: "B", vehiculeId: camion2.id } });
+  const t1 = await db.tournee.create({ data: { nom: "Tournée Nord", couleur: "#2563eb", heureDepart: "07:00", dureeArret: 12, dureeTrajet: 15, chauffeurId: karim.id, vehiculeId: camion1.id } });
+  const t2 = await db.tournee.create({ data: { nom: "Tournée Sud", couleur: "#e07a3f", heureDepart: "07:30", dureeArret: 10, dureeTrajet: 20, chauffeurId: sophie.id, vehiculeId: camion2.id } });
+  const tournees: Record<string, number> = { "Tournée 1": t1.id, "Tournée 2": t2.id };
+  const rangs: Record<string, number> = {};
+
   const E = async (nom: string, type: string, tournee: string, joursAvance: number, heureLimite: string, coefficient: number, convives: number[], services: [number, Repas][]) =>
     db.etablissement.create({ data: {
-      nom, lienAcces: randomBytes(24).toString("base64url"), type, tournee, joursAvance, heureLimite, coefficient, adresse: "Adresse à compléter",
+      nom, lienAcces: randomBytes(24).toString("base64url"), type, tourneeId: tournees[tournee], ordreTournee: (rangs[tournee] = (rangs[tournee] ?? 0) + 1),
+      joursAvance, heureLimite, coefficient, adresse: ADRESSES[nom] ?? null, consignesLivraison: CONSIGNES[nom] ?? null,
       convives: { create: convives.map((typeConviveId) => ({ typeConviveId })) },
       services: { create: services.map(([jour, repas]) => ({ jour, repas })) },
     } });
+  const ADRESSES: Record<string, string> = {
+    "EHPAD Les Tilleuls": "4 allée des Tilleuls", "École Jules Ferry": "12 rue des Écoles", "Collège Victor Hugo": "30 avenue Victor Hugo",
+    "Entreprise Martin": "8 rue de l'Industrie", "Crèche Les Lutins": "2 impasse des Lilas",
+  };
+  const CONSIGNES: Record<string, string> = {
+    "EHPAD Les Tilleuls": "Entrée de service à l'arrière, sonner à la cuisine. Réception à partir de 7 h.",
+    "École Jules Ferry": "Portail code 1234. Office au rez-de-chaussée, réception avant 9 h.",
+    "Crèche Les Lutins": "Livrer avant 9 h 30. Ne pas sonner (sieste) : appeler la directrice.",
+  };
   const semaine = (r: Repas, n = 5) => Array.from({ length: n }, (_, i) => [i + 1, r] as [number, Repas]);
-  const ecole = await E("École Jules Ferry", "École", "Tournée 1", 2, "10:00", 1, [mat.id, elem.id, adu.id], semaine("MIDI", 5).filter(([j]) => j !== 3));
   const ehpad = await E("EHPAD Les Tilleuls", "EHPAD", "Tournée 1", 3, "14:00", 0.9, [pa.id, adu.id], [...semaine("MIDI", 7), ...semaine("SOIR", 7)]);
+  const ecole = await E("École Jules Ferry", "École", "Tournée 1", 2, "10:00", 1, [mat.id, elem.id, adu.id], semaine("MIDI", 5).filter(([j]) => j !== 3));
+  const college = await E("Collège Victor Hugo", "Collège", "Tournée 1", 2, "10:00", 1, [elem.id, adu.id], semaine("MIDI", 5));
   const entreprise = await E("Entreprise Martin", "Entreprise", "Tournée 2", 1, "16:00", 1, [adu.id], semaine("MIDI", 5));
+  const creche = await E("Crèche Les Lutins", "Crèche", "Tournée 2", 2, "10:00", 1, [mat.id], semaine("MIDI", 5));
 
   // Menus des 14 prochains jours, publiés
   const debut = versDate(aujourdhuiISO());
@@ -84,8 +108,8 @@ async function main() {
     }
   }
 
-  // Commandes pour les 4 prochains jours
-  for (let i = 1; i <= 4; i++) {
+  // Commandes du jour et des 4 prochains jours
+  for (let i = 0; i <= 4; i++) {
     const date = ajouterJours(debut, i);
     const menu = await db.menu.findUnique({ where: { date_repas: { date, repas: "MIDI" } }, include: { plats: { include: { recette: true } } } });
     const ids = Object.fromEntries(menu!.plats.map((p) => [p.recette.composante + (p.recette.regimes.includes("Végétarien") && p.recette.composante === "Plat" ? "V" : ""), p.recetteId]));
@@ -100,6 +124,8 @@ async function main() {
       ["Fromage / laitage", mat.id, 120], ["Fromage / laitage", elem.id, 300], ["Dessert", mat.id, 120], ["Dessert", elem.id, 300], ["Dessert", adu.id, 20],
     ]);
     await commander(ehpad.id, [["Plat", pa.id, 60], ["Plat", pa.id, 15, "Mixée"], ["Garniture", pa.id, 75], ["Dessert", pa.id, 75], ["Fromage / laitage", pa.id, 75], ["Plat", adu.id, 8]]);
+    if (jourSemaine(date) <= 5) await commander(college.id, [["Entrée", elem.id, 380], ["Plat", elem.id, 340], ["PlatV", elem.id, 40], ["Garniture", elem.id, 380], ["Dessert", elem.id, 380], ["Plat", adu.id, 25]]);
+    if (jourSemaine(date) <= 5) await commander(creche.id, [["Plat", mat.id, 30, "Hachée"], ["Garniture", mat.id, 30], ["Dessert", mat.id, 30]]);
     if (jourSemaine(date) <= 5) await commander(entreprise.id, [["Entrée", adu.id, 45], ["Plat", adu.id, 35], ["PlatV", adu.id, 10], ["Garniture", adu.id, 45], ["Dessert", adu.id, 45]]);
   }
   await db.parametres.upsert({
@@ -114,7 +140,7 @@ async function main() {
   const acces: [string, number][] = [["ecole@demo.fr", ecole.id], ["ehpad@demo.fr", ehpad.id], ["entreprise@demo.fr", entreprise.id], ["direction@demo.fr", ecole.id], ["direction@demo.fr", ehpad.id]];
   await db.accesEtablissement.createMany({ data: acces.map(([email, etablissementId]) => ({ email, etablissementId })) });
   const liens = await db.etablissement.findMany({ select: { nom: true, lienAcces: true } });
-  console.log("Données d'exemple créées.\nCuisine : admin@demo.fr / demo-admin-2026, cuisine@demo.fr / demo-cuisine-2026");
+  console.log("Données d'exemple créées.\nCuisine : admin@demo.fr / demo-admin-2026, cuisine@demo.fr / demo-cuisine-2026\nChauffeur : chauffeur@demo.fr / demo-chauffeur-2026");
   for (const l of liens) console.log(`Lien client ${l.nom} : /acces/${l.lienAcces}`);
 }
 

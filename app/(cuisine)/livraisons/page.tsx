@@ -1,0 +1,69 @@
+import Link from "next/link";
+import { exigerRole } from "@/lib/auth";
+import { verrouillerCommandesEchues } from "@/lib/production";
+import { planLivraisons } from "@/lib/livraisons";
+import { aujourdhuiISO, versDate, versISO, ajouterJours, formatDate, FUSEAU } from "@/lib/dates";
+import PlanLivraison, { type ColonneTournee, type CarteArret } from "@/components/PlanLivraison";
+import Actualisation from "@/components/Actualisation";
+
+export const dynamic = "force-dynamic";
+
+const hm = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: FUSEAU }).format(d) : null);
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
+  const u = await exigerRole("ADMIN", "CUISINE");
+  await verrouillerCommandesEchues();
+  const { date: q } = await searchParams;
+  const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(q ?? "") ? q! : aujourdhuiISO();
+  const date = versDate(dateISO);
+  const plan = await planLivraisons(date);
+
+  const colonnes: ColonneTournee[] = plan.tournees.map((t) => ({
+    id: t.id, nom: t.tournee.nom, couleur: t.tournee.couleur, statut: t.statut, heureDepart: t.heureDepart, retourPrevu: t.retourPrevu,
+    chauffeurId: t.chauffeurId, vehiculeId: t.vehiculeId, livres: t.livres, portions: t.portions,
+    arrets: t.arrets.map((a) => ({
+      etablissementId: a.etablissementId, nom: a.etablissement.nom, type: a.etablissement.type, adresse: a.etablissement.adresse,
+      heurePrevue: a.heurePrevue, ...a.portions, livreA: hm(a.livreLe), arriveA: hm(a.arriveeLe), temperature: a.temperature, alerte: a.alerteTemperature, reserves: a.reserves,
+    })),
+  }));
+  const libres: CarteArret[] = plan.aAffecter.map((x) => ({ etablissementId: x.etablissement.id, nom: x.etablissement.nom, type: x.etablissement.type, adresse: x.etablissement.adresse, ...x.portions }));
+  const nbArrets = colonnes.reduce((s, c) => s + c.arrets.length, 0);
+  const nbLivres = colonnes.reduce((s, c) => s + c.livres, 0);
+  const reserves = plan.tournees.reduce((s, t) => s + t.reserves, 0);
+  const enRoute = colonnes.filter((c) => c.statut === "EN_COURS").length;
+
+  return (
+    <>
+      <div className="entete-page">
+        <div>
+          <h2>Plan de livraison</h2>
+          <p className="sous">Glissez les établissements d'une tournée à l'autre ou changez l'ordre de passage. Les horaires se recalculent seuls.</p>
+        </div>
+        <Actualisation secondes={20} />
+      </div>
+      <div className="ligne">
+        <Link className="bouton second" href={`/livraisons?date=${versISO(ajouterJours(date, -1))}`}>←</Link>
+        <form className="ligne" style={{ margin: 0 }}><input type="date" name="date" defaultValue={dateISO} /><button className="second">Afficher</button></form>
+        <Link className="bouton second" href={`/livraisons?date=${versISO(ajouterJours(date, 1))}`}>→</Link>
+        <strong>{formatDate(date)}</strong>
+        <span style={{ flex: 1 }} />
+        {nbArrets > 0 && <Link className="bouton" href={`/livraisons/imprimer?date=${dateISO}`} target="_blank">Imprimer toutes les feuilles de route</Link>}
+        {u.role === "ADMIN" && <Link className="bouton second" href="/admin/tournees">Tournées types</Link>}
+      </div>
+      <div className="kpis">
+        <div><strong>{nbArrets}</strong><span>arrêts prévus</span></div>
+        <div><strong>{enRoute}</strong><span>tournée(s) en route</span></div>
+        <div><strong>{nbLivres} / {nbArrets}</strong><span>établissements livrés</span></div>
+        <div className={reserves ? "kpi-alerte" : ""}><strong>{reserves}</strong><span>réserve(s) ou alerte(s) température</span></div>
+        <div className={libres.length ? "kpi-alerte" : ""}><strong>{libres.length}</strong><span>à affecter</span></div>
+      </div>
+      {plan.conflits.length > 0 && nbArrets > 0 && <div className="alerte"><strong>À vérifier :</strong><ul>{plan.conflits.map((c) => <li key={c}>{c}</li>)}</ul></div>}
+      {!colonnes.length ? (
+        <div className="carte">Aucune tournée type n'est créée. {u.role === "ADMIN" ? <Link href="/admin/tournees">Créer les tournées</Link> : "Demandez à l'administrateur de les créer."}</div>
+      ) : (
+        <PlanLivraison dateISO={dateISO} tournees={colonnes} aAffecter={libres}
+          chauffeurs={plan.chauffeurs.map((c) => ({ id: c.id, nom: c.nom }))} vehicules={plan.vehicules.map((v) => ({ id: v.id, nom: v.nom, immatriculation: v.immatriculation }))} />
+      )}
+    </>
+  );
+}

@@ -15,6 +15,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const url = e ? `${await urlBase()}/acces/${await lienAcces(e.id)}` : "";
   const autresSites = e ? await db.accesEtablissement.groupBy({ by: ["email"], where: { email: { in: e.acces.map((a) => a.email) } }, _count: true }) : [];
   const convives = await db.typeConvive.findMany({ where: { actif: true }, orderBy: { ordre: "asc" } });
+  const tournees = await db.tournee.findMany({ where: { actif: true }, orderBy: { nom: "asc" } });
   const a = (jour: number, repas: string) => e ? e.services.some((s) => s.jour === jour && s.repas === repas) : jour <= 5 && repas === "MIDI";
   return (
     <>
@@ -56,12 +57,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="ligne">
           <label className="champ large">Nom<input name="nom" defaultValue={e?.nom} required /></label>
           <label className="champ">Type<select name="type" defaultValue={e?.type}>{TYPES_ETABLISSEMENT.map((t) => <option key={t}>{t}</option>)}</select></label>
-          <label className="champ">Tournée<input name="tournee" defaultValue={e?.tournee ?? ""} placeholder="Tournée 1" /></label>
+          <label className="champ">Tournée<select name="tourneeId" defaultValue={e?.tourneeId ?? ""}><option value="">Aucune</option>{tournees.map((t) => <option key={t.id} value={t.id}>{t.nom}</option>)}</select></label>
         </div>
         <div className="ligne">
           <label className="champ large">Adresse<input name="adresse" defaultValue={e?.adresse ?? ""} /></label>
           <label className="champ">Contact<input name="contact" defaultValue={e?.contact ?? ""} /></label>
           <label className="champ">E-mail<input name="email" type="email" defaultValue={e?.email ?? ""} /></label>
+        </div>
+        <div className="ligne">
+          <label className="champ large">Consignes de livraison<input name="consignesLivraison" defaultValue={e?.consignesLivraison ?? ""} placeholder="Code portail, horaires de réception, quai, personne à appeler…" /></label>
         </div>
 
         <h3>Jours et repas servis</h3>

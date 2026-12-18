@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "./db";
-import { hacherMotDePasse, verifierMotDePasse, motDePasseValide, ouvrirSession, fermerSession, exigerRole, empreinteJeton } from "./auth";
+import { hacherMotDePasse, verifierMotDePasse, motDePasseValide, ouvrirSession, fermerSession, exigerRole, empreinteJeton, accueilDe } from "./auth";
 import { nouveauJeton, urlBase, envoyerEmail, smtpConfigure } from "./acces";
 import type { Role } from "@prisma/client";
 
@@ -26,7 +26,7 @@ export async function connexion(f: FormData) {
   }
   echecs.delete(email);
   await ouvrirSession(u!.id);
-  redirect(u!.role === "ETABLISSEMENT" ? "/client" : "/");
+  redirect(accueilDe(u!.role));
 }
 
 export async function deconnexion() {

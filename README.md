@@ -4,6 +4,9 @@ Application web avec deux espaces :
 
 - **Cuisine et administration** : types de convives, fournisseurs, catalogue produits, fiches recettes avec grammages par type de convive, établissements (jours et repas servis 7j/7 midi et soir, heure limite, nombre de plats au choix, coefficient de portion), menus, commandes reçues, plan de production.
 - **Site de commande des établissements** (`/client`) : commande des quantités par plat, type de convive et texture, jusqu'à l'heure limite propre à chaque établissement.
+- **Livraisons** (`/livraisons`) : tournées types, plan de livraison du jour en glisser-déposer (affectation chauffeur et véhicule, horaires recalculés, conflits signalés), feuilles de route et bons de livraison imprimables.
+- **Espace chauffeur** (`/chauffeur`, pensé pour téléphone) : départ avec relevé de température du caisson, validation de chaque livraison (température produits ≤ 3 °C, réceptionnaire, réserves), suivi en direct côté cuisine.
+- **Interface cuisine en direct** : actualisation automatique, statut des commandes modifiable en un clic, recherche et filtres instantanés.
 
 À l'heure limite, les commandes se verrouillent automatiquement. Le plan de production calcule alors :
 
@@ -21,6 +24,7 @@ Le plan s'affiche en onglets et peut être **enregistré** : il est figé tel qu
 | --- | --- |
 | Administrateur | Tout, dont la gestion des utilisateurs |
 | Équipe cuisine | Tableau de bord, commandes (y compris corrections après l'heure limite), plan de production |
+| Chauffeur | Uniquement ses tournées, depuis son téléphone |
 | Établissement | Uniquement les commandes des sites auxquels son adresse e-mail est autorisée, jusqu'à l'heure limite |
 
 Mots de passe hachés (scrypt), sessions de 14 jours en cookie `httpOnly`, blocage de 15 minutes après 5 essais ratés. Chaque page et chaque action vérifie le rôle côté serveur. Au premier lancement (base vide), la page de connexion crée le compte administrateur.

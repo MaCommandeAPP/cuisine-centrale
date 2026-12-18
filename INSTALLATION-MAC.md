@@ -104,6 +104,7 @@ Ouvrez **http://localhost:3000** dans votre navigateur. Pour arrêter : `Ctrl + 
 | --- | --- | --- |
 | Administrateur | admin@demo.fr | demo-admin-2026 |
 | Équipe cuisine | cuisine@demo.fr | demo-cuisine-2026 |
+| Chauffeur (sur téléphone) | chauffeur@demo.fr | demo-chauffeur-2026 |
 
 Les comptes de l'équipe se créent ensuite dans **Administration > Utilisateurs**.
 
@@ -131,6 +132,15 @@ APP_URL="https://commandes.votre-domaine.fr"
 Tant que `SMTP_URL` n'est pas renseigné (cas des essais sur le Mac), aucun e-mail ne part : avec `npm run dev`, le lien de connexion s'affiche directement à l'écran et dans le Terminal.
 
 Pour essayer avec les données d'exemple : le Terminal affiche les liens des 3 établissements après `npm run db:seed` (ils sont aussi sur leurs fiches). Adresses autorisées : ecole@demo.fr, ehpad@demo.fr, entreprise@demo.fr, et direction@demo.fr qui a accès à l'école **et** à l'EHPAD.
+
+#### Livraisons et chauffeurs
+
+1. **Administration > Véhicules** puis **Chauffeurs** : créez la flotte et les chauffeurs. Donnez une adresse e-mail et un mot de passe à un chauffeur pour qu'il ait son espace sur téléphone.
+2. **Administration > Tournées** : créez les tournées types (heure de départ, chauffeur et véhicule habituels) et placez les établissements dans l'ordre de passage, par glisser-déposer.
+3. **Plan de livraison** (menu Livraisons) : chaque jour, le plan est prêt tout seul à partir des commandes. Vous pouvez glisser un établissement vers une autre tournée, changer l'ordre, le chauffeur ou le véhicule, puis imprimer les feuilles de route et les bons de livraison.
+4. Le chauffeur ouvre http://adresse-du-site/connexion sur son téléphone avec ses identifiants. Il démarre sa tournée (température du camion), valide chaque livraison (température des produits, nom de la personne qui réceptionne, réserves). La cuisine suit l'avancement en direct.
+
+Pour essayer sur le Mac : connectez-vous avec chauffeur@demo.fr dans une fenêtre de navigation privée, ou ouvrez « Espace chauffeur » depuis le menu de la cuisine.
 
 #### Menus en PDF
 

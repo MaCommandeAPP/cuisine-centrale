@@ -118,8 +118,12 @@ model Etablissement {
   joursAvance   Int      @default(2)       // commande verrouillée J-n à heureLimite
   coefficient   Float    @default(1)       // ajustement des portions
   nbChoixMax    Int      @default(2)       // nombre de plats au choix par composante
-  tournee       String?
+  tourneeId     Int?
+  tournee       Tournee? @relation(fields: [tourneeId], references: [id], onDelete: SetNull)
+  ordreTournee  Int      @default(0)
+  consignesLivraison String? // code d'accès, horaires, quai, contact sur place
   actif         Boolean  @default(true)
+  arrets        ArretLivraison[]
   services      ServiceEtablissement[]
   convives      EtablissementConvive[]
   commandes     Commande[]
@@ -205,6 +209,7 @@ enum Role {
   ADMIN          // gestionnaire : tout
   CUISINE        // équipe cuisine : commandes et production
   ETABLISSEMENT  // client : commandes de son établissement uniquement
+  CHAUFFEUR      // livreur : ses tournées uniquement (espace téléphone)
 }
 
 model Utilisateur {
@@ -218,6 +223,7 @@ model Utilisateur {
   creeLe          DateTime       @default(now())
   sessions        Session[]
   plans           PlanProduction[]
+  chauffeur       Chauffeur?
 }
 
 model Session {
@@ -276,4 +282,90 @@ model JetonConnexion {
   expireLe        DateTime
   utiliseLe       DateTime?
   creeLe          DateTime  @default(now())
+}
+
+// ---------- Livraisons ----------
+model Vehicule {
+  id              Int       @id @default(autoincrement())
+  nom             String
+  immatriculation String    @unique
+  type            String    @default("Frigorifique") // Frigorifique, Isotherme
+  capacite        Int?      // en bacs gastronormes
+  actif           Boolean   @default(true)
+  tournees        Tournee[]
+  jours           TourneeJour[]
+  chauffeurs      Chauffeur[]
+}
+
+model Chauffeur {
+  id            Int          @id @default(autoincrement())
+  nom           String
+  telephone     String?
+  permis        String?
+  actif         Boolean      @default(true)
+  vehiculeId    Int?
+  vehicule      Vehicule?    @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
+  utilisateurId Int?         @unique // compte de connexion (rôle CHAUFFEUR)
+  utilisateur   Utilisateur? @relation(fields: [utilisateurId], references: [id], onDelete: SetNull)
+  tournees      Tournee[]
+  jours         TourneeJour[]
+}
+
+// Tournée type : ordre de passage et affectations par défaut
+model Tournee {
+  id            Int       @id @default(autoincrement())
+  nom           String    @unique
+  couleur       String    @default("#0f766e")
+  heureDepart   String    @default("07:00") // HH:MM
+  dureeArret    Int       @default(10)      // minutes par arrêt
+  dureeTrajet   Int       @default(15)      // minutes entre deux arrêts (estimation)
+  actif         Boolean   @default(true)
+  vehiculeId    Int?
+  vehicule      Vehicule?  @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
+  chauffeurId   Int?
+  chauffeur     Chauffeur? @relation(fields: [chauffeurId], references: [id], onDelete: SetNull)
+  etablissements Etablissement[]
+  jours         TourneeJour[]
+}
+
+enum StatutTournee {
+  PREVUE
+  EN_COURS
+  TERMINEE
+}
+
+// Tournée d'un jour donné : affectations réelles, relevés et arrêts
+model TourneeJour {
+  id            Int           @id @default(autoincrement())
+  date          DateTime      @db.Date
+  tourneeId     Int
+  tournee       Tournee       @relation(fields: [tourneeId], references: [id], onDelete: Cascade)
+  chauffeurId   Int?
+  chauffeur     Chauffeur?    @relation(fields: [chauffeurId], references: [id], onDelete: SetNull)
+  vehiculeId    Int?
+  vehicule      Vehicule?     @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
+  heureDepart   String
+  statut        StatutTournee @default(PREVUE)
+  departLe      DateTime?
+  retourLe      DateTime?
+  tempDepart    Float?        // température caisson au départ (°C)
+  arrets        ArretLivraison[]
+
+  @@unique([date, tourneeId])
+}
+
+model ArretLivraison {
+  id              Int           @id @default(autoincrement())
+  tourneeJourId   Int
+  tourneeJour     TourneeJour   @relation(fields: [tourneeJourId], references: [id], onDelete: Cascade)
+  etablissementId Int
+  etablissement   Etablissement @relation(fields: [etablissementId], references: [id], onDelete: Cascade)
+  ordre           Int           @default(0)
+  arriveeLe       DateTime?
+  livreLe         DateTime?
+  temperature     Float?        // température des produits à la livraison (°C)
+  receptionnaire  String?
+  reserves        String?       // manquant, casse, température...
+
+  @@unique([tourneeJourId, etablissementId])
 }

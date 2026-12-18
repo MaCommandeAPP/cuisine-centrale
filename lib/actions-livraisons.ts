@@ -1,0 +1,227 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { db } from "./db";
+import { exigerRole, hacherMotDePasse, motDePasseValide, type UtilisateurConnecte } from "./auth";
+import { versDate } from "./dates";
+
+const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const opt = (f: FormData, k: string) => txt(f, k) || null;
+const ent = (f: FormData, k: string) => { const n = parseInt(txt(f, k), 10); return Number.isFinite(n) ? n : null; };
+const dec = (f: FormData, k: string) => { const v = txt(f, k).replace(",", "."); if (!v) return null; const n = Number(v); return Number.isFinite(n) ? n : NaN; };
+const heure = (v: string, def: string) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : def);
+const err = (chemin: string, m: string): never => redirect(`${chemin}${chemin.includes("?") ? "&" : "?"}erreur=${encodeURIComponent(m)}`);
+
+function rafraichir() {
+  revalidatePath("/livraisons");
+  revalidatePath("/chauffeur", "layout");
+  revalidatePath("/");
+}
+
+// ---------- Référentiels ----------
+export async function enregistrerVehicule(f: FormData) {
+  await exigerRole("ADMIN");
+  const id = ent(f, "id");
+  const data = { nom: txt(f, "nom"), immatriculation: txt(f, "immatriculation").toUpperCase(), type: txt(f, "type") || "Frigorifique", capacite: ent(f, "capacite"), actif: !id || f.get("actif") === "on" };
+  if (!data.nom || !data.immatriculation) err("/admin/vehicules", "Nom et immatriculation obligatoires.");
+  try {
+    if (id) await db.vehicule.update({ where: { id }, data }); else await db.vehicule.create({ data });
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002") err("/admin/vehicules", "Cette immatriculation existe déjà.");
+    throw e;
+  }
+  revalidatePath("/admin/vehicules");
+  redirect("/admin/vehicules?ok=1");
+}
+
+// Un chauffeur peut avoir un compte (rôle Chauffeur) pour son espace sur téléphone
+export async function enregistrerChauffeur(f: FormData) {
+  await exigerRole("ADMIN");
+  const id = ent(f, "id");
+  const retour = "/admin/chauffeurs";
+  const email = txt(f, "email").toLowerCase();
+  const mdp = txt(f, "motDePasse");
+  const data = { nom: txt(f, "nom"), telephone: opt(f, "telephone"), permis: opt(f, "permis"), vehiculeId: ent(f, "vehiculeId"), actif: !id || f.get("actif") === "on" };
+  if (!data.nom) err(retour, "Le nom est obligatoire.");
+  if (mdp) { const pb = motDePasseValide(mdp); if (pb) err(retour, pb); }
+  const existant = id ? await db.chauffeur.findUnique({ where: { id }, include: { utilisateur: true } }) : null;
+  let utilisateurId = existant?.utilisateurId ?? null;
+  try {
+    if (email) {
+      if (utilisateurId) {
+        await db.utilisateur.update({ where: { id: utilisateurId }, data: { email, nom: data.nom, actif: data.actif, ...(mdp ? { motDePasse: await hacherMotDePasse(mdp) } : {}) } });
+        if (mdp || !data.actif) await db.session.deleteMany({ where: { utilisateurId } });
+      } else {
+        if (!mdp) err(retour, "Indiquez un mot de passe provisoire pour créer l'accès du chauffeur.");
+        utilisateurId = (await db.utilisateur.create({ data: { email, nom: data.nom, role: "CHAUFFEUR", motDePasse: await hacherMotDePasse(mdp) } })).id;
+      }
+    } else if (utilisateurId) {
+      // Adresse retirée : le compte est désactivé
+      await db.utilisateur.update({ where: { id: utilisateurId }, data: { actif: false } });
+      await db.session.deleteMany({ where: { utilisateurId } });
+    }
+    if (id) await db.chauffeur.update({ where: { id }, data: { ...data, utilisateurId: email ? utilisateurId : existant?.utilisateurId ?? null } });
+    else await db.chauffeur.create({ data: { ...data, utilisateurId } });
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002") err(retour, "Cette adresse e-mail est déjà utilisée par un autre compte.");
+    throw e;
+  }
+  revalidatePath(retour);
+  redirect(`${retour}?ok=1`);
+}
+
+export async function enregistrerTournee(f: FormData) {
+  await exigerRole("ADMIN");
+  const id = ent(f, "id");
+  const data = {
+    nom: txt(f, "nom"), couleur: /^#[0-9a-f]{6}$/i.test(txt(f, "couleur")) ? txt(f, "couleur") : "#0f766e",
+    heureDepart: heure(txt(f, "heureDepart"), "07:00"), dureeArret: ent(f, "dureeArret") ?? 10, dureeTrajet: ent(f, "dureeTrajet") ?? 15,
+    vehiculeId: ent(f, "vehiculeId"), chauffeurId: ent(f, "chauffeurId"), actif: !id || f.get("actif") === "on",
+  };
+  if (!data.nom) err(id ? `/admin/tournees/${id}` : "/admin/tournees", "Le nom est obligatoire.");
+  let tid = id;
+  try {
+    if (id) await db.tournee.update({ where: { id }, data });
+    else tid = (await db.tournee.create({ data })).id;
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002") err("/admin/tournees", "Une tournée porte déjà ce nom.");
+    throw e;
+  }
+  revalidatePath("/admin/tournees");
+  redirect(`/admin/tournees/${tid}?ok=1`);
+}
+
+// Ordre de passage d'une tournée type (glisser-déposer)
+export async function ordonnerTournee(tourneeId: number, etablissementIds: number[]) {
+  await exigerRole("ADMIN");
+  await db.$transaction([
+    db.etablissement.updateMany({ where: { tourneeId, id: { notIn: etablissementIds } }, data: { tourneeId: null, ordreTournee: 0 } }),
+    ...etablissementIds.map((id, i) => db.etablissement.update({ where: { id }, data: { tourneeId, ordreTournee: i + 1 } })),
+  ]);
+  revalidatePath(`/admin/tournees/${tourneeId}`);
+  revalidatePath("/admin/tournees");
+}
+
+// ---------- Plan de livraison du jour ----------
+// Déplace un établissement dans une tournée du jour, à une position donnée (null = retirer de toute tournée)
+export async function deplacerArret(dateISO: string, etablissementId: number, tourneeJourId: number | null, position: number) {
+  await exigerRole("ADMIN", "CUISINE");
+  const date = versDate(dateISO);
+  const actuel = await db.arretLivraison.findFirst({ where: { etablissementId, tourneeJour: { date } } });
+  if (actuel?.livreLe) return { erreur: "Cet établissement est déjà livré." };
+  if (tourneeJourId) {
+    const cible = await db.tourneeJour.findUnique({ where: { id: tourneeJourId } });
+    if (!cible || cible.date.getTime() !== date.getTime()) return { erreur: "Tournée introuvable." };
+    if (cible.statut === "TERMINEE") return { erreur: "Cette tournée est terminée." };
+  }
+  await db.$transaction(async (tx) => {
+    if (actuel) await tx.arretLivraison.delete({ where: { id: actuel.id } });
+    if (!tourneeJourId) return;
+    const autres = await tx.arretLivraison.findMany({ where: { tourneeJourId }, orderBy: [{ ordre: "asc" }, { id: "asc" }] });
+    const ids = autres.map((a) => a.etablissementId);
+    ids.splice(Math.max(0, Math.min(position, ids.length)), 0, etablissementId);
+    for (const [i, eid] of ids.entries()) {
+      const a = autres.find((x) => x.etablissementId === eid);
+      if (a) await tx.arretLivraison.update({ where: { id: a.id }, data: { ordre: (i + 1) * 10 } });
+      else await tx.arretLivraison.create({ data: { tourneeJourId, etablissementId: eid, ordre: (i + 1) * 10 } });
+    }
+  });
+  rafraichir();
+  return { ok: true };
+}
+
+export async function affecterTourneeJour(f: FormData) {
+  await exigerRole("ADMIN", "CUISINE");
+  const id = ent(f, "id")!;
+  const tj = await db.tourneeJour.findUnique({ where: { id } });
+  if (!tj) return;
+  await db.tourneeJour.update({
+    where: { id },
+    data: { chauffeurId: ent(f, "chauffeurId"), vehiculeId: ent(f, "vehiculeId"), heureDepart: heure(txt(f, "heureDepart"), tj.heureDepart) },
+  });
+  rafraichir();
+}
+
+// Remet l'ordre de passage de la tournée type (annule les changements du jour)
+export async function reinitialiserTourneeJour(f: FormData) {
+  await exigerRole("ADMIN", "CUISINE");
+  const id = ent(f, "id")!;
+  const tj = await db.tourneeJour.findUnique({ where: { id }, include: { arrets: { include: { etablissement: true } } } });
+  if (!tj || tj.statut !== "PREVUE") return;
+  await db.$transaction([
+    db.arretLivraison.deleteMany({ where: { tourneeJourId: id, livreLe: null, etablissement: { tourneeId: { not: tj.tourneeId } } } }),
+    ...tj.arrets.filter((a) => a.etablissement.tourneeId === tj.tourneeId).map((a) => db.arretLivraison.update({ where: { id: a.id }, data: { ordre: a.etablissement.ordreTournee * 10 } })),
+  ]);
+  rafraichir();
+}
+
+// ---------- Espace chauffeur ----------
+async function tourneeAutorisee(u: UtilisateurConnecte, tourneeJourId: number) {
+  const tj = await db.tourneeJour.findUnique({ where: { id: tourneeJourId }, include: { chauffeur: true, arrets: true } });
+  if (!tj) redirect("/chauffeur");
+  if (u.role === "CHAUFFEUR" && tj.chauffeur?.utilisateurId !== u.id) redirect("/chauffeur");
+  return tj;
+}
+
+export async function demarrerTournee(f: FormData) {
+  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  const id = ent(f, "id")!;
+  const tj = await tourneeAutorisee(u, id);
+  const retour = `/chauffeur/${id}`;
+  const t = dec(f, "tempDepart");
+  if (t === null || Number.isNaN(t) || t < -30 || t > 30) err(retour, "Indiquez la température du caisson au départ (en °C).");
+  if (tj.statut !== "PREVUE") redirect(retour);
+  await db.tourneeJour.update({ where: { id }, data: { statut: "EN_COURS", departLe: new Date(), tempDepart: t } });
+  // Les commandes des établissements de la tournée partent en livraison
+  await db.commande.updateMany({
+    where: { date: tj.date, etablissementId: { in: tj.arrets.map((a) => a.etablissementId) }, statut: { in: ["ENVOYEE", "VERROUILLEE", "EN_PRODUCTION", "PREPAREE"] } },
+    data: { statut: "EN_LIVRAISON" },
+  });
+  rafraichir();
+  redirect(retour);
+}
+
+export async function signalerArrivee(f: FormData) {
+  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  const arret = await db.arretLivraison.findUnique({ where: { id: ent(f, "arretId")! } });
+  if (!arret) redirect("/chauffeur");
+  await tourneeAutorisee(u, arret.tourneeJourId);
+  if (!arret.arriveeLe) await db.arretLivraison.update({ where: { id: arret.id }, data: { arriveeLe: new Date() } });
+  rafraichir();
+  redirect(`/chauffeur/${arret.tourneeJourId}#arret-${arret.id}`);
+}
+
+export async function validerLivraison(f: FormData) {
+  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  const arret = await db.arretLivraison.findUnique({ where: { id: ent(f, "arretId")! } });
+  if (!arret) redirect("/chauffeur");
+  const tj = await tourneeAutorisee(u, arret.tourneeJourId);
+  const retour = `/chauffeur/${tj.id}`;
+  if (tj.statut === "PREVUE") err(retour, "Démarrez d'abord la tournée.");
+  const t = dec(f, "temperature");
+  if (t === null || Number.isNaN(t) || t < -30 || t > 30) err(`${retour}?arret=${arret.id}`, "Indiquez la température des produits à la livraison (en °C).");
+  const receptionnaire = txt(f, "receptionnaire");
+  if (!receptionnaire) err(`${retour}?arret=${arret.id}`, "Indiquez le nom de la personne qui réceptionne.");
+  const maintenant = new Date();
+  await db.arretLivraison.update({
+    where: { id: arret.id },
+    data: { temperature: t, receptionnaire, reserves: opt(f, "reserves"), livreLe: arret.livreLe ?? maintenant, arriveeLe: arret.arriveeLe ?? maintenant },
+  });
+  await db.commande.updateMany({
+    where: { date: tj.date, etablissementId: arret.etablissementId, statut: { in: ["ENVOYEE", "VERROUILLEE", "EN_PRODUCTION", "PREPAREE", "EN_LIVRAISON"] } },
+    data: { statut: "LIVREE" },
+  });
+  rafraichir();
+  redirect(`${retour}?livre=${arret.id}`);
+}
+
+export async function terminerTournee(f: FormData) {
+  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  const id = ent(f, "id")!;
+  const tj = await tourneeAutorisee(u, id);
+  if (tj.arrets.some((a) => !a.livreLe)) err(`/chauffeur/${id}`, "Tous les arrêts doivent être livrés avant de terminer la tournée.");
+  await db.tourneeJour.update({ where: { id }, data: { statut: "TERMINEE", retourLe: new Date() } });
+  rafraichir();
+  redirect(`/chauffeur/${id}?terminee=1`);
+}

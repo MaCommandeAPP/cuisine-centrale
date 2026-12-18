@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page() {
   await exigerRole("ADMIN");
-  const etabs = await db.etablissement.findMany({ orderBy: [{ tournee: "asc" }, { nom: "asc" }], include: { services: true, convives: { include: { typeConvive: true } } } });
+  const etabs = await db.etablissement.findMany({ orderBy: [{ tournee: { nom: "asc" } }, { ordreTournee: "asc" }, { nom: "asc" }], include: { tournee: true, services: true, convives: { include: { typeConvive: true } } } });
   return (
     <>
       <h2>Établissements</h2>
@@ -22,7 +22,7 @@ export default async function Page() {
             return (
               <tr key={e.id} style={{ opacity: e.actif ? 1 : 0.5 }}>
                 <td><Link href={`/admin/etablissements/${e.id}`}>{e.nom}</Link></td>
-                <td>{e.type}</td><td>{e.tournee}</td>
+                <td>{e.type}</td><td>{e.tournee?.nom}</td>
                 <td className="muted">Midi : {midi.join(" ") || "—"}<br />Soir : {soir.join(" ") || "—"}</td>
                 <td>J-{e.joursAvance} à {e.heureLimite}</td>
                 <td>{e.convives.map((c) => <span key={c.typeConviveId} className="badge bleu">{c.typeConvive.nom}</span>)}</td>

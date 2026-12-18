@@ -123,7 +123,8 @@ model Etablissement {
   services      ServiceEtablissement[]
   convives      EtablissementConvive[]
   commandes     Commande[]
-  utilisateurs  Utilisateur[]
+  lienAcces     String?  @unique  // jeton du lien d'accès client, généré à la création
+  acces         AccesEtablissement[]
 }
 
 // Jours et repas servis (7j/7, midi et/ou soir)
@@ -210,10 +211,8 @@ model Utilisateur {
   id              Int            @id @default(autoincrement())
   email           String         @unique
   nom             String
-  motDePasse      String         // empreinte scrypt
+  motDePasse      String?        // empreinte scrypt (comptes cuisine) ; vide pour les clients, qui se connectent par lien e-mail
   role            Role
-  etablissementId Int?
-  etablissement   Etablissement? @relation(fields: [etablissementId], references: [id], onDelete: Cascade)
   actif           Boolean        @default(true)
   derniereConnexion DateTime?
   creeLe          DateTime       @default(now())
@@ -256,4 +255,25 @@ model Parametres {
   numeroAgrement   String? // ex. FR 75.056.001 CE
   conservation     String  @default("À conserver entre 0 et 3 °C")
   mentionEtiquette String? // mention libre en bas d'étiquette
+}
+
+// Adresses e-mail autorisées à utiliser le lien d'accès d'un établissement (une adresse peut avoir plusieurs sites)
+model AccesEtablissement {
+  email           String
+  etablissementId Int
+  etablissement   Etablissement @relation(fields: [etablissementId], references: [id], onDelete: Cascade)
+  ajouteLe        DateTime      @default(now())
+
+  @@id([email, etablissementId])
+  @@index([email])
+}
+
+// Lien de connexion à usage unique envoyé par e-mail (valable 15 minutes)
+model JetonConnexion {
+  id              String    @id          // empreinte SHA-256 du jeton
+  email           String
+  etablissementId Int
+  expireLe        DateTime
+  utiliseLe       DateTime?
+  creeLe          DateTime  @default(now())
 }

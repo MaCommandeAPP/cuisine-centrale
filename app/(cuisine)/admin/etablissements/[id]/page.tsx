@@ -1,19 +1,56 @@
 import { exigerRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { enregistrerEtablissement } from "@/lib/actions";
+import { enregistrerEtablissement, ajouterAccesEmail, retirerAccesEmail, regenererLien } from "@/lib/actions";
+import { lienAcces, urlBase, smtpConfigure } from "@/lib/acces";
+import BoutonCopier from "@/components/BoutonCopier";
 import { JOURS, TYPES_ETABLISSEMENT } from "@/lib/constantes";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cree?: string; acces?: string; nouveauLien?: string }> }) {
   await exigerRole("ADMIN");
   const { id } = await params;
-  const e = id === "nouveau" ? null : await db.etablissement.findUnique({ where: { id: Number(id) }, include: { services: true, convives: true } });
+  const sp = await searchParams;
+  const e = id === "nouveau" ? null : await db.etablissement.findUnique({ where: { id: Number(id) }, include: { services: true, convives: true, acces: { orderBy: { email: "asc" } } } });
+  const url = e ? `${await urlBase()}/acces/${await lienAcces(e.id)}` : "";
+  const autresSites = e ? await db.accesEtablissement.groupBy({ by: ["email"], where: { email: { in: e.acces.map((a) => a.email) } }, _count: true }) : [];
   const convives = await db.typeConvive.findMany({ where: { actif: true }, orderBy: { ordre: "asc" } });
   const a = (jour: number, repas: string) => e ? e.services.some((s) => s.jour === jour && s.repas === repas) : jour <= 5 && repas === "MIDI";
   return (
     <>
       <h2>{e ? e.nom : "Nouvel établissement"}</h2>
+      {sp.cree && <div className="ok">Établissement créé. Son lien d'accès client est prêt : ajoutez ci-dessous les adresses e-mail autorisées.</div>}
+      {e && (
+        <div className="carte" id="acces">
+          <h3 style={{ marginTop: 0 }}>Accès client</h3>
+          <p className="muted" style={{ marginTop: -6 }}>Envoyez ce lien à l'établissement. Seules les adresses ci-dessous peuvent s'en servir : elles reçoivent un lien de connexion par e-mail, sans mot de passe.</p>
+          {sp.nouveauLien && <div className="ok">Nouveau lien généré : l'ancien ne fonctionne plus.</div>}
+          {!smtpConfigure() && <div className="alerte">Aucun serveur d'e-mail configuré (SMTP_URL) : en test, le lien de connexion s'affiche à l'écran au lieu d'être envoyé.</div>}
+          <div className="lien-acces"><code>{url}</code><BoutonCopier texte={url} />
+            <form action={regenererLien}><input type="hidden" name="etablissementId" value={e.id} /><button className="second">Générer un nouveau lien</button></form>
+          </div>
+          <h4 style={{ margin: "18px 0 8px" }}>Adresses autorisées ({e.acces.length})</h4>
+          {sp.acces && <div className="ok">{sp.acces} adresse(s) ajoutée(s).</div>}
+          <div className="liste-emails">
+            {e.acces.map((a) => {
+              const n = autresSites.find((x) => x.email === a.email)?._count ?? 1;
+              return (
+                <form key={a.email} action={retirerAccesEmail} className="email-autorise">
+                  <input type="hidden" name="etablissementId" value={e.id} /><input type="hidden" name="email" value={a.email} />
+                  <span>{a.email}</span>{n > 1 && <span className="badge bleu">{n} sites</span>}
+                  <button className="danger" title="Retirer l'accès">Retirer</button>
+                </form>
+              );
+            })}
+            {e.acces.length === 0 && <span className="muted">Aucune adresse pour l'instant.</span>}
+          </div>
+          <form action={ajouterAccesEmail} className="ligne" style={{ marginTop: 12 }}>
+            <input type="hidden" name="etablissementId" value={e.id} />
+            <label className="champ" style={{ flex: 1 }}>Ajouter une ou plusieurs adresses (séparées par des virgules ou des espaces)<input name="emails" placeholder="direction@ecole.fr, cuisine@ecole.fr" style={{ width: "100%" }} required /></label>
+            <button>Autoriser</button>
+          </form>
+        </div>
+      )}
       <form action={enregistrerEtablissement} className="carte">
         <input type="hidden" name="id" value={e?.id ?? 0} />
         <div className="ligne">

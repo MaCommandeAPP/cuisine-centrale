@@ -1,24 +1,33 @@
-import Icone from "@/components/Icone";
-import { redirect } from "next/navigation";
-import { exigerRole } from "@/lib/auth";
 import Link from "next/link";
-import { db } from "@/lib/db";
+import { redirect } from "next/navigation";
+import { exigerRole, sitesAccessibles } from "@/lib/auth";
+import { lireParametres } from "@/lib/parametres";
+import EnteteClient from "@/components/EnteteClient";
 
 export const dynamic = "force-dynamic";
 
-// En attendant l'authentification : choix de l'établissement pour simuler la connexion
+// Choix du site : direct s'il n'y en a qu'un
 export default async function Page() {
   const u = await exigerRole("ADMIN", "CUISINE", "ETABLISSEMENT");
-  if (u.role === "ETABLISSEMENT") redirect(`/client/${u.etablissementId}`);
-  const etabs = await db.etablissement.findMany({ where: { actif: true }, orderBy: { nom: "asc" } });
+  const sites = await sitesAccessibles(u);
+  if (u.role === "ETABLISSEMENT" && sites.length === 1) redirect(`/client/${sites[0].id}`);
+  const p = await lireParametres();
   return (
     <>
-      <h2>Site de commande des établissements</h2>
-      <p className="sous">Vous êtes connecté avec un compte cuisine : choisissez l'établissement pour lequel commander. Les comptes établissement arrivent directement sur leurs commandes.</p>
-      {etabs.length === 0 && <div className="alerte">Aucun établissement n'est encore créé. Côté cuisine, ajoutez-en un dans Administration &gt; Établissements (ou chargez les données d'exemple avec <code>npm run db:seed</code>).</div>}
-      <div className="grille">
-        {etabs.map((e) => <Link key={e.id} href={`/client/${e.id}`} className="carte"><div className="tuile-icone"><Icone nom="etablissements" /></div><strong>{e.nom}</strong><br /><span className="muted">{e.type}</span></Link>)}
-      </div>
+      <EnteteClient u={u} sites={sites} cuisine={p.nomCuisine} />
+      <main className="ec-contenu">
+        <div className="ec-hero"><div><p className="ec-surtitre">Bonjour</p><h1>Choisissez un site</h1><p>{u.role === "ETABLISSEMENT" ? `Votre adresse a accès à ${sites.length} établissement(s).` : "Compte cuisine : vous pouvez commander pour n'importe quel établissement."}</p></div></div>
+        {sites.length === 0 && <div className="alerte">Aucun établissement n'est associé à votre adresse. Contactez la cuisine centrale.</div>}
+        <div className="ec-sites-grille">
+          {sites.map((s) => (
+            <Link key={s.id} href={`/client/${s.id}`} className="ec-site-carte">
+              <span className="ec-site-type">{s.type}</span>
+              <strong>{s.nom}</strong>
+              <span className="ec-fleche">Accéder →</span>
+            </Link>
+          ))}
+        </div>
+      </main>
     </>
   );
 }

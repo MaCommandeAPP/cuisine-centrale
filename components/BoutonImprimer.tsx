@@ -1,5 +1,5 @@
 "use client";
 
-export default function BoutonImprimer() {
-  return <button type="button" className="second no-print" onClick={() => window.print()}>Imprimer</button>;
+export default function BoutonImprimer({ libelle = "Imprimer", principal = false }: { libelle?: string; principal?: boolean }) {
+  return <button type="button" className={`${principal ? "" : "second "}no-print`} onClick={() => window.print()}>{libelle}</button>;
 }

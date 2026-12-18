@@ -154,3 +154,149 @@ main.client { margin:0 auto; max-width:1120px; padding:32px 24px 56px; }
   .planche-etiquettes { grid-template-columns: repeat(2, 1fr); gap:6mm; }
   .bon { page-break-inside: avoid; }
 }
+
+/* ===== Accès client (administration) ===== */
+.lien-acces { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.lien-acces code { flex:1; min-width:280px; padding:10px 12px; background:var(--fond); border:1px solid var(--bord); border-radius:8px; font-size:13px; word-break:break-all; }
+.liste-emails { display:flex; flex-direction:column; gap:6px; }
+.email-autorise { display:flex; align-items:center; gap:10px; padding:8px 12px; border:1px solid var(--bord); border-radius:8px; }
+.email-autorise span:first-child { flex:1; }
+
+/* ======================================================================
+   SITE CLIENT (« ec ») — design dédié aux établissements
+   ====================================================================== */
+.ec { --ec-encre:#13302c; --ec-creme:#faf8f4; --ec-sable:#f1ece3; --ec-accent:#e07a3f; --ec-accent-clair:#fdeee4; background:var(--ec-creme); min-height:100vh; }
+button.large, .bouton.large { padding:12px 20px; font-size:15px; justify-content:center; width:100%; }
+
+/* En-tête */
+.ec-entete { background:#fff; border-bottom:1px solid #ebe5da; position:sticky; top:0; z-index:20; }
+.ec-barre { max-width:1180px; margin:0 auto; padding:12px 28px; display:flex; align-items:center; gap:22px; }
+.ec-marque { display:flex; align-items:center; gap:10px; color:var(--ec-encre); }
+.ec-marque:hover { text-decoration:none; color:var(--ec-encre); }
+.ec-marque .logo { width:36px; height:36px; border-radius:10px; background:linear-gradient(135deg, var(--primaire), #14b8a6); color:#fff; display:grid; place-items:center; font-weight:700; font-size:14px; }
+.ec-marque strong { display:block; font-size:15px; } .ec-marque span { font-size:12px; color:var(--texte-3); }
+.ec-sites, .ec-compte { position:relative; }
+.ec-sites summary, .ec-site-unique { list-style:none; display:flex; align-items:center; gap:10px; padding:7px 14px; border:1px solid #e6dfd3; border-radius:999px; background:var(--ec-creme); cursor:pointer; font-size:14px; }
+.ec-site-unique { cursor:default; }
+.ec-sites summary::-webkit-details-marker, .ec-compte summary::-webkit-details-marker { display:none; }
+.ec-site-type { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--primaire); font-weight:700; }
+.chevron { color:var(--texte-3); font-size:12px; }
+.ec-sites-liste, .ec-compte-menu { position:absolute; top:calc(100% + 8px); left:0; min-width:280px; background:#fff; border:1px solid var(--bord); border-radius:12px; box-shadow:var(--ombre-2); padding:6px; z-index:30; }
+.ec-compte-menu { left:auto; right:0; min-width:240px; }
+.ec-sites-liste a, .ec-compte-menu a, .ec-compte-menu .lien-bouton { display:flex; flex-direction:column; padding:9px 12px; border-radius:8px; color:var(--texte); width:100%; text-align:left; }
+.ec-sites-liste a span { font-size:12px; color:var(--texte-3); }
+.ec-sites-liste a:hover, .ec-compte-menu a:hover, .ec-compte-menu .lien-bouton:hover { background:var(--ec-creme); text-decoration:none; }
+.ec-sites-liste a.actif { background:var(--primaire-clair); }
+.ec-droite { margin-left:auto; display:flex; align-items:center; gap:16px; }
+.ec-lien-discret { font-size:13px; color:var(--texte-2); }
+.ec-compte summary { list-style:none; cursor:pointer; }
+.ec-avatar { width:36px; height:36px; border-radius:50%; background:var(--ec-encre); color:#fff; display:grid; place-items:center; font-weight:700; font-size:13px; }
+.ec-nav { max-width:1180px; margin:0 auto; padding:0 28px; display:flex; gap:26px; }
+.ec-nav a { padding:10px 0 12px; color:var(--texte-2); font-weight:600; border-bottom:2px solid transparent; font-size:14.5px; }
+.ec-nav a:hover { color:var(--ec-encre); text-decoration:none; }
+.ec-nav a.actif { color:var(--ec-encre); border-bottom-color:var(--ec-accent); }
+
+/* Contenu */
+.ec-contenu { max-width:1180px; margin:0 auto; padding:32px 28px 72px; }
+.ec-retour { display:inline-block; margin-bottom:16px; color:var(--texte-2); font-size:14px; }
+.ec-hero { display:flex; justify-content:space-between; gap:24px; align-items:flex-end; flex-wrap:wrap; margin-bottom:26px; }
+.ec-hero h1 { font-family: Georgia, "Times New Roman", serif; font-size:36px; font-weight:600; letter-spacing:-.01em; margin:2px 0 6px; color:var(--ec-encre); }
+.ec-hero p { margin:0; color:var(--texte-2); max-width:620px; }
+.ec-surtitre { text-transform:uppercase; letter-spacing:.12em; font-size:12px !important; font-weight:700; color:var(--ec-accent) !important; }
+.ec-kpis { display:flex; gap:12px; }
+.ec-kpi { background:#fff; border:1px solid #ebe5da; border-radius:14px; padding:14px 20px; min-width:150px; }
+.ec-kpi strong { display:block; font-size:30px; line-height:1.1; color:var(--ec-encre); font-family: Georgia, serif; }
+.ec-kpi span { font-size:13px; color:var(--texte-2); }
+.ec-kpi.accent { background:var(--ec-encre); border-color:var(--ec-encre); } .ec-kpi.accent strong, .ec-kpi.accent span { color:#fff; }
+.ec-rappel { display:flex; align-items:center; gap:16px; background:var(--ec-accent-clair); border:1px solid #f6cfb5; border-radius:14px; padding:16px 20px; margin-bottom:30px; color:#6b3413; }
+.ec-rappel:hover { text-decoration:none; color:#6b3413; border-color:var(--ec-accent); }
+.ec-rappel-icone { font-size:22px; } .ec-rappel-cta { margin-left:auto; font-weight:700; color:var(--ec-accent); white-space:nowrap; }
+
+/* Semaines et jours */
+.ec-semaine { margin-bottom:30px; }
+.ec-semaine h2 { font-size:13px; text-transform:uppercase; letter-spacing:.1em; color:var(--texte-2); margin:0 0 12px; font-weight:700; }
+.ec-jours { display:grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap:12px; }
+.ec-jour { background:#fff; border:1px solid #ebe5da; border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:10px; }
+.ec-jour.passe { opacity:.55; }
+.ec-jour-tete { display:flex; align-items:baseline; gap:8px; border-bottom:1px solid #f0ebe2; padding-bottom:8px; }
+.ec-jour-tete span { text-transform:capitalize; color:var(--texte-2); font-size:13px; }
+.ec-jour-tete strong { font-family: Georgia, serif; font-size:26px; color:var(--ec-encre); line-height:1; }
+.ec-service { display:flex; flex-direction:column; gap:6px; padding:8px 10px; border-radius:10px; background:var(--ec-creme); }
+.ec-service.afaire { background:var(--ec-accent-clair); }
+.ec-service-ligne { display:flex; justify-content:space-between; align-items:center; gap:4px 6px; flex-wrap:wrap; }
+.ec-service-ligne .badge { white-space:nowrap; }
+.ec-repas { font-weight:700; font-size:13.5px; color:var(--ec-encre); }
+.pastille { font-size:11px; font-weight:600; padding:2px 8px; border-radius:999px; background:#ece7de; color:var(--texte-2); white-space:nowrap; }
+.pastille.afaire { background:var(--ec-accent); color:#fff; } .pastille.brouillon { background:#fbe3b8; color:#7a4a06; } .pastille.envoyee { background:#d5efe6; color:#0b5d4f; }
+.ec-portions { font-size:12.5px; color:var(--texte-2); }
+.ec-action { font-weight:700; font-size:13px; color:var(--primaire); }
+.ec-sites-grille { display:grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap:14px; }
+.ec-site-carte { background:#fff; border:1px solid #ebe5da; border-radius:16px; padding:22px; display:flex; flex-direction:column; gap:6px; color:var(--ec-encre); transition: transform .15s, box-shadow .15s; }
+.ec-site-carte:hover { text-decoration:none; transform:translateY(-2px); box-shadow:var(--ombre-2); color:var(--ec-encre); }
+.ec-site-carte strong { font-family: Georgia, serif; font-size:21px; }
+.ec-fleche { margin-top:10px; color:var(--ec-accent); font-weight:700; font-size:14px; }
+
+/* Formulaire de commande côté client */
+.ec .bandeau-client { background:#fff; border-color:#ebe5da; }
+.ec .bandeau-client h2 { font-family: Georgia, serif; font-weight:600; font-size:28px; color:var(--ec-encre); }
+.ec .carte { border-color:#ebe5da; border-radius:14px; }
+.ec .carte-compo h4 { color:var(--ec-accent); }
+.ec .barre-actions { background:rgba(250,248,244,.94); }
+
+/* Options d'impression des menus */
+.ec-options { background:#fff; border:1px solid #ebe5da; border-radius:14px; padding:16px 18px; display:flex; flex-wrap:wrap; gap:16px; align-items:center; margin-bottom:24px; }
+.ec-semaine-nav { display:flex; align-items:center; gap:10px; margin-right:auto; }
+.ec-semaine-nav .bouton { padding:6px 12px; }
+
+/* ===== Feuille de menu (aperçu écran et PDF) ===== */
+.feuille-menu { background:#fff; border:1px solid #e6dfd3; border-radius:6px; box-shadow:var(--ombre-2); padding:34px 38px 26px; margin-bottom:28px; color:#1d2b28; aspect-ratio: 297 / 210; display:flex; flex-direction:column; }
+.fm-tete { display:flex; justify-content:space-between; align-items:flex-end; gap:20px; border-bottom:3px solid var(--ec-encre, #13302c); padding-bottom:14px; margin-bottom:18px; }
+.fm-marque { display:flex; gap:12px; align-items:center; }
+.fm-logo { width:44px; height:44px; border-radius:12px; background:linear-gradient(135deg, #0f766e, #14b8a6); color:#fff; display:grid; place-items:center; font-weight:700; }
+.fm-marque strong { display:block; font-size:15px; } .fm-marque span { font-size:13px; color:#6b746f; }
+.fm-titre { text-align:right; }
+.fm-titre span { text-transform:uppercase; letter-spacing:.16em; font-size:12px; font-weight:700; color:#e07a3f; }
+.fm-titre h2 { font-family: Georgia, "Times New Roman", serif; font-weight:600; font-size:28px; margin:2px 0 0; color:#13302c; }
+.fm-table { width:100%; border-collapse:separate; border-spacing:6px 0; table-layout:fixed; flex:1; }
+.fm-table th, .fm-table td { border:0; background:none !important; }
+.fm-table thead th { text-align:center; padding:0 0 10px; text-transform:none; letter-spacing:0; }
+.fm-table thead th span { display:block; font-size:11.5px; text-transform:uppercase; letter-spacing:.12em; color:#6b746f; font-weight:600; }
+.fm-table thead th strong { font-family: Georgia, serif; font-size:24px; color:#13302c; }
+.fm-coin { width:110px; }
+.fm-comp { text-align:right !important; vertical-align:middle !important; font-size:11px !important; text-transform:uppercase; letter-spacing:.1em; color:#e07a3f !important; font-weight:700; padding-right:10px !important; border-top:1px solid #efe9df !important; }
+.fm-table td { vertical-align:middle; text-align:center; padding:10px 6px; border-top:1px solid #efe9df; background:#fcfaf6 !important; }
+.fm-table tbody tr:first-child td, .fm-table tbody tr:first-child th { border-top:0 !important; }
+.fm-plat + .fm-plat { margin-top:2px; }
+.fm-nom { font-family: Georgia, serif; font-size:14px; line-height:1.25; color:#1d2b28; }
+.fm-ou { font-size:10.5px; font-style:italic; color:#9aa29e; margin:3px 0; }
+.fm-picto { display:inline-block; font-family: system-ui, sans-serif; font-size:9px; font-weight:700; color:#0f766e; background:#e6f4f1; border-radius:4px; padding:0 4px; margin-left:4px; vertical-align:2px; }
+.fm-allerg { font-size:10px; color:#b4442f; margin-top:2px; font-style:italic; }
+.fm-produits { font-size:9.5px; color:#7b8480; margin-top:2px; line-height:1.3; }
+.fm-pied { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; border-top:1px solid #e6dfd3; padding-top:10px; margin-top:14px; font-size:10.5px; color:#6b746f; }
+.fm-legende { margin-right:14px; white-space:nowrap; } .fm-legende .fm-picto { margin:0 4px 0 0; }
+.fm-vide { flex:1; display:grid; place-items:center; color:#9aa29e; font-style:italic; }
+
+/* ===== Pages d'accès client (lien dédié) ===== */
+.acces { min-height:100vh; background: radial-gradient(1200px 600px at 10% -10%, #d8efe9 0%, transparent 60%), radial-gradient(900px 500px at 110% 110%, #fbe4d4 0%, transparent 55%), #faf8f4; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:32px 18px; }
+.acces-carte { width:100%; max-width:440px; background:#fff; border:1px solid #ebe5da; border-radius:20px; box-shadow:0 20px 50px rgba(19,48,44,.10); padding:36px 34px; }
+.acces-marque { display:flex; align-items:center; gap:10px; font-weight:600; color:#13302c; margin-bottom:26px; }
+.acces-marque .logo { width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg, var(--primaire), #14b8a6); color:#fff; display:grid; place-items:center; font-weight:700; font-size:13px; }
+.acces h1 { font-family: Georgia, "Times New Roman", serif; font-weight:600; font-size:30px; color:#13302c; margin:0 0 4px; }
+.acces-sous { color:var(--texte-2); margin:0 0 24px; }
+.acces-etape { display:grid; gap:14px; }
+.acces-etape input { width:100%; padding:12px; }
+.acces-etape h2 { font-family: Georgia, serif; font-weight:600; margin:0; }
+.acces-etape p { margin:0; }
+.acces-icone { width:52px; height:52px; border-radius:50%; background:#e6f4f1; color:var(--primaire); display:grid; place-items:center; font-size:24px; }
+.acces-pied { margin-top:22px; font-size:12.5px; color:var(--texte-3); }
+
+/* ===== Impression des menus : A4 paysage, uniquement les feuilles ===== */
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  .ec { background:#fff; }
+  .ec-contenu { padding:0; max-width:none; }
+  .feuille-menu { border:0; box-shadow:none; border-radius:0; margin:0; padding:0; aspect-ratio:auto; height:188mm; page-break-after: always; }
+  .feuille-menu:last-child { page-break-after: auto; }
+  .fm-table td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .fm-logo, .fm-picto { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

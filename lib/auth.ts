@@ -14,7 +14,8 @@ export async function hacherMotDePasse(mdp: string): Promise<string> {
   const h = await scrypt(mdp, sel, 64);
   return `scrypt$${sel.toString("hex")}$${h.toString("hex")}`;
 }
-export async function verifierMotDePasse(mdp: string, empreinte: string): Promise<boolean> {
+export async function verifierMotDePasse(mdp: string, empreinte: string | null): Promise<boolean> {
+  if (!empreinte) return false;
   const [algo, sel, h] = empreinte.split("$");
   if (algo !== "scrypt" || !sel || !h) return false;
   const calc = await scrypt(mdp, Buffer.from(sel, "hex"), 64);
@@ -26,7 +27,7 @@ export function motDePasseValide(mdp: string): string | null {
   return null;
 }
 
-const empreinteJeton = (jeton: string) => createHash("sha256").update(jeton).digest("hex");
+export const empreinteJeton = (jeton: string) => createHash("sha256").update(jeton).digest("hex");
 
 export async function ouvrirSession(utilisateurId: number) {
   const jeton = randomBytes(32).toString("base64url");
@@ -46,7 +47,7 @@ export async function fermerSession() {
   c.delete(COOKIE);
 }
 
-export type UtilisateurConnecte = { id: number; nom: string; email: string; role: Role; etablissementId: number | null };
+export type UtilisateurConnecte = { id: number; nom: string; email: string; role: Role };
 
 export async function utilisateurConnecte(): Promise<UtilisateurConnecte | null> {
   const jeton = (await cookies()).get(COOKIE)?.value;
@@ -54,7 +55,7 @@ export async function utilisateurConnecte(): Promise<UtilisateurConnecte | null>
   const s = await db.session.findUnique({ where: { id: empreinteJeton(jeton) }, include: { utilisateur: true } });
   if (!s || s.expireLe < new Date() || !s.utilisateur.actif) return null;
   const u = s.utilisateur;
-  return { id: u.id, nom: u.nom, email: u.email, role: u.role, etablissementId: u.etablissementId };
+  return { id: u.id, nom: u.nom, email: u.email, role: u.role };
 }
 
 // À appeler en tête de chaque page et de chaque action protégée
@@ -65,9 +66,20 @@ export async function exigerRole(...roles: Role[]): Promise<UtilisateurConnecte>
   return u;
 }
 
-// Un compte établissement ne voit que son établissement ; admin et cuisine voient tout
+// Sites accessibles : tous pour la cuisine, ceux où l'adresse est autorisée pour un client (multi-sites)
+export async function sitesAccessibles(u: UtilisateurConnecte) {
+  return db.etablissement.findMany({
+    where: { actif: true, ...(u.role === "ETABLISSEMENT" ? { acces: { some: { email: u.email } } } : {}) },
+    orderBy: { nom: "asc" },
+  });
+}
+
+// Un compte client ne voit que les établissements où son adresse est autorisée ; admin et cuisine voient tout
 export async function exigerAccesEtablissement(etablissementId: number): Promise<UtilisateurConnecte> {
   const u = await exigerRole("ADMIN", "CUISINE", "ETABLISSEMENT");
-  if (u.role === "ETABLISSEMENT" && u.etablissementId !== etablissementId) redirect("/client");
+  if (u.role === "ETABLISSEMENT") {
+    const a = await db.accesEtablissement.findUnique({ where: { email_etablissementId: { email: u.email, etablissementId } }, include: { etablissement: true } });
+    if (!a || !a.etablissement.actif) redirect("/client");
+  }
   return u;
 }

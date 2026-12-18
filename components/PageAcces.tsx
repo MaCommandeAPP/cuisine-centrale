@@ -1,0 +1,17 @@
+import { lireParametres } from "@/lib/parametres";
+
+// Mise en page des écrans d'accès client (lien dédié), distincte de la connexion cuisine
+export default async function PageAcces({ titre, sousTitre, children }: { titre: string; sousTitre?: string; children: React.ReactNode }) {
+  const p = await lireParametres();
+  return (
+    <div className="acces">
+      <div className="acces-carte">
+        <div className="acces-marque"><div className="logo">CC</div><span>{p.nomCuisine}</span></div>
+        <h1>{titre}</h1>
+        {sousTitre && <p className="acces-sous">{sousTitre}</p>}
+        {children}
+      </div>
+      <p className="acces-pied">Espace de commande des établissements · {p.nomCuisine}</p>
+    </div>
+  );
+}

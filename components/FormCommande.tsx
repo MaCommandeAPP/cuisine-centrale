@@ -15,7 +15,7 @@ export default async function FormCommande({ etabId, dateISO, repas, origine, re
     where: { id: etabId },
     include: { services: true, convives: { include: { typeConvive: true }, orderBy: { typeConvive: { ordre: "asc" } } } },
   });
-  const menu = await db.menu.findUnique({ where: { date_repas: { date, repas } }, include: { plats: { include: { recette: true } } } });
+  const menu = await db.menu.findUnique({ where: { date_repas: { date, repas } }, include: { plats: { include: { recette: { include: { ingredients: { include: { produit: { select: { allergenes: true } } } } } } } } } });
   const commande = await db.commande.findUnique({ where: { etablissementId_date_repas: { etablissementId: etabId, date, repas } }, include: { lignes: true } });
   const limite = heureLimiteCommande(date, etab.joursAvance, etab.heureLimite);
   const ouverte = new Date() < limite && (!commande || ["BROUILLON", "ENVOYEE"].includes(commande.statut));
@@ -58,7 +58,8 @@ export default async function FormCommande({ etabId, dateISO, repas, origine, re
                 <tbody>
                   {plats.filter((p) => p.composante === comp).flatMap((p) => p.recette.textures.map((t, i) => (
                     <tr key={`${p.id}_${t}`}>
-                      <td>{i === 0 && <><strong>{p.recette.nom}</strong><br />{p.recette.regimes.map((x) => <span key={x} className="badge vert">{x}</span>)}</>}</td>
+                      <td>{i === 0 && <><strong>{p.recette.nom}</strong><br />{p.recette.regimes.map((x) => <span key={x} className="badge vert">{x}</span>)}
+                        {[...new Set(p.recette.ingredients.flatMap((g) => g.produit.allergenes))].map((a) => <span key={a} className="badge rouge">{a}</span>)}</>}</td>
                       <td className="muted">{t}</td>
                       {etab.convives.map((c) => (
                         <td key={c.typeConviveId} className="n">

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { exigerRole, exigerAccesEtablissement } from "./auth";
+import { nouveauJeton } from "./acces";
 import { versDate, heureLimiteCommande } from "./dates";
 import type { Repas, StatutCommande } from "@prisma/client";
 
@@ -142,12 +143,13 @@ export async function enregistrerEtablissement(f: FormData) {
       db.etablissementConvive.deleteMany({ where: { etablissementId: id } }),
     ]);
   } else {
-    etabId = (await db.etablissement.create({ data })).id;
+    // Le lien d'accès client est généré dès la création
+    etabId = (await db.etablissement.create({ data: { ...data, lienAcces: nouveauJeton() } })).id;
   }
   await db.serviceEtablissement.createMany({ data: services.map((s) => ({ ...s, etablissementId: etabId })) });
   await db.etablissementConvive.createMany({ data: convives.map((typeConviveId) => ({ typeConviveId, etablissementId: etabId })) });
   revalidatePath("/admin/etablissements");
-  redirect("/admin/etablissements");
+  redirect(id ? "/admin/etablissements" : `/admin/etablissements/${etabId}?cree=1`);
 }
 
 // ---------- Menus ----------
@@ -285,4 +287,31 @@ export async function enregistrerParametres(f: FormData) {
   };
   await db.parametres.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
   redirect("/admin/parametres?ok=1");
+}
+
+// ---------- Accès client d'un établissement ----------
+export async function ajouterAccesEmail(f: FormData) {
+  await exigerRole("ADMIN");
+  const etablissementId = num(f, "etablissementId");
+  const emails = txt(f, "emails").toLowerCase().split(/[\s,;]+/).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
+  for (const email of emails) {
+    await db.accesEtablissement.upsert({ where: { email_etablissementId: { email, etablissementId } }, create: { email, etablissementId }, update: {} });
+  }
+  redirect(`/admin/etablissements/${etablissementId}?acces=${emails.length}#acces`);
+}
+export async function retirerAccesEmail(f: FormData) {
+  await exigerRole("ADMIN");
+  const etablissementId = num(f, "etablissementId");
+  const email = txt(f, "email");
+  await db.accesEtablissement.deleteMany({ where: { email, etablissementId } });
+  // Si l'adresse n'a plus aucun site, ses sessions ouvertes sont fermées
+  const reste = await db.accesEtablissement.count({ where: { email } });
+  if (!reste) await db.session.deleteMany({ where: { utilisateur: { email, role: "ETABLISSEMENT" } } });
+  redirect(`/admin/etablissements/${etablissementId}#acces`);
+}
+export async function regenererLien(f: FormData) {
+  await exigerRole("ADMIN");
+  const id = num(f, "etablissementId");
+  await db.etablissement.update({ where: { id }, data: { lienAcces: nouveauJeton() } });
+  redirect(`/admin/etablissements/${id}?nouveauLien=1#acces`);
 }

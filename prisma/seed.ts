@@ -1,13 +1,14 @@
 // Données d'exemple pour essayer l'application (à ne pas lancer en production)
 import { PrismaClient, Repas } from "@prisma/client";
 import { hacherMotDePasse } from "../lib/auth";
+import { randomBytes } from "node:crypto";
 import { aujourdhuiISO, versDate, ajouterJours, jourSemaine } from "../lib/dates";
 
 const db = new PrismaClient();
 
 async function main() {
   await db.$transaction([
-    db.planProduction.deleteMany(), db.session.deleteMany(), db.utilisateur.deleteMany(),
+    db.planProduction.deleteMany(), db.session.deleteMany(), db.utilisateur.deleteMany(), db.jetonConnexion.deleteMany(), db.accesEtablissement.deleteMany(),
     db.ligneCommande.deleteMany(), db.commande.deleteMany(), db.platMenu.deleteMany(), db.menu.deleteMany(),
     db.grammage.deleteMany(), db.ingredientRecette.deleteMany(), db.recette.deleteMany(), db.produit.deleteMany(),
     db.fournisseur.deleteMany(), db.serviceEtablissement.deleteMany(), db.etablissementConvive.deleteMany(),
@@ -62,7 +63,7 @@ async function main() {
 
   const E = async (nom: string, type: string, tournee: string, joursAvance: number, heureLimite: string, coefficient: number, convives: number[], services: [number, Repas][]) =>
     db.etablissement.create({ data: {
-      nom, type, tournee, joursAvance, heureLimite, coefficient, adresse: "Adresse à compléter",
+      nom, lienAcces: randomBytes(24).toString("base64url"), type, tournee, joursAvance, heureLimite, coefficient, adresse: "Adresse à compléter",
       convives: { create: convives.map((typeConviveId) => ({ typeConviveId })) },
       services: { create: services.map(([jour, repas]) => ({ jour, repas })) },
     } });
@@ -107,17 +108,14 @@ async function main() {
   });
 
   // Comptes de démonstration (à changer avant toute mise en ligne)
-  const comptes: [string, string, "ADMIN" | "CUISINE" | "ETABLISSEMENT", number | null, string][] = [
-    ["Administrateur démo", "admin@demo.fr", "ADMIN", null, "demo-admin-2026"],
-    ["Équipe cuisine démo", "cuisine@demo.fr", "CUISINE", null, "demo-cuisine-2026"],
-    ["Directrice école", "ecole@demo.fr", "ETABLISSEMENT", ecole.id, "demo-client-2026"],
-    ["Cadre de santé EHPAD", "ehpad@demo.fr", "ETABLISSEMENT", ehpad.id, "demo-client-2026"],
-    ["Service RH Martin", "entreprise@demo.fr", "ETABLISSEMENT", entreprise.id, "demo-client-2026"],
-  ];
-  for (const [nom, email, role, etablissementId, mdp] of comptes) {
-    await db.utilisateur.create({ data: { nom, email, role, etablissementId, motDePasse: await hacherMotDePasse(mdp) } });
-  }
-  console.log("Données d'exemple créées. Comptes : admin@demo.fr / demo-admin-2026, cuisine@demo.fr / demo-cuisine-2026, ecole@demo.fr / demo-client-2026");
+  await db.utilisateur.create({ data: { nom: "Administrateur démo", email: "admin@demo.fr", role: "ADMIN", motDePasse: await hacherMotDePasse("demo-admin-2026") } });
+  await db.utilisateur.create({ data: { nom: "Équipe cuisine démo", email: "cuisine@demo.fr", role: "CUISINE", motDePasse: await hacherMotDePasse("demo-cuisine-2026") } });
+  // Accès clients : adresses autorisées par établissement (direction@demo.fr a accès à deux sites)
+  const acces: [string, number][] = [["ecole@demo.fr", ecole.id], ["ehpad@demo.fr", ehpad.id], ["entreprise@demo.fr", entreprise.id], ["direction@demo.fr", ecole.id], ["direction@demo.fr", ehpad.id]];
+  await db.accesEtablissement.createMany({ data: acces.map(([email, etablissementId]) => ({ email, etablissementId })) });
+  const liens = await db.etablissement.findMany({ select: { nom: true, lienAcces: true } });
+  console.log("Données d'exemple créées.\nCuisine : admin@demo.fr / demo-admin-2026, cuisine@demo.fr / demo-cuisine-2026");
+  for (const l of liens) console.log(`Lien client ${l.nom} : /acces/${l.lienAcces}`);
 }
 
 main().finally(() => db.$disconnect());

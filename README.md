@@ -21,15 +21,17 @@ Le plan s'affiche en onglets et peut être **enregistré** : il est figé tel qu
 | --- | --- |
 | Administrateur | Tout, dont la gestion des utilisateurs |
 | Équipe cuisine | Tableau de bord, commandes (y compris corrections après l'heure limite), plan de production |
-| Établissement | Uniquement les commandes de son établissement, jusqu'à l'heure limite |
+| Établissement | Uniquement les commandes des sites auxquels son adresse e-mail est autorisée, jusqu'à l'heure limite |
 
 Mots de passe hachés (scrypt), sessions de 14 jours en cookie `httpOnly`, blocage de 15 minutes après 5 essais ratés. Chaque page et chaque action vérifie le rôle côté serveur. Au premier lancement (base vide), la page de connexion crée le compte administrateur.
+
+Les établissements n'ont pas de mot de passe : chaque établissement a un lien d'accès (`/acces/…`, régénérable). L'administrateur y autorise des adresses e-mail. Le client reçoit un lien de connexion à usage unique valable 15 minutes (envoi SMTP via `SMTP_URL` et `MAIL_FROM`). Une adresse peut être autorisée sur plusieurs sites. Les menus s'impriment en PDF depuis « Menus à imprimer », avec allergènes et produits en option.
 
 ## Technologies
 
 - Next.js 15 (React 19, TypeScript), rendu serveur et « server actions »
 - PostgreSQL 14 ou plus, via Prisma 6
-- Aucune autre dépendance
+- nodemailer pour l'envoi des liens de connexion
 
 ## Installation sur Mac
 

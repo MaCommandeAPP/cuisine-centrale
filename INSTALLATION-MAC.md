@@ -104,20 +104,39 @@ Ouvrez **http://localhost:3000** dans votre navigateur. Pour arrêter : `Ctrl + 
 | --- | --- | --- |
 | Administrateur | admin@demo.fr | demo-admin-2026 |
 | Équipe cuisine | cuisine@demo.fr | demo-cuisine-2026 |
-| École (client) | ecole@demo.fr | demo-client-2026 |
-| EHPAD (client) | ehpad@demo.fr | demo-client-2026 |
-| Entreprise (client) | entreprise@demo.fr | demo-client-2026 |
 
-Les comptes de l'équipe et des établissements se créent ensuite dans **Administration > Utilisateurs**.
+Les comptes de l'équipe se créent ensuite dans **Administration > Utilisateurs**.
 
 Deux espaces sont disponibles :
 
 | Espace | Adresse | Pour qui |
 | --- | --- | --- |
-| Cuisine et administration | http://localhost:3000 | Vous et l'équipe cuisine |
-| Site de commande des établissements | http://localhost:3000/client | Les clients |
+| Cuisine et administration | http://localhost:3000 (connexion par mot de passe) | Vous et l'équipe cuisine |
+| Site de commande des établissements | le **lien d'accès** propre à chaque établissement | Les clients |
 
-Un compte établissement arrive directement sur ses commandes et ne voit que les siennes. Un compte administrateur peut aussi ouvrir le site client et commander pour n'importe quel établissement. Pour qu'un établissement puisse commander, il faut côté cuisine : l'établissement créé, ses jours et repas cochés, ses types de convives cochés, et un menu **publié** pour la date voulue.
+#### Accès des établissements (sans mot de passe)
+
+À la création d'un établissement, un lien d'accès est généré. Il se trouve sur la fiche de l'établissement (**Administration > Établissements**, carte « Accès client ») avec un bouton pour le copier, et un bouton pour le régénérer si le lien a circulé. Sur cette même carte, vous ajoutez les adresses e-mail autorisées.
+
+Le client ouvre le lien, saisit son adresse, et reçoit par e-mail un lien de connexion valable 15 minutes. Une même adresse peut être autorisée sur plusieurs établissements : elle passe de l'un à l'autre depuis le haut de son espace.
+
+**Envoi des e-mails** : ajoutez dans le fichier `.env` l'adresse de votre serveur d'envoi, par exemple :
+
+```
+SMTP_URL="smtps://utilisateur:motdepasse@smtp.votre-fournisseur.fr:465"
+MAIL_FROM="Cuisine centrale <commandes@votre-domaine.fr>"
+APP_URL="https://commandes.votre-domaine.fr"
+```
+
+Tant que `SMTP_URL` n'est pas renseigné (cas des essais sur le Mac), aucun e-mail ne part : avec `npm run dev`, le lien de connexion s'affiche directement à l'écran et dans le Terminal.
+
+Pour essayer avec les données d'exemple : le Terminal affiche les liens des 3 établissements après `npm run db:seed` (ils sont aussi sur leurs fiches). Adresses autorisées : ecole@demo.fr, ehpad@demo.fr, entreprise@demo.fr, et direction@demo.fr qui a accès à l'école **et** à l'EHPAD.
+
+#### Menus en PDF
+
+Dans l'espace client, l'onglet « Menus à imprimer » affiche les menus de la semaine. Le client choisit midi et/ou soir et, s'il le souhaite, les allergènes et les produits de chaque recette, puis clique sur « Imprimer / PDF » et choisit « Enregistrer au format PDF » dans la fenêtre d'impression.
+
+Un établissement ne voit que ses propres commandes. Un administrateur peut aussi ouvrir le site client (http://localhost:3000/client) et commander pour n'importe quel établissement. Pour qu'un établissement puisse commander, il faut côté cuisine : l'établissement créé, ses jours et repas cochés, ses types de convives cochés, et un menu **publié** pour la date voulue.
 
 Les fois suivantes, il suffit de :
 

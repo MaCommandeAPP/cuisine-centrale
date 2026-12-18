@@ -1,0 +1,79 @@
+import Link from "next/link";
+import { exigerSiteGestion, analyseSite, serieMensuelle, alertes, moisValide, euros, pct, libelleMois, OBJECTIFS_EGALIM } from "@/lib/gestion";
+import SelecteurMois from "@/components/gestion/SelecteurMois";
+import Kpi from "@/components/gestion/Kpi";
+import GraphiqueCout from "@/components/gestion/GraphiqueCout";
+
+export const dynamic = "force-dynamic";
+
+const e2 = (n: number | null) => (n === null ? "—" : euros(n, 2));
+
+export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ mois?: string }> }) {
+  const { site: id } = await params;
+  const { site } = await exigerSiteGestion(Number(id) || 0);
+  const mois = moisValide((await searchParams).mois);
+  const [a, serie] = await Promise.all([analyseSite(site.id, mois, mois), serieMensuelle(site.id, mois)]);
+  const al = alertes(a, site);
+  const b = `/gestion/${site.id}`;
+  const postes = [
+    { nom: "Denrées consommées", v: a.denrees, budget: a.budget.DENREES, lien: `${b}/achats?mois=${mois}` },
+    { nom: "Personnel (brut + charges)", v: a.personnel, budget: a.budget.PERSONNEL, lien: `${b}/personnel?mois=${mois}` },
+    { nom: "Frais généraux", v: a.fraisHT, budget: a.budget.FRAIS, lien: `${b}/frais?mois=${mois}` },
+  ];
+  return (
+    <>
+      <div className="entete-page">
+        <div><h2>Tableau de bord</h2><p className="sous">{site.nom} · {libelleMois(mois)}</p></div>
+        <Link className="bouton second" href={`${b}/rapport?debut=${mois.slice(0, 4)}-01&fin=${mois}`}>Rapport depuis janvier</Link>
+      </div>
+      <SelecteurMois mois={mois} base={b} />
+      {al.length > 0 && <div className="alerte"><strong>Points d'attention</strong><ul>{al.map((x) => <li key={x}>{x}</li>)}</ul></div>}
+
+      <div className="gs-kpis">
+        <Kpi titre="Repas servis" valeur={a.repas.toLocaleString("fr-FR")} detail={a.moyenneJour !== null ? `${Math.round(a.moyenneJour).toLocaleString("fr-FR")} par jour sur ${a.jours} jour(s)` : "aucune saisie"} />
+        <Kpi titre="Coût de revient par repas" valeur={e2(a.coutRepas)} detail={a.prixMoyen !== null ? `prix moyen de vente ${euros(a.prixMoyen, 2)} HT` : undefined} ton={a.coutRepas !== null && a.prixMoyen !== null ? (a.coutRepas > a.prixMoyen ? "alerte" : "bon") : undefined} />
+        <Kpi titre="Coût denrées par repas" valeur={e2(a.denreeRepas)} detail={site.coutDenreeCible ? `objectif ${euros(site.coutDenreeCible, 2)}` : a.stockComplet ? "avec variation de stock" : "sans inventaire complet"} ton={site.coutDenreeCible && a.denreeRepas ? (a.denreeRepas > site.coutDenreeCible ? "alerte" : "bon") : undefined} />
+        <Kpi titre="Masse salariale chargée" valeur={euros(a.personnel)} detail={`${pct(a.ratioMasseSalariale)} du CA · ${a.etp.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ETP`} />
+        <Kpi titre="Chiffre d'affaires HT" valeur={euros(a.ventesHT)} detail={a.budget.VENTES !== null ? `budget ${euros(a.budget.VENTES)}` : undefined} />
+        <Kpi titre="Résultat" valeur={euros(a.resultat)} detail={a.margeRepas !== null ? `${euros(a.margeRepas, 2)} par repas` : undefined} ton={a.repas ? (a.resultat < 0 ? "alerte" : "bon") : undefined} />
+        <Kpi titre="Seuil de rentabilité" valeur={a.seuil !== null ? `${a.seuil.toLocaleString("fr-FR")} repas` : "—"} detail={a.seuil !== null ? (a.repas >= a.seuil ? "atteint ce mois-ci" : `il manque ${(a.seuil - a.repas).toLocaleString("fr-FR")} repas`) : "prix moyen inférieur au coût denrées"} />
+        <Kpi titre="EGalim (achats du mois)" valeur={pct(a.egalim.partDurable)} detail={`dont bio ${pct(a.egalim.partBio)} · objectifs ${OBJECTIFS_EGALIM.durable} % et ${OBJECTIFS_EGALIM.bio} %`} ton={a.egalim.partDurable === null ? undefined : a.egalim.partDurable >= OBJECTIFS_EGALIM.durable && (a.egalim.partBio ?? 0) >= OBJECTIFS_EGALIM.bio ? "bon" : "alerte"} />
+      </div>
+
+      <div className="deux-colonnes">
+        <section className="carte">
+          <h3 style={{ marginTop: 0 }}>Coût de revient par repas, 12 derniers mois</h3>
+          <GraphiqueCout points={serie} />
+        </section>
+        <section className="carte">
+          <h3 style={{ marginTop: 0 }}>Structure du coût · {libelleMois(mois)}</h3>
+          <table className="table-gestion">
+            <thead><tr><th>Poste</th><th className="n">Montant HT</th><th className="n">Par repas</th><th className="n">Part</th><th className="n">Budget</th></tr></thead>
+            <tbody>
+              {postes.map((p) => (
+                <tr key={p.nom}><td><Link href={p.lien}>{p.nom}</Link></td><td className="n">{euros(p.v)}</td><td className="n">{a.repas ? euros(p.v / a.repas, 2) : "—"}</td><td className="n">{pct(a.coutTotal ? (p.v / a.coutTotal) * 100 : null)}</td>
+                  <td className={`n${p.budget !== null && p.v > p.budget ? " depasse" : ""}`}>{p.budget !== null ? euros(p.budget) : "—"}</td></tr>
+              ))}
+            </tbody>
+            <tfoot><tr><td>Coût de revient total</td><td className="n">{euros(a.coutTotal)}</td><td className="n">{e2(a.coutRepas)}</td><td className="n">100 %</td><td></td></tr>
+              <tr><td>Ventes HT</td><td className="n">{euros(a.ventesHT)}</td><td className="n">{e2(a.prixMoyen)}</td><td></td><td className="n">{a.budget.VENTES !== null ? euros(a.budget.VENTES) : "—"}</td></tr></tfoot>
+          </table>
+          <h4>TVA du mois (indicatif)</h4>
+          <div className="ligne-entre"><span>Collectée sur les ventes</span><strong>{euros(a.tvaCollectee, 2)}</strong></div>
+          <div className="ligne-entre"><span>Déductible sur les achats et frais</span><strong>{euros(a.tvaDeductible, 2)}</strong></div>
+          <div className="ligne-entre total"><span>{a.tvaAReverser >= 0 ? "À reverser" : "Crédit de TVA"}</span><strong>{euros(Math.abs(a.tvaAReverser), 2)}</strong></div>
+        </section>
+      </div>
+
+      <details className="carte">
+        <summary><strong>Tableau des 12 derniers mois</strong></summary>
+        <table className="table-gestion">
+          <thead><tr><th>Mois</th><th className="n">Repas</th><th className="n">Denrées / repas</th><th className="n">Personnel / repas</th><th className="n">Frais / repas</th><th className="n">Coût / repas</th><th className="n">Ventes HT</th><th className="n">Résultat</th></tr></thead>
+          <tbody>{serie.map((p) => (
+            <tr key={p.mois}><td><Link href={`${b}?mois=${p.mois}`}>{libelleMois(p.mois)}</Link></td><td className="n">{p.repas.toLocaleString("fr-FR")}</td><td className="n">{e2(p.denreeRepas)}</td><td className="n">{e2(p.personnelRepas)}</td><td className="n">{e2(p.fraisRepas)}</td><td className="n"><strong>{e2(p.coutRepas)}</strong></td><td className="n">{euros(p.ventesHT)}</td><td className={`n${p.resultat < 0 ? " negatif" : ""}`}>{euros(p.resultat)}</td></tr>
+          ))}</tbody>
+        </table>
+      </details>
+    </>
+  );
+}

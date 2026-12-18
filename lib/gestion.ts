@@ -1,0 +1,255 @@
+import { redirect } from "next/navigation";
+import { db } from "./db";
+import { exigerRole, utilisateurConnecte, type UtilisateurConnecte } from "./auth";
+import { aujourdhuiISO } from "./dates";
+
+// ---------- Référentiels par défaut ----------
+export const SERVICES_GESTION = ["Petit-déjeuner", "Déjeuner", "Goûter", "Dîner"];
+export const TYPES_SITE = ["Restaurant scolaire", "Restaurant d'entreprise", "EHPAD / résidence", "Établissement de santé", "Crèche", "Centre de loisirs", "Restaurant administratif", "Autre"];
+export const CONTRATS = ["CDI", "CDD", "Titulaire", "Contractuel", "Contrat aidé", "Apprenti", "Intérim"];
+export const EGALIM = [
+  { code: "BIO", libelle: "Bio (AB)" },
+  { code: "SIQO", libelle: "Label / signe de qualité (Label Rouge, AOP, IGP…)" },
+  { code: "DURABLE", libelle: "Autre produit durable EGalim (HVE, pêche durable…)" },
+  { code: "NON", libelle: "Non EGalim" },
+] as const;
+export const OBJECTIFS_EGALIM = { durable: 50, bio: 20, viandesPoissons: 60 };
+export const FAMILLE_VIANDES_POISSONS = "Viandes et poissons";
+export const POSTES_BUDGET = [
+  { code: "VENTES", libelle: "Ventes (recettes)" },
+  { code: "DENREES", libelle: "Denrées" },
+  { code: "PERSONNEL", libelle: "Personnel (chargé)" },
+  { code: "FRAIS", libelle: "Frais généraux" },
+] as const;
+
+const CATEGORIES_DEFAUT: Record<string, string[]> = {
+  CONVIVE: ["Élèves / enfants", "Adultes", "Personnel", "Extérieurs"],
+  ACHAT: [FAMILLE_VIANDES_POISSONS, "Fruits et légumes", "Produits laitiers et œufs", "Épicerie", "Pain et viennoiseries", "Surgelés", "Boissons", "Autres denrées"],
+  FRAIS: ["Énergie (électricité, gaz)", "Eau", "Entretien et maintenance", "Produits d'entretien", "Petit matériel et vaisselle", "Blanchisserie", "Assurances", "Loyers et charges locatives", "Transport", "Télécoms et informatique", "Honoraires", "Amortissements", "Autres frais"],
+  VENTE: ["Repas élèves / enfants", "Repas adultes", "Repas personnel", "Repas extérieurs", "Subventions et participations", "Autres recettes"],
+};
+
+// Taux 2026 (Urssaf, synthèse CCI Paris Île-de-France) ; accidents du travail : taux moyen à ajuster selon la notification CARSAT
+const COTISATIONS_NON_CADRE: [string, number, number][] = [
+  ["Maladie, maternité, invalidité, décès", 13, 0],
+  ["Vieillesse plafonnée", 8.55, 6.9],
+  ["Vieillesse déplafonnée", 2.11, 0.4],
+  ["Allocations familiales", 5.25, 0],
+  ["Accidents du travail (taux CARSAT à ajuster)", 2.5, 0],
+  ["Contribution solidarité autonomie", 0.3, 0],
+  ["Assurance chômage", 4, 0],
+  ["AGS", 0.25, 0],
+  ["Retraite complémentaire T1 (Agirc-Arrco)", 4.72, 3.15],
+  ["Contribution d'équilibre général T1", 1.29, 0.86],
+  ["FNAL (moins de 50 salariés)", 0.1, 0],
+  ["Formation professionnelle (11 salariés et plus)", 1, 0],
+  ["Taxe d'apprentissage", 0.68, 0],
+  ["Dialogue social", 0.016, 0],
+  ["CSG / CRDS", 0, 9.7],
+];
+const COTISATIONS_CADRE: [string, number, number][] = [
+  ...COTISATIONS_NON_CADRE,
+  ["Prévoyance cadres (minimum conventionnel)", 1.5, 0],
+  ["APEC", 0.036, 0.024],
+];
+
+export async function initialiserParametresGestion() {
+  if ((await db.tauxTva.count()) === 0) {
+    await db.tauxTva.createMany({ data: [
+      { taux: 5.5, libelle: "5,5 % : repas scolaires fournis par un prestataire, restaurants pour personnes âgées (CCAS)" },
+      { taux: 10, libelle: "10 % : repas consommés sur place, cantines d'entreprise et administratives" },
+      { taux: 20, libelle: "20 % : boissons alcoolisées, prestations non alimentaires" },
+      { taux: 2.1, libelle: "2,1 % : cas particuliers" },
+      { taux: 0, libelle: "0 % : subventions, opérations non soumises" },
+    ] });
+  }
+  if ((await db.categorieGestion.count()) === 0) {
+    await db.categorieGestion.createMany({ data: Object.entries(CATEGORIES_DEFAUT).flatMap(([type, l]) => l.map((libelle, ordre) => ({ type, libelle, ordre }))) });
+  }
+  if ((await db.profilCharges.count()) === 0) {
+    const profils: [string, string, [string, number, number][]][] = [
+      ["Non-cadre", "Employé ou agent de maîtrise, salaire sous le plafond de la sécurité sociale (4 005 €/mois en 2026)", COTISATIONS_NON_CADRE],
+      ["Cadre", "Cadre, salaire sous le plafond de la sécurité sociale", COTISATIONS_CADRE],
+      ["Apprenti / contrat aidé", "Taux réduits : à ajuster selon le dispositif et les aides", [["Charges résiduelles (estimation)", 5, 0]]],
+    ];
+    for (const [ordre, [nom, description, lignes]] of profils.entries()) {
+      await db.profilCharges.create({ data: { nom, description, ordre, lignes: { create: lignes.map(([libelle, tauxPatronal, tauxSalarial], i) => ({ libelle, tauxPatronal, tauxSalarial, ordre: i })) } } });
+    }
+  }
+}
+
+export async function referentielsGestion() {
+  await initialiserParametresGestion();
+  const [tva, categories, profils] = await Promise.all([
+    db.tauxTva.findMany({ where: { actif: true }, orderBy: { taux: "asc" } }),
+    db.categorieGestion.findMany({ where: { actif: true }, orderBy: [{ type: "asc" }, { ordre: "asc" }] }),
+    db.profilCharges.findMany({ include: { lignes: { orderBy: { ordre: "asc" } } }, orderBy: { ordre: "asc" } }),
+  ]);
+  const cat = (type: string) => categories.filter((c) => c.type === type).map((c) => c.libelle);
+  return { tva, profils, convives: cat("CONVIVE"), familles: cat("ACHAT"), frais: cat("FRAIS"), ventes: cat("VENTE") };
+}
+
+// ---------- Accès ----------
+export async function exigerSiteGestion(siteId: number): Promise<{ u: UtilisateurConnecte; site: NonNullable<Awaited<ReturnType<typeof db.siteGestion.findUnique>>> }> {
+  if (!(await utilisateurConnecte())) redirect("/gestion/connexion");
+  const u = await exigerRole("ADMIN", "GESTION");
+  const site = await db.siteGestion.findUnique({ where: { id: siteId } });
+  if (!site) redirect("/gestion");
+  if (u.role === "GESTION" && (site.utilisateurId !== u.id || !site.actif)) redirect("/gestion");
+  return { u, site };
+}
+
+// ---------- Périodes ----------
+export const moisCourant = () => aujourdhuiISO().slice(0, 7);
+export const moisValide = (m?: string) => (m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : moisCourant());
+export function debutMois(m: string) { return new Date(`${m}-01T00:00:00Z`); }
+export function moisSuivant(m: string, n = 1) {
+  const [a, mm] = m.split("-").map(Number);
+  const d = new Date(Date.UTC(a, mm - 1 + n, 1));
+  return d.toISOString().slice(0, 7);
+}
+export function joursDuMois(m: string) { return new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate(); }
+export function libelleMois(m: string, court = false) {
+  const t = new Intl.DateTimeFormat("fr-FR", { month: court ? "short" : "long", year: "numeric", timeZone: "UTC" }).format(debutMois(m));
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+export function listeMois(debut: string, fin: string) {
+  const l: string[] = [];
+  for (let m = debut; m <= fin; m = moisSuivant(m)) l.push(m);
+  return l;
+}
+
+export const euros = (n: number, dec = 0) => n.toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: dec, maximumFractionDigits: dec });
+export const pct = (n: number | null) => (n === null || !Number.isFinite(n) ? "—" : `${n.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %`);
+export const ttc = (ht: number, taux: number) => ht * (1 + taux / 100);
+
+// ---------- Masse salariale ----------
+type SalarieCalc = { id: number; nom: string; poste: string; etp: number; salaireBrut: number; entreeLe: Date; sortieLe: Date | null; profil: { nom: string; lignes: { tauxPatronal: number; tauxSalarial: number }[] } };
+
+export const tauxPatronal = (p: { lignes: { tauxPatronal: number }[] }) => p.lignes.reduce((s, l) => s + l.tauxPatronal, 0);
+export const tauxSalarial = (p: { lignes: { tauxSalarial: number }[] }) => p.lignes.reduce((s, l) => s + l.tauxSalarial, 0);
+
+// Part du mois pendant laquelle le salarié est présent (entrée ou sortie en cours de mois)
+export function prorata(s: { entreeLe: Date; sortieLe: Date | null }, m: string) {
+  const debut = debutMois(m), fin = debutMois(moisSuivant(m));
+  const a = Math.max(debut.getTime(), s.entreeLe.getTime());
+  const b = Math.min(fin.getTime(), s.sortieLe ? s.sortieLe.getTime() + 86400000 : fin.getTime());
+  return b <= a ? 0 : (b - a) / (fin.getTime() - debut.getTime());
+}
+
+export function paieDuMois(salaries: SalarieCalc[], variables: { salarieId: number | null; mois: string; montantBrut: number }[], m: string) {
+  const lignes = salaries.map((s) => {
+    const p = prorata(s, m);
+    const variable = variables.filter((v) => v.mois === m && v.salarieId === s.id).reduce((t, v) => t + v.montantBrut, 0);
+    const brut = s.salaireBrut * p + variable;
+    const charges = brut * tauxPatronal(s.profil) / 100;
+    return { ...s, presence: p, variable, brut, charges, cout: brut + charges, etpMois: s.etp * p };
+  }).filter((l) => l.presence > 0 || l.variable);
+  const sansSalarie = variables.filter((v) => v.mois === m && v.salarieId === null).reduce((t, v) => t + v.montantBrut, 0);
+  // Variables non rattachées : chargées au taux moyen du site (premier profil sinon 0)
+  const tauxMoyen = lignes.length ? lignes.reduce((t, l) => t + l.charges, 0) / Math.max(1, lignes.reduce((t, l) => t + l.brut, 0)) : 0;
+  const brut = lignes.reduce((t, l) => t + l.brut, 0) + sansSalarie;
+  const charges = lignes.reduce((t, l) => t + l.charges, 0) + sansSalarie * tauxMoyen;
+  return { lignes, brut, charges, cout: brut + charges, etp: lignes.reduce((t, l) => t + l.etpMois, 0) };
+}
+
+// ---------- Analyse d'un site sur une période (mois inclus de debut à fin) ----------
+export async function analyseSite(siteId: number, mDebut: string, mFin: string) {
+  const debut = debutMois(mDebut), fin = debutMois(moisSuivant(mFin));
+  const mois = listeMois(mDebut, mFin);
+  const periode = { gte: debut, lt: fin };
+  const [freq, depenses, ventes, inventaires, salaries, variables, budgets] = await Promise.all([
+    db.frequentation.findMany({ where: { siteId, date: periode } }),
+    db.depense.findMany({ where: { siteId, date: periode } }),
+    db.vente.findMany({ where: { siteId, date: periode } }),
+    db.inventaire.findMany({ where: { siteId, mois: { in: [moisSuivant(mDebut, -1), ...mois] } } }),
+    db.salarie.findMany({ where: { siteId }, include: { profil: { include: { lignes: true } } } }),
+    db.variablePaie.findMany({ where: { siteId, mois: { in: mois } } }),
+    db.budget.findMany({ where: { siteId, annee: { in: [...new Set(mois.map((m) => Number(m.slice(0, 4))))] } } }),
+  ]);
+  const somme = <T,>(l: T[], f: (x: T) => number) => l.reduce((t, x) => t + f(x), 0);
+
+  const repas = somme(freq, (f) => f.nbRepas);
+  const jours = new Set(freq.filter((f) => f.nbRepas > 0).map((f) => f.date.getTime())).size;
+  const parCategorie = new Map<string, number>(); const parService = new Map<string, number>();
+  for (const f of freq) { parCategorie.set(f.categorie, (parCategorie.get(f.categorie) ?? 0) + f.nbRepas); parService.set(f.service, (parService.get(f.service) ?? 0) + f.nbRepas); }
+
+  const achats = depenses.filter((d) => d.nature === "DENREES");
+  const frais = depenses.filter((d) => d.nature === "FRAIS");
+  const achatsHT = somme(achats, (d) => d.montantHT);
+  const fraisHT = somme(frais, (d) => d.montantHT);
+  const fraisParCategorie = new Map<string, number>();
+  for (const d of frais) fraisParCategorie.set(d.categorie, (fraisParCategorie.get(d.categorie) ?? 0) + d.montantHT);
+
+  const stockDebut = inventaires.find((i) => i.mois === moisSuivant(mDebut, -1))?.valeurHT ?? null;
+  const stockFin = inventaires.find((i) => i.mois === mFin)?.valeurHT ?? null;
+  const stockComplet = stockDebut !== null && stockFin !== null;
+  const denrees = achatsHT + (stockDebut ?? 0) - (stockFin ?? 0);
+
+  const paies = mois.map((m) => ({ mois: m, ...paieDuMois(salaries, variables, m) }));
+  const masseBrute = somme(paies, (p) => p.brut);
+  const chargesPatronales = somme(paies, (p) => p.charges);
+  const personnel = masseBrute + chargesPatronales;
+  const etp = mois.length ? somme(paies, (p) => p.etp) / mois.length : 0;
+
+  const ventesHT = somme(ventes, (v) => v.montantHT);
+  const repasVendus = somme(ventes, (v) => v.nbRepas ?? 0);
+  const tvaCollectee = somme(ventes, (v) => v.montantHT * v.tauxTva / 100);
+  const tvaDeductible = somme(depenses, (d) => d.montantHT * d.tauxTva / 100);
+
+  const coutTotal = denrees + personnel + fraisHT;
+  const parRepas = (x: number) => (repas ? x / repas : null);
+  const resultat = ventesHT - coutTotal;
+  const prixMoyen = repas ? ventesHT / repas : null;
+  const coutVariable = parRepas(denrees);
+  const seuil = prixMoyen !== null && coutVariable !== null && prixMoyen > coutVariable ? Math.ceil((personnel + fraisHT) / (prixMoyen - coutVariable)) : null;
+
+  const montant = (codes: string[], famille?: string) => somme(achats.filter((a) => codes.includes(a.egalim ?? "NON") && (!famille || a.categorie === famille)), (a) => a.montantHT);
+  const tous = ["BIO", "SIQO", "DURABLE", "NON"];
+  const vp = montant(tous, FAMILLE_VIANDES_POISSONS);
+  const egalim = {
+    total: achatsHT, bio: montant(["BIO"]), durable: montant(["BIO", "SIQO", "DURABLE"]),
+    partDurable: achatsHT ? (montant(["BIO", "SIQO", "DURABLE"]) / achatsHT) * 100 : null,
+    partBio: achatsHT ? (montant(["BIO"]) / achatsHT) * 100 : null,
+    partViandesPoissons: vp ? (montant(["BIO", "SIQO", "DURABLE"], FAMILLE_VIANDES_POISSONS) / vp) * 100 : null,
+  };
+
+  const budget = (poste: string) => {
+    const b = budgets.filter((x) => x.poste === poste);
+    return b.length ? somme(mois, (m) => (b.find((x) => x.annee === Number(m.slice(0, 4)))?.montant ?? 0) / 12) : null;
+  };
+
+  return {
+    mois, repas, jours, moyenneJour: jours ? repas / jours : null, parCategorie, parService,
+    achatsHT, stockDebut, stockFin, stockComplet, denrees, fraisHT, fraisParCategorie,
+    paies, masseBrute, chargesPatronales, personnel, etp, repasParEtp: etp ? repas / etp / mois.length : null,
+    ventesHT, repasVendus, tvaCollectee, tvaDeductible, tvaAReverser: tvaCollectee - tvaDeductible,
+    coutTotal, coutRepas: parRepas(coutTotal), denreeRepas: coutVariable, personnelRepas: parRepas(personnel), fraisRepas: parRepas(fraisHT),
+    resultat, margeRepas: parRepas(resultat), prixMoyen, seuil,
+    ratioMasseSalariale: ventesHT ? (personnel / ventesHT) * 100 : null, ratioDenrees: ventesHT ? (denrees / ventesHT) * 100 : null,
+    egalim,
+    budget: { VENTES: budget("VENTES"), DENREES: budget("DENREES"), PERSONNEL: budget("PERSONNEL"), FRAIS: budget("FRAIS") },
+    saisies: { frequentation: freq.length > 0, achats: achats.length > 0, frais: frais.length > 0, ventes: ventes.length > 0, personnel: salaries.length > 0, inventaire: stockFin !== null },
+  };
+}
+
+export type Analyse = Awaited<ReturnType<typeof analyseSite>>;
+
+// Série mensuelle (12 mois glissants jusqu'à mFin) pour les graphiques
+export async function serieMensuelle(siteId: number, mFin: string, n = 12) {
+  const mois = listeMois(moisSuivant(mFin, -(n - 1)), mFin);
+  return Promise.all(mois.map(async (m) => { const a = await analyseSite(siteId, m, m); return { mois: m, repas: a.repas, coutRepas: a.coutRepas, denreeRepas: a.denreeRepas, personnelRepas: a.personnelRepas, fraisRepas: a.fraisRepas, ventesHT: a.ventesHT, resultat: a.resultat }; }));
+}
+
+// Alertes de gestion d'un site pour une période
+export function alertes(a: Analyse, site: { coutDenreeCible: number | null }) {
+  const l: string[] = [];
+  if (!a.saisies.frequentation) l.push("Aucune fréquentation saisie.");
+  if (!a.saisies.achats) l.push("Aucun achat de denrées saisi.");
+  if (!a.saisies.ventes) l.push("Aucune vente saisie.");
+  if (!a.saisies.inventaire) l.push("Inventaire de fin de période manquant : la consommation de denrées est estimée sur les achats.");
+  if (site.coutDenreeCible && a.denreeRepas && a.denreeRepas > site.coutDenreeCible) l.push(`Coût denrées ${euros(a.denreeRepas, 2)} par repas, au-dessus de l'objectif de ${euros(site.coutDenreeCible, 2)}.`);
+  if (a.repas && a.resultat < 0) l.push(`Résultat négatif : ${euros(a.resultat)}.`);
+  if (a.egalim.partDurable !== null && a.egalim.partDurable < OBJECTIFS_EGALIM.durable) l.push(`EGalim : ${pct(a.egalim.partDurable)} de produits durables (objectif ${OBJECTIFS_EGALIM.durable} %).`);
+  return l;
+}

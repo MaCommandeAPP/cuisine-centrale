@@ -1,0 +1,48 @@
+import Link from "next/link";
+import { exigerSiteGestion } from "@/lib/gestion";
+import { db } from "@/lib/db";
+import { deconnexion } from "@/lib/actions-auth";
+import LienMenu from "@/components/LienMenu";
+
+// Espace d'un site : menu latéral propre à la gestion
+export default async function Layout({ children, params }: { children: React.ReactNode; params: Promise<{ site: string }> }) {
+  const { site: id } = await params;
+  const { u, site } = await exigerSiteGestion(Number(id) || 0);
+  const autres = u.role === "ADMIN" ? await db.siteGestion.findMany({ where: { actif: true }, orderBy: { code: "asc" }, select: { id: true, code: true, nom: true } }) : [];
+  const b = `/gestion/${site.id}`;
+  return (
+    <div className="app gs-app">
+      <nav className="menu gs-menu">
+        <div className="marque"><div className="logo gs-logo">€</div><div><strong>Espace gestion</strong><span>{site.code}</span></div></div>
+        <div className="gs-site"><strong>{site.nom}</strong><span>{site.type}</span></div>
+        {u.role === "ADMIN" && (
+          <details className="gs-changer">
+            <summary>Changer de site</summary>
+            <Link href="/gestion">Vue consolidée (tous les sites)</Link>
+            {autres.filter((a) => a.id !== site.id).map((a) => <Link key={a.id} href={`/gestion/${a.id}`}>{a.code} · {a.nom}</Link>)}
+          </details>
+        )}
+        <LienMenu href={b} icone="analyse" exact>Tableau de bord</LienMenu>
+        <div className="groupe">Saisies</div>
+        <LienMenu href={`${b}/frequentation`} icone="convives">Fréquentation</LienMenu>
+        <LienMenu href={`${b}/achats`} icone="panier">Achats et stocks</LienMenu>
+        <LienMenu href={`${b}/frais`} icone="euro">Frais généraux</LienMenu>
+        <LienMenu href={`${b}/personnel`} icone="utilisateurs">Personnel et paie</LienMenu>
+        <LienMenu href={`${b}/ventes`} icone="commandes">Ventes</LienMenu>
+        <div className="groupe">Pilotage</div>
+        <LienMenu href={`${b}/budget`} icone="budget">Budget</LienMenu>
+        <LienMenu href={`${b}/rapport`} icone="recettes">Rapport et EGalim</LienMenu>
+        <LienMenu href={`${b}/reglages`} icone="parametres">Réglages du site</LienMenu>
+        <div className="pied">
+          <div className="nom">{u.role === "ADMIN" ? u.nom : site.responsable ?? site.nom}</div>
+          <div className="role">{u.role === "ADMIN" ? "Administrateur" : `Code ${site.code}`}</div>
+          <div className="actions">
+            {u.role === "ADMIN" && <Link href="/">Application cuisine</Link>}
+            <form action={deconnexion}><button className="lien-bouton">Se déconnecter</button></form>
+          </div>
+        </div>
+      </nav>
+      <main>{children}</main>
+    </div>
+  );
+}

@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "./db";
-import { hacherMotDePasse, verifierMotDePasse, motDePasseValide, ouvrirSession, fermerSession, exigerRole, empreinteJeton, accueilDe } from "./auth";
+import { hacherMotDePasse, verifierMotDePasse, motDePasseValide, ouvrirSession, fermerSession, exigerRole, empreinteJeton, accueilDe, utilisateurConnecte } from "./auth";
 import { nouveauJeton, urlBase, envoyerEmail, smtpConfigure } from "./acces";
 import type { Role } from "@prisma/client";
 
@@ -19,6 +19,7 @@ export async function connexion(f: FormData) {
   if (e && e.n >= 5 && e.jusqua > Date.now()) err("/connexion", "Trop d'essais. Réessayez dans 15 minutes.");
   const u = await db.utilisateur.findUnique({ where: { email } });
   if (u && !u.motDePasse) err("/connexion", "Les établissements se connectent avec le lien d'accès fourni par la cuisine centrale.");
+  if (u && u.role === "GESTION") err("/connexion", "Les sites en gestion se connectent avec leur code de gestion sur la page « Espace gestion ».");
   if (!u || !u.actif || !(await verifierMotDePasse(txt(f, "motDePasse"), u.motDePasse))) {
     const n = (e && e.jusqua > Date.now() ? e.n : 0) + 1;
     echecs.set(email, { n, jusqua: Date.now() + 15 * 60000 });
@@ -30,8 +31,9 @@ export async function connexion(f: FormData) {
 }
 
 export async function deconnexion() {
+  const u = await utilisateurConnecte();
   await fermerSession();
-  redirect("/connexion");
+  redirect(u?.role === "GESTION" ? "/gestion/connexion" : "/connexion");
 }
 
 // Uniquement possible tant qu'aucun compte n'existe (premier lancement)

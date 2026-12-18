@@ -472,3 +472,100 @@ a.ch-carte:hover { text-decoration:none; }
 .ch-contenu-bon { margin:10px 0 14px; background:#f6f8f9; border-radius:10px; padding:10px 12px; font-size:14px; }
 .ch-contenu-bon summary { font-weight:600; cursor:pointer; } .ch-contenu-bon ul { margin:6px 0 10px; padding-left:18px; }
 .ch-livraison { margin-top:6px; }
+
+/* ===== Menu latéral en sections repliables ===== */
+.groupe-menu { margin-top:4px; }
+.groupe-titre { width:100%; display:flex; justify-content:space-between; align-items:center; background:none; border:0; padding:10px 10px 6px; margin-top:8px; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.07em; color:var(--texte-3); cursor:pointer; border-radius:6px; }
+.groupe-titre:hover { color:var(--texte); background:none; }
+.groupe-titre .chevron { font-size:15px; transition:transform .15s; }
+.groupe-menu.ouvert .groupe-titre .chevron { transform:rotate(90deg); }
+.groupe-menu.contient-actif .groupe-titre { color:var(--primaire-fonce); }
+
+/* ===== Espace gestion (autogestion) ===== */
+.gs { --serie-1:#257de0; --serie-2:#f47230; --serie-3:#00b894; }
+.gs-logo { background:linear-gradient(135deg, #1e3a8a, #2563eb) !important; color:#fff; }
+.gs-menu .gs-site { margin:0 8px 10px; padding:10px 12px; border-radius:10px; background:#eef3fd; display:flex; flex-direction:column; }
+.gs-menu .gs-site span { font-size:12px; color:var(--texte-2); }
+.gs-menu a.lien.actif { background:#e8f0fc; color:#1e40af; }
+.gs-changer { margin:0 8px 10px; font-size:13px; }
+.gs-changer summary { cursor:pointer; color:var(--bleu); }
+.gs-changer a { display:block; padding:4px 0 4px 10px; }
+.gs-kpis { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:12px; margin:16px 0; }
+.gs-kpi { background:var(--blanc); border:1px solid var(--bord); border-radius:var(--rayon); padding:14px 16px; display:flex; flex-direction:column; gap:2px; border-left:4px solid var(--bord-2); }
+.gs-kpi-titre { font-size:12.5px; color:var(--texte-2); font-weight:500; }
+.gs-kpi strong { font-size:22px; font-variant-numeric:tabular-nums; }
+.gs-kpi-detail { font-size:12px; color:var(--texte-3); }
+.gs-kpi.bon { border-left-color:var(--vert); } .gs-kpi.alerte { border-left-color:var(--orange); background:#fffaf3; }
+.selecteur-mois { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:10px 0; }
+.table-gestion { width:100%; border-collapse:collapse; font-size:13.5px; }
+.table-gestion th, .table-gestion td { padding:7px 10px; border-bottom:1px solid var(--bord); text-align:left; }
+.table-gestion th { font-size:12px; color:var(--texte-2); font-weight:600; background:#f8f9fb; }
+.table-gestion .n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.table-gestion tfoot td { font-weight:700; border-top:2px solid var(--bord-2); background:#fbfcfd; }
+.table-gestion tr.fort td { font-weight:700; }
+.table-gestion .depasse { color:var(--orange); font-weight:600; }
+.table-gestion .negatif, .table-gestion tr.negatif td { color:var(--rouge); }
+.table-gestion tr.inactif td { color:var(--texte-3); }
+.ligne-entre.total { border-top:1px solid var(--bord); margin-top:6px; padding-top:6px; }
+.graphique { margin:0; }
+.graphique svg { width:100%; height:auto; display:block; }
+.graphique .legende { display:flex; gap:16px; font-size:12.5px; color:var(--texte-2); margin-bottom:6px; }
+.graphique .legende i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+.graphique .grille-axe { stroke:#eef1f4; } .graphique .ligne-base { stroke:#c5ccd5; }
+.graphique .axe { font-size:11px; fill:var(--texte-3); }
+.graphique .zone-survol { fill:transparent; } .graphique .colonne:hover .zone-survol { fill:#f3f6fa; }
+.tableau-defilant { max-height:70vh; overflow:auto; }
+.grille-saisie { border-collapse:collapse; width:100%; font-size:13px; }
+.grille-saisie th { position:sticky; top:0; background:#f8f9fb; z-index:1; padding:6px 8px; font-size:12px; }
+.grille-saisie td { padding:2px 8px; border-bottom:1px solid #f0f2f5; }
+.grille-saisie .n { text-align:right; } .grille-saisie input { width:84px; text-align:right; padding:4px 6px; }
+.grille-saisie tr.weekend td { background:#fafbfc; color:var(--texte-3); }
+.grille-saisie tfoot td { font-weight:700; border-top:2px solid var(--bord-2); padding:8px; }
+.onglets a { display:inline-flex; align-items:center; gap:6px; padding:8px 14px; border-bottom:2px solid transparent; color:var(--texte-2); font-weight:500; }
+.onglets a.actif { color:var(--texte); border-bottom-color:var(--primaire); } .onglets a:hover { text-decoration:none; color:var(--texte); }
+.badge.egalim-bio { background:var(--vert-clair); color:var(--vert); } .badge.egalim-siqo { background:#f1ecfd; color:#6d3fc9; } .badge.egalim-durable { background:#e3f6fa; color:#0e7490; }
+.lien-bouton.danger { color:var(--texte-3); } .lien-bouton.danger:hover { color:var(--rouge); }
+.repartition h3 { font-size:15px; }
+.barre-repartition { display:grid; grid-template-columns:minmax(160px, 1fr) 2fr 110px; gap:12px; align-items:center; padding:4px 0; font-size:13px; }
+.barre-repartition > div { height:8px; background:#eef1f4; border-radius:999px; overflow:hidden; }
+.barre-repartition i { display:block; height:100%; background:var(--serie-1, #257de0); border-radius:999px; }
+.barre-repartition strong { text-align:right; font-variant-numeric:tabular-nums; }
+.identifiants { margin-top:12px; padding:14px 16px; border-radius:10px; background:#eef6ff; border:1px solid #bcd6fb; }
+.identifiants-grille { display:grid; grid-template-columns:auto 1fr; gap:6px 16px; margin:10px 0; align-items:center; }
+.identifiants code { font-size:16px; padding:4px 8px; background:#fff; }
+.reinit .identifiants { position:absolute; right:24px; z-index:5; max-width:420px; box-shadow:var(--ombre-2); }
+.profil-charges .taux-total { display:flex; flex-direction:column; padding:6px 14px; border-left:3px solid var(--primaire); }
+.profil-charges .taux-total strong { font-size:20px; }
+.table-cotisations { width:100%; max-width:760px; border-collapse:collapse; margin:10px 0; }
+.table-cotisations td, .table-cotisations th { padding:3px 6px; text-align:left; } .table-cotisations .n { text-align:right; }
+.table-cotisations input:not([type=checkbox]) { width:100%; } .table-cotisations input.petit { width:90px; }
+.grille-categories { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:14px; }
+.grille-categories h4 { margin:0 0 8px; }
+.liste-categories { list-style:none; margin:0 0 10px; padding:0; }
+.liste-categories li { display:flex; justify-content:space-between; align-items:center; padding:4px 0; border-bottom:1px solid var(--bord); font-size:13.5px; }
+.liste-categories li.inactif span { color:var(--texte-3); text-decoration:line-through; }
+.liste-categories form { margin:0; }
+.gs-connexion { min-height:100vh; display:grid; place-items:center; background:linear-gradient(160deg, #eef3fd, #f7f8fa 60%); padding:20px; }
+.gs-connexion-carte { background:#fff; border-radius:18px; padding:32px; width:100%; max-width:420px; box-shadow:var(--ombre-2); }
+.gs-connexion-carte h1 { font-size:22px; margin:18px 0 6px; }
+.gs-connexion-carte form { display:flex; flex-direction:column; gap:12px; margin-top:16px; }
+.gs-connexion-carte .champ, .gs-connexion-carte input { width:100%; }
+.gs-marque { display:flex; align-items:center; gap:10px; } .gs-marque span { display:block; font-size:12px; color:var(--texte-3); }
+.gs-marque .gs-logo, .gs-logo { width:34px; height:34px; border-radius:9px; display:grid; place-items:center; font-weight:700; }
+.gs-bouton { background:#1e40af; } .gs-bouton:hover { background:#1e3a8a; }
+.petit { font-size:12.5px; }
+.gs-barre { display:flex; justify-content:space-between; align-items:center; padding:12px 28px; background:#fff; border-bottom:1px solid var(--bord); gap:16px; flex-wrap:wrap; }
+.gs-barre .marque { padding:0; }
+.gs-contenu { padding:24px 28px; max-width:1400px; margin:0 auto; }
+.table-consolidee td { vertical-align:top; }
+.alertes-site summary { cursor:pointer; list-style:none; } .alertes-site ul { margin:6px 0 0; padding-left:16px; font-size:12px; max-width:280px; }
+.rapport { max-width:900px; }
+.rapport-tete { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:3px solid #1e40af; padding-bottom:12px; margin:16px 0; }
+.rapport-tete h1 { margin:4px 0; }
+.rapport-periode { font-size:18px; font-weight:600; color:#1e40af; }
+.rapport section { margin-bottom:22px; break-inside:avoid; }
+.rapport h2 { font-size:17px; margin:0 0 8px; }
+.rapport-chiffres { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; margin-bottom:10px; }
+.rapport-chiffres div { border:1px solid var(--bord); border-radius:8px; padding:8px 12px; display:flex; flex-direction:column; }
+.rapport-chiffres span { font-size:12px; color:var(--texte-2); } .rapport-chiffres strong { font-size:20px; }
+@media print { .gs-menu { display:none !important; } .rapport { max-width:none; } }

@@ -210,6 +210,7 @@ enum Role {
   CUISINE        // équipe cuisine : commandes et production
   ETABLISSEMENT  // client : commandes de son établissement uniquement
   CHAUFFEUR      // livreur : ses tournées uniquement (espace téléphone)
+  GESTION        // site en autogestion : sa gestion uniquement (connexion par code de gestion)
 }
 
 model Utilisateur {
@@ -224,6 +225,7 @@ model Utilisateur {
   sessions        Session[]
   plans           PlanProduction[]
   chauffeur       Chauffeur?
+  siteGestion     SiteGestion?
 }
 
 model Session {
@@ -368,4 +370,161 @@ model ArretLivraison {
   reserves        String?       // manquant, casse, température...
 
   @@unique([tourneeJourId, etablissementId])
+}
+
+// ---------- Gestion des établissements en autogestion ----------
+model SiteGestion {
+  id              Int       @id @default(autoincrement())
+  code            String    @unique // code de gestion délivré par l'administrateur
+  nom             String
+  type            String    @default("Restaurant scolaire")
+  adresse         String?
+  responsable     String?
+  services        String[]  @default(["Déjeuner"])
+  coutDenreeCible Float?    // objectif de coût denrées par repas (€ HT)
+  actif           Boolean   @default(true)
+  creeLe          DateTime  @default(now())
+  utilisateurId   Int       @unique // compte de connexion (rôle GESTION)
+  utilisateur     Utilisateur @relation(fields: [utilisateurId], references: [id])
+  salaries        Salarie[]
+  variablesPaie   VariablePaie[]
+  frequentations  Frequentation[]
+  depenses        Depense[]
+  ventes          Vente[]
+  inventaires     Inventaire[]
+  budgets         Budget[]
+}
+
+// Profil de taux de charges (non-cadre, cadre, contrat aidé...) détaillé par cotisation
+model ProfilCharges {
+  id          Int      @id @default(autoincrement())
+  nom         String   @unique
+  description String?
+  ordre       Int      @default(0)
+  lignes      LigneCotisation[]
+  salaries    Salarie[]
+}
+
+model LigneCotisation {
+  id           Int           @id @default(autoincrement())
+  profilId     Int
+  profil       ProfilCharges @relation(fields: [profilId], references: [id], onDelete: Cascade)
+  libelle      String
+  tauxPatronal Float         @default(0) // en %
+  tauxSalarial Float         @default(0) // en %
+  ordre        Int           @default(0)
+}
+
+model TauxTva {
+  id      Int     @id @default(autoincrement())
+  taux    Float   @unique // en %
+  libelle String
+  actif   Boolean @default(true)
+}
+
+// Catégories paramétrables : CONVIVE, ACHAT (familles de denrées), FRAIS, VENTE
+model CategorieGestion {
+  id      Int     @id @default(autoincrement())
+  type    String
+  libelle String
+  ordre   Int     @default(0)
+  actif   Boolean @default(true)
+
+  @@unique([type, libelle])
+}
+
+model Salarie {
+  id          Int           @id @default(autoincrement())
+  siteId      Int
+  site        SiteGestion   @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  nom         String
+  poste       String
+  contrat     String        @default("CDI")
+  profilId    Int
+  profil      ProfilCharges @relation(fields: [profilId], references: [id])
+  etp         Float         @default(1)   // équivalent temps plein (0,5 = mi-temps)
+  salaireBrut Float                       // salaire brut mensuel réel (€)
+  entreeLe    DateTime      @db.Date
+  sortieLe    DateTime?     @db.Date
+  variables   VariablePaie[]
+}
+
+// Éléments variables de paie d'un mois : heures supplémentaires, primes, remplacements...
+model VariablePaie {
+  id          Int         @id @default(autoincrement())
+  siteId      Int
+  site        SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  salarieId   Int?
+  salarie     Salarie?    @relation(fields: [salarieId], references: [id], onDelete: Cascade)
+  mois        String      // AAAA-MM
+  libelle     String
+  montantBrut Float
+}
+
+model Frequentation {
+  id        Int         @id @default(autoincrement())
+  siteId    Int
+  site      SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  date      DateTime    @db.Date
+  service   String
+  categorie String
+  nbRepas   Int
+
+  @@unique([siteId, date, service, categorie])
+  @@index([siteId, date])
+}
+
+// Achats de denrées (nature DENREES) et frais généraux (nature FRAIS)
+model Depense {
+  id          Int         @id @default(autoincrement())
+  siteId      Int
+  site        SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  nature      String
+  date        DateTime    @db.Date
+  fournisseur String?
+  categorie   String
+  libelle     String?
+  montantHT   Float
+  tauxTva     Float
+  egalim      String?     // BIO, SIQO, DURABLE, NON (denrées uniquement)
+  creeLe      DateTime    @default(now())
+
+  @@index([siteId, date])
+}
+
+model Vente {
+  id        Int         @id @default(autoincrement())
+  siteId    Int
+  site      SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  date      DateTime    @db.Date
+  categorie String
+  libelle   String?
+  nbRepas   Int?
+  montantHT Float
+  tauxTva   Float
+  creeLe    DateTime    @default(now())
+
+  @@index([siteId, date])
+}
+
+// Valeur du stock de denrées en fin de mois
+model Inventaire {
+  id        Int         @id @default(autoincrement())
+  siteId    Int
+  site      SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  mois      String      // AAAA-MM
+  valeurHT  Float
+
+  @@unique([siteId, mois])
+}
+
+model Budget {
+  id      Int         @id @default(autoincrement())
+  siteId  Int
+  site    SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  annee   Int
+  poste   String      // VENTES, DENREES, PERSONNEL, FRAIS
+  montant Float
+
+  @@unique([siteId, annee, poste])
 }

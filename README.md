@@ -7,6 +7,7 @@ Application web avec deux espaces :
 - **Livraisons** (`/livraisons`) : tournées types, plan de livraison du jour en glisser-déposer (affectation chauffeur et véhicule, horaires recalculés, conflits signalés), feuilles de route et bons de livraison imprimables.
 - **Espace chauffeur** (`/chauffeur`, pensé pour téléphone) : départ avec relevé de température du caisson, validation de chaque livraison (température produits ≤ 3 °C, réceptionnaire, réserves), suivi en direct côté cuisine.
 - **Interface cuisine en direct** : actualisation automatique, statut des commandes modifiable en un clic, recherche et filtres instantanés.
+- **Espace gestion des sites en autogestion** (`/gestion`) : accès par code de gestion et mot de passe délivrés par l'administrateur ; saisie de la fréquentation, des achats (qualité EGalim), des inventaires, des frais généraux, du personnel (masse salariale chargée selon des profils de taux de charges paramétrables) et des ventes (TVA paramétrable) ; tableau de bord, coût de revient complet du repas, seuil de rentabilité, budget, rapport imprimable et bilan EGalim ; vue consolidée de tous les sites pour l'administrateur.
 
 À l'heure limite, les commandes se verrouillent automatiquement. Le plan de production calcule alors :
 
@@ -25,6 +26,7 @@ Le plan s'affiche en onglets et peut être **enregistré** : il est figé tel qu
 | Administrateur | Tout, dont la gestion des utilisateurs |
 | Équipe cuisine | Tableau de bord, commandes (y compris corrections après l'heure limite), plan de production |
 | Chauffeur | Uniquement ses tournées, depuis son téléphone |
+| Site en gestion | Uniquement la gestion de son site, connexion par code de gestion |
 | Établissement | Uniquement les commandes des sites auxquels son adresse e-mail est autorisée, jusqu'à l'heure limite |
 
 Mots de passe hachés (scrypt), sessions de 14 jours en cookie `httpOnly`, blocage de 15 minutes après 5 essais ratés. Chaque page et chaque action vérifie le rôle côté serveur. Au premier lancement (base vide), la page de connexion crée le compte administrateur.

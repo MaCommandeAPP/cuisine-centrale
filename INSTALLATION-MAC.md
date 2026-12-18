@@ -105,6 +105,7 @@ Ouvrez **http://localhost:3000** dans votre navigateur. Pour arrêter : `Ctrl + 
 | Administrateur | admin@demo.fr | demo-admin-2026 |
 | Équipe cuisine | cuisine@demo.fr | demo-cuisine-2026 |
 | Chauffeur (sur téléphone) | chauffeur@demo.fr | demo-chauffeur-2026 |
+| Site en gestion (page http://localhost:3000/gestion/connexion) | code GES-0001 ou GES-0002 | demo-gestion-2026 |
 
 Les comptes de l'équipe se créent ensuite dans **Administration > Utilisateurs**.
 
@@ -141,6 +142,13 @@ Pour essayer avec les données d'exemple : le Terminal affiche les liens des 3 �
 4. Le chauffeur ouvre http://adresse-du-site/connexion sur son téléphone avec ses identifiants. Il démarre sa tournée (température du camion), valide chaque livraison (température des produits, nom de la personne qui réceptionne, réserves). La cuisine suit l'avancement en direct.
 
 Pour essayer sur le Mac : connectez-vous avec chauffeur@demo.fr dans une fenêtre de navigation privée, ou ouvrez « Espace chauffeur » depuis le menu de la cuisine.
+
+#### Espace gestion des sites en autogestion
+
+1. **Gestion des sites > Taux de charges et TVA** : vérifiez les profils de charges (taux 2026 préremplis, à ajuster : taux accidents du travail de la CARSAT, prévoyance, réductions) et les taux de TVA.
+2. **Gestion des sites > Codes de gestion** : créez un code pour chaque restaurant en autogestion. Le mot de passe n'est affiché qu'une fois : transmettez-le tout de suite. En cas d'oubli, cliquez sur « Nouveau mot de passe ».
+3. Le responsable du site se connecte sur http://adresse-du-site/gestion/connexion avec son code et saisit la fréquentation, les achats, l'inventaire de fin de mois, les frais généraux, le personnel et les ventes.
+4. Vous suivez tous les sites dans **Analyse consolidée** et pouvez entrer dans chacun.
 
 #### Menus en PDF
 

@@ -1,6 +1,7 @@
 // Données d'exemple pour essayer l'application (à ne pas lancer en production)
 import { PrismaClient, Repas } from "@prisma/client";
 import { hacherMotDePasse } from "../lib/auth";
+import { initialiserParametresGestion, joursDuMois } from "../lib/gestion";
 import { randomBytes } from "node:crypto";
 import { aujourdhuiISO, versDate, ajouterJours, jourSemaine } from "../lib/dates";
 
@@ -8,6 +9,7 @@ const db = new PrismaClient();
 
 async function main() {
   await db.$transaction([
+    db.siteGestion.deleteMany(), db.profilCharges.deleteMany(), db.tauxTva.deleteMany(), db.categorieGestion.deleteMany(),
     db.arretLivraison.deleteMany(), db.tourneeJour.deleteMany(), db.planProduction.deleteMany(), db.session.deleteMany(), db.utilisateur.deleteMany(), db.jetonConnexion.deleteMany(), db.accesEtablissement.deleteMany(),
     db.ligneCommande.deleteMany(), db.commande.deleteMany(), db.platMenu.deleteMany(), db.menu.deleteMany(),
     db.grammage.deleteMany(), db.ingredientRecette.deleteMany(), db.recette.deleteMany(), db.produit.deleteMany(),
@@ -136,11 +138,64 @@ async function main() {
   // Comptes de démonstration (à changer avant toute mise en ligne)
   await db.utilisateur.create({ data: { nom: "Administrateur démo", email: "admin@demo.fr", role: "ADMIN", motDePasse: await hacherMotDePasse("demo-admin-2026") } });
   await db.utilisateur.create({ data: { nom: "Équipe cuisine démo", email: "cuisine@demo.fr", role: "CUISINE", motDePasse: await hacherMotDePasse("demo-cuisine-2026") } });
+  // Gestion des sites en autogestion : 2 sites, 4 mois d'activité (septembre à décembre)
+  await initialiserParametresGestion();
+  const profils = await db.profilCharges.findMany();
+  const nonCadre = profils.find((p) => p.nom === "Non-cadre")!.id, cadre = profils.find((p) => p.nom === "Cadre")!.id;
+  let graine = 7;
+  const alea = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647; };
+  const creerSite = async (code: string, nom: string, type: string, responsable: string, cible: number) =>
+    db.siteGestion.create({ data: { code, nom, type, responsable, coutDenreeCible: cible, services: ["Déjeuner"],
+      utilisateur: { create: { email: `${code.toLowerCase()}@code-gestion`, nom, role: "GESTION", motDePasse: await hacherMotDePasse("demo-gestion-2026") } } } });
+  const scolaire = await creerSite("GES-0001", "Restaurant scolaire Les Tilleuls", "Restaurant scolaire", "Mme Laurent", 2.3);
+  const rie = await creerSite("GES-0002", "Restaurant d'entreprise Martin", "Restaurant d'entreprise", "M. Garnier", 2.9);
+  const moisDemo = ["2026-09", "2026-10", "2026-11", "2026-12"];
+  const remplir = async (site: { id: number }, cfg: { jours: number[]; convives: [string, number][]; panier: number; personnel: [string, string, number, number, number][]; frais: [string, number][]; ventes: (repas: Record<string, number>) => [string, number | null, number, number][] }) => {
+    for (const [nom, poste, brut, etp, profilId] of cfg.personnel) await db.salarie.create({ data: { siteId: site.id, nom, poste, salaireBrut: brut, etp, profilId, entreeLe: versDate("2025-09-01") } });
+    for (const [k, m] of moisDemo.entries()) {
+      const nbJours = Number(m.slice(5)) === 12 ? 18 : joursDuMois(m);
+      const repasMois: Record<string, number> = {};
+      for (let j = 1; j <= nbJours; j++) {
+        const date = versDate(`${m}-${String(j).padStart(2, "0")}`);
+        if (!cfg.jours.includes(jourSemaine(date))) continue;
+        for (const [categorie, base] of cfg.convives) {
+          const n = Math.round(base * (0.9 + alea() * 0.2));
+          repasMois[categorie] = (repasMois[categorie] ?? 0) + n;
+          await db.frequentation.create({ data: { siteId: site.id, date, service: "Déjeuner", categorie, nbRepas: n } });
+        }
+      }
+      const total = Object.values(repasMois).reduce((a, b) => a + b, 0);
+      const familles: [string, number, string[]][] = [["Viandes et poissons", 0.34, ["SIQO", "BIO", "DURABLE", "NON", "NON"]], ["Fruits et légumes", 0.24, ["BIO", "BIO", "NON", "DURABLE"]], ["Produits laitiers et œufs", 0.16, ["BIO", "SIQO", "NON"]], ["Épicerie", 0.14, ["NON", "NON", "BIO"]], ["Pain et viennoiseries", 0.07, ["NON", "DURABLE"]], ["Surgelés", 0.05, ["NON"]]];
+      for (const [famille, part, qualites] of familles) for (const [q, qualite] of qualites.entries()) {
+        await db.depense.create({ data: { siteId: site.id, nature: "DENREES", date: versDate(`${m}-${String(5 + q * 6).padStart(2, "0")}`), fournisseur: `Fournisseur ${famille.split(" ")[0]}`, categorie: famille, egalim: qualite,
+          montantHT: Math.round(total * cfg.panier * part / qualites.length * (0.92 + alea() * 0.16) * 100) / 100, tauxTva: 5.5 } });
+      }
+      for (const [categorie, montant] of cfg.frais) await db.depense.create({ data: { siteId: site.id, nature: "FRAIS", date: versDate(`${m}-15`), categorie, montantHT: Math.round(montant * (0.9 + alea() * 0.2)), tauxTva: categorie.startsWith("Assurances") || categorie.startsWith("Amortissements") ? 0 : 20 } });
+      for (const [categorie, nb, montantTTC, taux] of cfg.ventes(repasMois)) await db.vente.create({ data: { siteId: site.id, date: versDate(`${m}-28`), categorie, nbRepas: nb, tauxTva: taux, montantHT: Math.round(montantTTC / (1 + taux / 100) * 100) / 100 } });
+      await db.inventaire.create({ data: { siteId: site.id, mois: m, valeurHT: 3200 + k * 150 + Math.round(alea() * 400) } });
+      if (k === 1) await db.variablePaie.create({ data: { siteId: site.id, mois: m, libelle: "Remplacement congé maladie", montantBrut: 950 } });
+    }
+    await db.inventaire.create({ data: { siteId: site.id, mois: "2026-08", valeurHT: 3000 } });
+  };
+  await remplir(scolaire, {
+    jours: [1, 2, 4, 5], convives: [["Élèves / enfants", 235], ["Adultes", 14]], panier: 2.25,
+    personnel: [["Sophie Laurent", "Responsable de restauration", 2450, 1, cadre], ["Marc Petit", "Cuisinier", 2050, 1, nonCadre], ["Julie Moreau", "Agent de restauration", 1850, 1, nonCadre], ["Nadia Kaci", "Agent de restauration", 1390, 0.75, nonCadre], ["Paul Henry", "Agent d'entretien", 930, 0.5, nonCadre]],
+    frais: [["Énergie (électricité, gaz)", 1150], ["Eau", 260], ["Entretien et maintenance", 420], ["Produits d'entretien", 310], ["Petit matériel et vaisselle", 180], ["Assurances", 210], ["Amortissements", 650], ["Blanchisserie", 140]],
+    ventes: (r) => [["Repas élèves / enfants", r["Élèves / enfants"], r["Élèves / enfants"] * 3.8, 5.5], ["Repas adultes", r["Adultes"], r["Adultes"] * 6.9, 5.5], ["Subventions et participations", null, 8500, 0]],
+  });
+  await remplir(rie, {
+    jours: [1, 2, 3, 4, 5], convives: [["Personnel", 118], ["Extérieurs", 9]], panier: 2.85,
+    personnel: [["Thomas Garnier", "Chef gérant", 2600, 1, cadre], ["Inès Robert", "Cuisinière", 2000, 1, nonCadre], ["Luc Bernard", "Plongeur", 1823.03, 1, nonCadre]],
+    frais: [["Énergie (électricité, gaz)", 820], ["Eau", 160], ["Entretien et maintenance", 300], ["Produits d'entretien", 210], ["Loyers et charges locatives", 900], ["Assurances", 150], ["Amortissements", 480]],
+    ventes: (r) => [["Repas personnel", r["Personnel"], r["Personnel"] * 4.9, 10], ["Repas extérieurs", r["Extérieurs"], r["Extérieurs"] * 9.5, 10], ["Subventions et participations", null, 5200, 0]],
+  });
+  for (const site of [scolaire, rie]) await db.budget.createMany({ data: [["VENTES", site === scolaire ? 270000 : 205000], ["DENREES", site === scolaire ? 100000 : 85000], ["PERSONNEL", site === scolaire ? 160000 : 115000], ["FRAIS", site === scolaire ? 40000 : 36000]].map(([poste, montant]) => ({ siteId: site.id, annee: 2026, poste: poste as string, montant: montant as number })) });
+
   // Accès clients : adresses autorisées par établissement (direction@demo.fr a accès à deux sites)
   const acces: [string, number][] = [["ecole@demo.fr", ecole.id], ["ehpad@demo.fr", ehpad.id], ["entreprise@demo.fr", entreprise.id], ["direction@demo.fr", ecole.id], ["direction@demo.fr", ehpad.id]];
   await db.accesEtablissement.createMany({ data: acces.map(([email, etablissementId]) => ({ email, etablissementId })) });
   const liens = await db.etablissement.findMany({ select: { nom: true, lienAcces: true } });
-  console.log("Données d'exemple créées.\nCuisine : admin@demo.fr / demo-admin-2026, cuisine@demo.fr / demo-cuisine-2026\nChauffeur : chauffeur@demo.fr / demo-chauffeur-2026");
+  console.log("Données d'exemple créées.\nCuisine : admin@demo.fr / demo-admin-2026, cuisine@demo.fr / demo-cuisine-2026\nChauffeur : chauffeur@demo.fr / demo-chauffeur-2026\nEspace gestion (/gestion/connexion) : GES-0001 ou GES-0002 / demo-gestion-2026");
   for (const l of liens) console.log(`Lien client ${l.nom} : /acces/${l.lienAcces}`);
 }
 

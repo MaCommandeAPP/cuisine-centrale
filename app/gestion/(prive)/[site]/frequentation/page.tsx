@@ -1,0 +1,65 @@
+import Link from "next/link";
+import { db } from "@/lib/db";
+import { exigerSiteGestion, referentielsGestion, moisValide, joursDuMois, debutMois, moisSuivant } from "@/lib/gestion";
+import { enregistrerFrequentation } from "@/lib/actions-gestion";
+import SelecteurMois from "@/components/gestion/SelecteurMois";
+
+export const dynamic = "force-dynamic";
+
+const JOURS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+
+export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ mois?: string; service?: string; ok?: string }> }) {
+  const { site: id } = await params;
+  const { site } = await exigerSiteGestion(Number(id) || 0);
+  const sp = await searchParams;
+  const mois = moisValide(sp.mois);
+  const service = site.services.includes(sp.service ?? "") ? sp.service! : site.services[0] ?? "Déjeuner";
+  const { convives } = await referentielsGestion();
+  const saisies = await db.frequentation.findMany({ where: { siteId: site.id, service, date: { gte: debutMois(mois), lt: debutMois(moisSuivant(mois)) } } });
+  const parService = await db.frequentation.groupBy({ by: ["service"], where: { siteId: site.id, date: { gte: debutMois(mois), lt: debutMois(moisSuivant(mois)) } }, _sum: { nbRepas: true } });
+  const categories = [...new Set([...convives, ...saisies.map((s) => s.categorie)])];
+  const n = joursDuMois(mois);
+  const valeur = (j: number, c: string) => saisies.find((s) => s.date.getUTCDate() === j && s.categorie === c)?.nbRepas;
+  const totalCat = (c: string) => saisies.filter((s) => s.categorie === c).reduce((t, s) => t + s.nbRepas, 0);
+  const b = `/gestion/${site.id}/frequentation`;
+  return (
+    <>
+      <h2>Fréquentation</h2>
+      <p className="sous">Repas servis par jour et par catégorie de convives. Laissez vide les jours sans service. Tabulation pour passer d'une case à l'autre.</p>
+      <SelecteurMois mois={mois} base={b} extra={`&service=${encodeURIComponent(service)}`} />
+      {sp.ok && <div className="ok">Fréquentation enregistrée.</div>}
+      <div className="onglets">
+        {site.services.map((s) => (
+          <Link key={s} href={`${b}?mois=${mois}&service=${encodeURIComponent(s)}`} className={s === service ? "actif" : ""}>
+            {s}<span className="compte">{(parService.find((p) => p.service === s)?._sum.nbRepas ?? 0).toLocaleString("fr-FR")}</span>
+          </Link>
+        ))}
+      </div>
+      <form action={enregistrerFrequentation} className="carte">
+        <input type="hidden" name="siteId" value={site.id} /><input type="hidden" name="mois" value={mois} /><input type="hidden" name="service" value={service} />
+        {categories.map((c) => <input key={c} type="hidden" name="categorie" value={c} />)}
+        <div className="tableau-defilant">
+          <table className="grille-saisie">
+            <thead><tr><th>Jour</th>{categories.map((c) => <th key={c} className="n">{c}</th>)}<th className="n">Total</th></tr></thead>
+            <tbody>
+              {Array.from({ length: n }, (_, i) => i + 1).map((j) => {
+                const d = new Date(Date.UTC(Number(mois.slice(0, 4)), Number(mois.slice(5)) - 1, j));
+                const we = d.getUTCDay() === 0 || d.getUTCDay() === 6;
+                const tot = categories.reduce((t, c) => t + (valeur(j, c) ?? 0), 0);
+                return (
+                  <tr key={j} className={we ? "weekend" : ""}>
+                    <td>{JOURS[d.getUTCDay()]} {j}</td>
+                    {categories.map((c, k) => <td key={c} className="n"><input name={`n_${j}_${k}`} type="number" min="0" defaultValue={valeur(j, c) ?? ""} className="petit" aria-label={`${c}, ${j}`} /></td>)}
+                    <td className="n">{tot ? tot.toLocaleString("fr-FR") : ""}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot><tr><td>Total du mois</td>{categories.map((c) => <td key={c} className="n">{totalCat(c).toLocaleString("fr-FR")}</td>)}<td className="n"><strong>{saisies.reduce((t, s) => t + s.nbRepas, 0).toLocaleString("fr-FR")}</strong></td></tr></tfoot>
+          </table>
+        </div>
+        <div className="barre-actions"><button>Enregistrer la fréquentation · {service}</button></div>
+      </form>
+    </>
+  );
+}

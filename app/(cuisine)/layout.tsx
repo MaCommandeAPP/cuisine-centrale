@@ -1,11 +1,12 @@
 import Link from "next/link";
 import LienMenu from "@/components/LienMenu";
+import GroupeMenu from "@/components/GroupeMenu";
 import { exigerRole } from "@/lib/auth";
 import { deconnexion } from "@/lib/actions-auth";
 
 export const dynamic = "force-dynamic";
 
-const LIBELLE_ROLE = { ADMIN: "Administrateur", CUISINE: "Équipe cuisine", ETABLISSEMENT: "Établissement", CHAUFFEUR: "Chauffeur" };
+const LIBELLE_ROLE = { ADMIN: "Administrateur", CUISINE: "Équipe cuisine", ETABLISSEMENT: "Établissement", CHAUFFEUR: "Chauffeur", GESTION: "Gestion" };
 
 // Espace cuisine et administration (menu latéral)
 export default async function Layout({ children }: { children: React.ReactNode }) {
@@ -16,29 +17,40 @@ export default async function Layout({ children }: { children: React.ReactNode }
       <nav className="menu">
         <div className="marque"><div className="logo">CC</div><div><strong>Cuisine centrale</strong><span>Gestion des commandes</span></div></div>
         <LienMenu href="/" icone="accueil">Tableau de bord</LienMenu>
-        <div className="groupe">Cuisine</div>
-        <LienMenu href="/commandes" icone="commandes">Commandes</LienMenu>
-        <LienMenu href="/production" icone="production">Plan de production</LienMenu>
-        <LienMenu href="/production/historique" icone="historique">Plans enregistrés</LienMenu>
-        <div className="groupe">Livraisons</div>
-        <LienMenu href="/livraisons" icone="livraison">Plan de livraison</LienMenu>
-        <LienMenu href="/chauffeur" icone="telephone" nouvelOnglet>Espace chauffeur</LienMenu>
+        <GroupeMenu id="production" titre="Production" ouvertParDefaut chemins={["/commandes", "/production"]}>
+          <LienMenu href="/commandes" icone="commandes">Commandes</LienMenu>
+          <LienMenu href="/production" icone="production">Plan de production</LienMenu>
+          <LienMenu href="/production/historique" icone="historique">Plans enregistrés</LienMenu>
+        </GroupeMenu>
+        <GroupeMenu id="livraisons" titre="Livraisons" ouvertParDefaut chemins={["/livraisons", "/admin/tournees", "/admin/chauffeurs", "/admin/vehicules"]}>
+          <LienMenu href="/livraisons" icone="livraison">Plan de livraison</LienMenu>
+          {admin && <LienMenu href="/admin/tournees" icone="tournees">Tournées</LienMenu>}
+          {admin && <LienMenu href="/admin/chauffeurs" icone="chauffeurs">Chauffeurs</LienMenu>}
+          {admin && <LienMenu href="/admin/vehicules" icone="livraison">Véhicules</LienMenu>}
+          <LienMenu href="/chauffeur" icone="telephone" nouvelOnglet>Espace chauffeur</LienMenu>
+        </GroupeMenu>
         {admin && (
           <>
-            <div className="groupe">Administration</div>
-            <LienMenu href="/admin/menus" icone="menus">Menus</LienMenu>
-            <LienMenu href="/admin/recettes" icone="recettes">Fiches recettes</LienMenu>
-            <LienMenu href="/admin/produits" icone="produits">Catalogue produits</LienMenu>
-            <LienMenu href="/admin/fournisseurs" icone="fournisseurs">Fournisseurs</LienMenu>
-            <LienMenu href="/admin/convives" icone="convives">Types de convives</LienMenu>
-            <LienMenu href="/admin/etablissements" icone="etablissements">Établissements</LienMenu>
-            <LienMenu href="/admin/tournees" icone="tournees">Tournées</LienMenu>
-            <LienMenu href="/admin/chauffeurs" icone="chauffeurs">Chauffeurs</LienMenu>
-            <LienMenu href="/admin/vehicules" icone="livraison">Véhicules</LienMenu>
-            <LienMenu href="/admin/utilisateurs" icone="utilisateurs">Utilisateurs</LienMenu>
-            <LienMenu href="/admin/parametres" icone="parametres">Paramètres</LienMenu>
-            <div className="groupe">Côté client</div>
-            <LienMenu href="/client" icone="client" nouvelOnglet>Site de commande</LienMenu>
+            <GroupeMenu id="gestion" titre="Gestion des sites" chemins={["/admin/gestion"]}>
+              <LienMenu href="/gestion" icone="analyse" nouvelOnglet>Analyse consolidée</LienMenu>
+              <LienMenu href="/admin/gestion" icone="cle">Codes de gestion</LienMenu>
+              <LienMenu href="/admin/gestion/parametres" icone="pourcentage">Taux de charges et TVA</LienMenu>
+            </GroupeMenu>
+            <GroupeMenu id="referentiels" titre="Cuisine : référentiels" chemins={["/admin/menus", "/admin/recettes", "/admin/produits", "/admin/fournisseurs", "/admin/convives"]}>
+              <LienMenu href="/admin/menus" icone="menus">Menus</LienMenu>
+              <LienMenu href="/admin/recettes" icone="recettes">Fiches recettes</LienMenu>
+              <LienMenu href="/admin/produits" icone="produits">Catalogue produits</LienMenu>
+              <LienMenu href="/admin/fournisseurs" icone="fournisseurs">Fournisseurs</LienMenu>
+              <LienMenu href="/admin/convives" icone="convives">Types de convives</LienMenu>
+            </GroupeMenu>
+            <GroupeMenu id="clients" titre="Clients" chemins={["/admin/etablissements"]}>
+              <LienMenu href="/admin/etablissements" icone="etablissements">Établissements</LienMenu>
+              <LienMenu href="/client" icone="client" nouvelOnglet>Site de commande</LienMenu>
+            </GroupeMenu>
+            <GroupeMenu id="reglages" titre="Réglages" chemins={["/admin/utilisateurs", "/admin/parametres"]}>
+              <LienMenu href="/admin/utilisateurs" icone="utilisateurs">Utilisateurs</LienMenu>
+              <LienMenu href="/admin/parametres" icone="parametres">Paramètres de la cuisine</LienMenu>
+            </GroupeMenu>
           </>
         )}
         <div className="pied">

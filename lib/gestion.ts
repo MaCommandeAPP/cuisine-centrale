@@ -291,3 +291,51 @@ export async function rappelFactureRepas(site: { id: number; services: string[];
   if (r.facture && r.facture.statut !== "BROUILLON") return null;
   return { mois, brouillon: r.facture?.id ?? null, totalHT: r.totalHT };
 }
+
+// ---------- Envoi des factures fournisseurs au siège, par décade ----------
+export const DECADES = [1, 2, 3] as const;
+export const decadeDuJour = (jour: number) => (jour <= 10 ? 1 : jour <= 20 ? 2 : 3);
+export function bornesDecade(mois: string, decade: number) {
+  const premier = decade === 1 ? 1 : decade === 2 ? 11 : 21;
+  const dernier = decade === 1 ? 10 : decade === 2 ? 20 : joursDuMois(mois);
+  const debut = versDate(`${mois}-${String(premier).padStart(2, "0")}`);
+  const finIncluse = versDate(`${mois}-${String(dernier).padStart(2, "0")}`);
+  return { debut, fin: new Date(finIncluse.getTime() + 86400000), finIncluse, libelle: `du ${premier === 1 ? "1er" : premier} au ${dernier}` };
+}
+export const decadeTerminee = (mois: string, decade: number) => bornesDecade(mois, decade).finIncluse.toISOString().slice(0, 10) < aujourdhuiISO();
+export const LIBELLE_ENVOI: Record<string, string> = { ENVOYE: "Envoyée", CONTROLE: "Contrôlée", A_CORRIGER: "À corriger" };
+export const COULEUR_ENVOI: Record<string, string> = { ENVOYE: "bleu", CONTROLE: "vert", A_CORRIGER: "orange" };
+
+// Une facture fournisseur ne se modifie plus une fois envoyée au siège (sauf retour « à corriger »)
+export async function envoiBloquant(siteId: number, dateISO: string) {
+  const envoi = await db.envoiDecade.findUnique({ where: { siteId_mois_decade: { siteId, mois: dateISO.slice(0, 7), decade: decadeDuJour(Number(dateISO.slice(8, 10))) } } });
+  return envoi && envoi.statut !== "A_CORRIGER" ? envoi : null;
+}
+
+// Décades terminées des deux derniers mois qui restent à envoyer (ou à renvoyer après correction)
+export async function decadesAEnvoyer(siteId: number) {
+  const moisListe = [moisSuivant(moisCourant(), -1), moisCourant()];
+  const envois = await db.envoiDecade.findMany({ where: { siteId, mois: { in: moisListe } } });
+  const site = await db.siteGestion.findUnique({ where: { id: siteId }, select: { creeLe: true } });
+  const creeISO = site ? site.creeLe.toISOString().slice(0, 10) : "";
+  const l: { mois: string; decade: number; aCorriger: boolean }[] = [];
+  for (const mois of moisListe) for (const decade of DECADES) {
+    if (!decadeTerminee(mois, decade)) continue;
+    const e = envois.find((x) => x.mois === mois && x.decade === decade);
+    if (!e && bornesDecade(mois, decade).finIncluse.toISOString().slice(0, 10) < creeISO) continue;
+    if (!e || e.statut === "A_CORRIGER") l.push({ mois, decade, aCorriger: !!e });
+  }
+  return l;
+}
+
+// ---------- Inventaire détaillé ----------
+// Produits proposés pour l'inventaire d'un mois. Aujourd'hui : les produits du dernier inventaire détaillé.
+// Le futur module « produits passés sur le mois » viendra s'ajouter ici (même forme de résultat).
+export type ProduitInventaire = { produit: string; reference: string | null; famille: string | null; unite: string; prixUnitaireHT: number };
+export async function produitsAInventorier(siteId: number, mois: string): Promise<ProduitInventaire[]> {
+  const precedent = await db.inventaire.findFirst({ where: { siteId, mois: { lt: mois }, lignes: { some: {} } }, orderBy: { mois: "desc" }, include: { lignes: { orderBy: { ordre: "asc" } } } });
+  const depuisInventaire = (precedent?.lignes ?? []).map((l) => ({ produit: l.produit, reference: l.reference, famille: l.famille, unite: l.unite, prixUnitaireHT: l.prixUnitaireHT }));
+  const depuisModuleProduits: ProduitInventaire[] = []; // branchement du futur module produits
+  const vus = new Set<string>();
+  return [...depuisModuleProduits, ...depuisInventaire].filter((p) => { const k = (p.reference ?? p.produit).toLowerCase(); if (vus.has(k)) return false; vus.add(k); return true; });
+}

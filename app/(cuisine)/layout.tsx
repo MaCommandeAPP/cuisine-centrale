@@ -33,7 +33,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
           <>
             <GroupeMenu id="gestion" titre="Gestion des sites" chemins={["/admin/gestion"]}>
               <LienMenu href="/gestion" icone="analyse" nouvelOnglet>Analyse consolidée</LienMenu>
-              <LienMenu href="/admin/gestion" icone="cle">Codes de gestion</LienMenu>
+              <LienMenu href="/admin/gestion" icone="cle" exact>Codes de gestion</LienMenu>
+              <LienMenu href="/admin/gestion/envois" icone="fournisseurs">Factures des sites</LienMenu>
               <LienMenu href="/admin/gestion/parametres" icone="pourcentage">Taux de charges et TVA</LienMenu>
             </GroupeMenu>
             <GroupeMenu id="referentiels" titre="Cuisine : référentiels" chemins={["/admin/menus", "/admin/recettes", "/admin/produits", "/admin/fournisseurs", "/admin/convives"]}>

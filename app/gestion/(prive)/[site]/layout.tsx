@@ -25,7 +25,8 @@ export default async function Layout({ children, params }: { children: React.Rea
         <LienMenu href={b} icone="analyse" exact>Tableau de bord</LienMenu>
         <div className="groupe">Saisies</div>
         <LienMenu href={`${b}/effectifs`} icone="convives">Effectifs</LienMenu>
-        <LienMenu href={`${b}/achats`} icone="panier">Achats et stocks</LienMenu>
+        <LienMenu href={`${b}/achats`} icone="panier">Achats (factures)</LienMenu>
+        <LienMenu href={`${b}/stocks`} icone="produits">Stocks et inventaire</LienMenu>
         <LienMenu href={`${b}/frais`} icone="euro">Frais généraux</LienMenu>
         <LienMenu href={`${b}/personnel`} icone="utilisateurs">Personnel et paie</LienMenu>
         <LienMenu href={`${b}/ventes`} icone="commandes">Ventes</LienMenu>

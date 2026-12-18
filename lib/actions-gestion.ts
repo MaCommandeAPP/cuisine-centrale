@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { exigerRole, hacherMotDePasse, verifierMotDePasse, ouvrirSession, motDePasseValide } from "./auth";
-import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, libelleMois, moisSuivant } from "./gestion";
+import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, libelleMois, moisSuivant, envoiBloquant, bornesDecade, decadeTerminee, decadeDuJour, produitsAInventorier } from "./gestion";
 import { versDate } from "./dates";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -210,9 +210,10 @@ export async function ajouterDepense(f: FormData) {
   const ttcSaisi = decf(f, "montantTTC");
   if (ht === null && ttcSaisi !== null) ht = ttcSaisi / (1 + taux / 100);
   if (!dateOk(date) || ht === null || !txt(f, "categorie")) err(retour, "Date, catégorie et montant (HT ou TTC) sont obligatoires.");
+  if (await envoiBloquant(siteId, date)) err(retour, `Les factures du ${decadeDuJour(Number(date.slice(8, 10)))}${decadeDuJour(Number(date.slice(8, 10))) === 1 ? "re" : "e"} décade ont déjà été envoyées au siège : cette période est close.`);
   await db.depense.create({
     data: {
-      siteId, nature, date: versDate(date), fournisseur: opt(f, "fournisseur"), categorie: txt(f, "categorie"), libelle: opt(f, "libelle"),
+      siteId, nature, date: versDate(date), fournisseur: opt(f, "fournisseur"), categorie: txt(f, "categorie"), libelle: opt(f, "libelle"), numeroFacture: opt(f, "numeroFacture"),
       montantHT: arrondi(ht!), tauxTva: taux, egalim: nature === "DENREES" ? (txt(f, "egalim") || "NON") : null,
     },
   });
@@ -224,6 +225,7 @@ export async function supprimerDepense(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
   await exigerSiteGestion(siteId);
   const d = await db.depense.findFirst({ where: { id: ent(f, "id") ?? 0, siteId } });
+  if (d && await envoiBloquant(siteId, d.date.toISOString().slice(0, 10))) err(`/gestion/${siteId}/${d.nature === "FRAIS" ? "frais" : "achats"}?mois=${d.date.toISOString().slice(0, 7)}`, "Cette facture a déjà été envoyée au siège : elle ne peut plus être supprimée.");
   if (d) await db.depense.delete({ where: { id: d.id } });
   revalidatePath(`/gestion/${siteId}`, "layout");
   redirect(`/gestion/${siteId}/${d?.nature === "FRAIS" ? "frais" : "achats"}?mois=${d ? d.date.toISOString().slice(0, 7) : ""}`);
@@ -317,7 +319,7 @@ export async function enregistrerInventaire(f: FormData) {
   if (valeur === null) await db.inventaire.deleteMany({ where: { siteId, mois } });
   else await db.inventaire.upsert({ where: { siteId_mois: { siteId, mois } }, update: { valeurHT: valeur }, create: { siteId, mois, valeurHT: valeur } });
   revalidatePath(`/gestion/${siteId}`, "layout");
-  redirect(`/gestion/${siteId}/achats?mois=${mois}&ok=1#inventaire`);
+  redirect(`/gestion/${siteId}/stocks?mois=${mois}&ok=1`);
 }
 
 export async function enregistrerBudget(f: FormData) {
@@ -518,4 +520,114 @@ export async function genererFactureRepas(f: FormData) {
     : await db.facture.create({ data: { siteId, type: "REPAS", mois, ...donnees, lignes: { create: lignes } } });
   revalidatePath(`/gestion/${siteId}`, "layout");
   redirect(`/gestion/${siteId}/factures/${facture.id}?generee=1`);
+}
+
+// ---------- Envoi des factures fournisseurs au siège (par décade) ----------
+export async function envoyerDecade(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  await exigerSiteGestion(siteId);
+  const mois = moisValide(txt(f, "mois"));
+  const decade = ent(f, "decade") ?? 0;
+  const retour = `/gestion/${siteId}/achats?mois=${mois}`;
+  if (![1, 2, 3].includes(decade)) redirect(retour);
+  if (!decadeTerminee(mois, decade)) err(retour, "La décade n'est pas terminée : l'envoi sera possible le lendemain de son dernier jour.");
+  const existant = await db.envoiDecade.findUnique({ where: { siteId_mois_decade: { siteId, mois, decade } } });
+  if (existant && existant.statut !== "A_CORRIGER") err(retour, "Cette décade a déjà été envoyée au siège.");
+  const { debut, fin } = bornesDecade(mois, decade);
+  const depenses = await db.depense.findMany({ where: { siteId, date: { gte: debut, lt: fin } } });
+  const totalHT = arrondi(depenses.reduce((t, d) => t + d.montantHT, 0));
+  const totalTTC = arrondi(depenses.reduce((t, d) => t + d.montantHT * (1 + d.tauxTva / 100), 0));
+  await db.$transaction(async (tx) => {
+    const e = await tx.envoiDecade.upsert({
+      where: { siteId_mois_decade: { siteId, mois, decade } },
+      update: { statut: "ENVOYE", envoyeLe: new Date(), controleLe: null, nbFactures: depenses.length, totalHT, totalTTC },
+      create: { siteId, mois, decade, nbFactures: depenses.length, totalHT, totalTTC },
+    });
+    await tx.depense.updateMany({ where: { envoiId: e.id }, data: { envoiId: null } });
+    await tx.depense.updateMany({ where: { id: { in: depenses.map((d) => d.id) } }, data: { envoiId: e.id } });
+  });
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  revalidatePath("/admin/gestion/envois");
+  redirect(`${retour}&envoye=${decade}`);
+}
+
+// Contrôle par le siège : contrôlée, ou renvoyée au site pour correction (la période est rouverte)
+export async function controlerEnvoi(f: FormData) { return traiterEnvoi(f, false); }
+export async function renvoyerEnvoi(f: FormData) { return traiterEnvoi(f, true); }
+async function traiterEnvoi(f: FormData, aCorriger: boolean) {
+  await exigerRole("ADMIN");
+  const envoi = await db.envoiDecade.findUnique({ where: { id: ent(f, "id") ?? 0 } });
+  if (!envoi) redirect("/admin/gestion/envois");
+  if (aCorriger && !txt(f, "commentaire")) err(`/admin/gestion/envois/${envoi.id}`, "Indiquez au site ce qu'il doit corriger.");
+  await db.envoiDecade.update({ where: { id: envoi.id }, data: aCorriger ? { statut: "A_CORRIGER", commentaire: txt(f, "commentaire"), controleLe: null } : { statut: "CONTROLE", controleLe: new Date(), commentaire: opt(f, "commentaire") } });
+  revalidatePath("/admin/gestion/envois");
+  revalidatePath(`/gestion/${envoi.siteId}`, "layout");
+  redirect(`/admin/gestion/envois?mois=${envoi.mois}&ok=1`);
+}
+
+// ---------- Inventaire détaillé par produit ----------
+async function inventaireDuMois(siteId: number, mois: string) {
+  return db.inventaire.upsert({ where: { siteId_mois: { siteId, mois } }, update: {}, create: { siteId, mois, valeurHT: 0 } });
+}
+async function recalculerInventaire(inventaireId: number) {
+  const lignes = await db.ligneInventaire.findMany({ where: { inventaireId } });
+  if (lignes.length) await db.inventaire.update({ where: { id: inventaireId }, data: { valeurHT: arrondi(lignes.reduce((t, l) => t + l.quantite * l.prixUnitaireHT, 0)) } });
+}
+
+export async function reprendreProduitsInventaire(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  await exigerSiteGestion(siteId);
+  const mois = moisValide(txt(f, "mois"));
+  const produits = await produitsAInventorier(siteId, mois);
+  const retour = `/gestion/${siteId}/stocks?mois=${mois}`;
+  if (!produits.length) err(retour, "Aucun produit à reprendre : ajoutez vos produits un par un, ils seront proposés automatiquement les mois suivants.");
+  const inv = await inventaireDuMois(siteId, mois);
+  const deja = await db.ligneInventaire.findMany({ where: { inventaireId: inv.id }, select: { produit: true, reference: true } });
+  const cles = new Set(deja.map((d) => (d.reference ?? d.produit).toLowerCase()));
+  const nouveaux = produits.filter((p) => !cles.has((p.reference ?? p.produit).toLowerCase()));
+  await db.ligneInventaire.createMany({ data: nouveaux.map((p, i) => ({ inventaireId: inv.id, ...p, quantite: 0, ordre: deja.length + i + 1 })) });
+  await recalculerInventaire(inv.id);
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(`${retour}&repris=${nouveaux.length}`);
+}
+
+export async function ajouterLigneInventaire(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  await exigerSiteGestion(siteId);
+  const mois = moisValide(txt(f, "mois"));
+  const retour = `/gestion/${siteId}/stocks?mois=${mois}`;
+  const produit = txt(f, "produit");
+  if (!produit) err(retour, "Indiquez le produit.");
+  const inv = await inventaireDuMois(siteId, mois);
+  const n = await db.ligneInventaire.count({ where: { inventaireId: inv.id } });
+  await db.ligneInventaire.create({ data: { inventaireId: inv.id, produit, famille: opt(f, "famille"), unite: txt(f, "unite") || "kg", quantite: decf(f, "quantite") ?? 0, prixUnitaireHT: decf(f, "prixUnitaireHT") ?? 0, ordre: n + 1 } });
+  await recalculerInventaire(inv.id);
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(`${retour}&ok=1`);
+}
+
+export async function enregistrerLignesInventaire(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  await exigerSiteGestion(siteId);
+  const mois = moisValide(txt(f, "mois"));
+  const inv = await db.inventaire.findUnique({ where: { siteId_mois: { siteId, mois } }, include: { lignes: true } });
+  if (inv) {
+    await db.$transaction(inv.lignes.map((l) => db.ligneInventaire.update({ where: { id: l.id }, data: { quantite: Math.max(0, decf(f, `q_${l.id}`) ?? 0), prixUnitaireHT: Math.max(0, decf(f, `pu_${l.id}`) ?? l.prixUnitaireHT) } })));
+    await recalculerInventaire(inv.id);
+  }
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(`/gestion/${siteId}/stocks?mois=${mois}&ok=1`);
+}
+
+export async function supprimerLigneInventaire(ligneId: number, f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  await exigerSiteGestion(siteId);
+  const l = await db.ligneInventaire.findFirst({ where: { id: Number(ligneId) || 0, inventaire: { siteId } }, include: { inventaire: true } });
+  if (l) {
+    await db.ligneInventaire.delete({ where: { id: l.id } });
+    const reste = await db.ligneInventaire.count({ where: { inventaireId: l.inventaireId } });
+    if (reste) await recalculerInventaire(l.inventaireId); else await db.inventaire.update({ where: { id: l.inventaireId }, data: { valeurHT: 0 } });
+  }
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(`/gestion/${siteId}/stocks?mois=${l?.inventaire.mois ?? ""}`);
 }

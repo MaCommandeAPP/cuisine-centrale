@@ -14,7 +14,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const mois = moisValide(sp.mois);
   const [{ frais, tva }, lignes, a] = await Promise.all([
     referentielsGestion(),
-    db.depense.findMany({ where: { siteId: site.id, nature: "FRAIS", date: { gte: debutMois(mois), lt: debutMois(moisSuivant(mois)) } }, orderBy: [{ date: "desc" }, { id: "desc" }] }),
+    db.depense.findMany({ where: { siteId: site.id, nature: "FRAIS", date: { gte: debutMois(mois), lt: debutMois(moisSuivant(mois)) } }, include: { envoi: { select: { statut: true } } }, orderBy: [{ date: "desc" }, { id: "desc" }] }),
     analyseSite(site.id, mois, mois),
   ]);
   const dateDefaut = aujourdhuiISO().startsWith(mois) ? aujourdhuiISO() : `${mois}-01`;
@@ -32,6 +32,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <label className="champ">Date<input type="date" name="date" defaultValue={dateDefaut} required /></label>
           <label className="champ">Catégorie<select name="categorie">{frais.map((c) => <option key={c}>{c}</option>)}</select></label>
           <label className="champ">Fournisseur<input name="fournisseur" /></label>
+          <label className="champ">N° de facture<input name="numeroFacture" className="moyen" /></label>
           <label className="champ large">Libellé<input name="libelle" /></label>
         </div>
         <div className="ligne">

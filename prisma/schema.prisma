@@ -406,6 +406,7 @@ model SiteGestion {
   inventaires     Inventaire[]
   budgets         Budget[]
   factures        Facture[]
+  envois          EnvoiDecade[]
 }
 
 // Profil de taux de charges (non-cadre, cadre, contrat aidé...) détaillé par cotisation
@@ -500,6 +501,9 @@ model Depense {
   montantHT   Float
   tauxTva     Float
   egalim      String?     // BIO, SIQO, DURABLE, NON (denrées uniquement)
+  numeroFacture String?   // n° de la facture fournisseur
+  envoiId     Int?        // envoi au siège (par décade) qui contient cette facture
+  envoi       EnvoiDecade? @relation(fields: [envoiId], references: [id], onDelete: SetNull)
   creeLe      DateTime    @default(now())
 
   @@index([siteId, date])
@@ -526,7 +530,8 @@ model Inventaire {
   siteId    Int
   site      SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
   mois      String      // AAAA-MM
-  valeurHT  Float
+  valeurHT  Float       // total des lignes si l'inventaire est détaillé
+  lignes    LigneInventaire[]
 
   @@unique([siteId, mois])
 }
@@ -593,4 +598,37 @@ model TarifRepas {
   tauxTva   Float       @default(10)
 
   @@unique([siteId, service, convive])
+}
+
+// Envoi des factures fournisseurs au siège, par décade (1 : du 1er au 10, 2 : du 11 au 20, 3 : du 21 à la fin du mois)
+model EnvoiDecade {
+  id          Int         @id @default(autoincrement())
+  siteId      Int
+  site        SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  mois        String      // AAAA-MM
+  decade      Int
+  statut      String      @default("ENVOYE") // ENVOYE, CONTROLE, A_CORRIGER
+  envoyeLe    DateTime    @default(now())
+  controleLe  DateTime?
+  commentaire String?     // remarque du siège (à corriger…)
+  nbFactures  Int         @default(0)
+  totalHT     Float       @default(0)
+  totalTTC    Float       @default(0)
+  depenses    Depense[]
+
+  @@unique([siteId, mois, decade])
+}
+
+// Ligne d'inventaire : un produit compté en stock en fin de mois
+model LigneInventaire {
+  id             Int        @id @default(autoincrement())
+  inventaireId   Int
+  inventaire     Inventaire @relation(fields: [inventaireId], references: [id], onDelete: Cascade)
+  produit        String
+  reference      String?    // identifiant du produit dans le module produits (à venir)
+  famille        String?
+  unite          String     @default("kg")
+  quantite       Float      @default(0)
+  prixUnitaireHT Float      @default(0)
+  ordre          Int        @default(0)
 }

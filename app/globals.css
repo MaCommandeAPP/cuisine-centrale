@@ -599,3 +599,19 @@ fieldset.coches legend { font-size:13px; font-weight:600; padding:0 4px; }
 .facture-mensuelle .entete-page { margin:0; }
 .table-gestion tr.total td { font-weight:600; border-top:2px solid var(--bordure, #d0d7de); }
 .table-tarifs tr.debut-groupe td { border-top:2px solid var(--bordure, #d0d7de); }
+
+/* Envoi des factures au siège par décade, inventaire */
+.envois-decade { display:flex; flex-direction:column; gap:10px; margin-bottom:16px; }
+.decades { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; }
+.decade { border:1px solid var(--bordure, #d0d7de); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:6px; background:#fff; }
+.decade-titre { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+.decade.a-envoyer { border-color:#f0a35e; background:#fff8f1; }
+.decade.envoi-controle { border-color:#8fd3b0; background:#f3fbf6; }
+.decade.envoi-envoye { border-color:#a9c8f0; background:#f4f8fe; }
+.decade.envoi-a_corriger { border-color:#f0a35e; background:#fff8f1; }
+.decade .alerte { margin:0; padding:6px 8px; font-size:13px; }
+.cellule-envoi { display:block; color:inherit; text-decoration:none; }
+.cellule-envoi:hover { text-decoration:underline; }
+.texte-alerte { color:#c0392b; }
+.table-inventaire input.petit { width:90px; }
+@media (max-width: 900px) { .decades { grid-template-columns:1fr; } }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { exigerSiteGestion, analyseSite, serieMensuelle, alertes, rappelFactureRepas, moisValide, euros, pct, libelleMois, OBJECTIFS_EGALIM } from "@/lib/gestion";
+import { exigerSiteGestion, analyseSite, serieMensuelle, alertes, rappelFactureRepas, decadesAEnvoyer, moisValide, euros, pct, libelleMois, OBJECTIFS_EGALIM } from "@/lib/gestion";
 import SelecteurMois from "@/components/gestion/SelecteurMois";
 import Kpi from "@/components/gestion/Kpi";
 import GraphiqueCout from "@/components/gestion/GraphiqueCout";
@@ -14,7 +14,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const mois = moisValide((await searchParams).mois);
   const [a, serie] = await Promise.all([analyseSite(site.id, mois, mois), serieMensuelle(site.id, mois)]);
   const al = alertes(a, site);
-  const rappel = await rappelFactureRepas(site);
+  const [rappel, aEnvoyer] = await Promise.all([rappelFactureRepas(site), decadesAEnvoyer(site.id)]);
   const b = `/gestion/${site.id}`;
   const postes = [
     { nom: "Denrées consommées", v: a.denrees, budget: a.budget.DENREES, lien: `${b}/achats?mois=${mois}` },
@@ -28,6 +28,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <Link className="bouton second" href={`${b}/rapport?debut=${mois.slice(0, 4)}-01&fin=${mois}`}>Rapport depuis janvier</Link>
       </div>
       <SelecteurMois mois={mois} base={b} />
+      {aEnvoyer.length > 0 && <div className="alerte"><strong>Factures fournisseurs à envoyer au siège</strong><ul>{aEnvoyer.map((x) => <li key={x.mois + x.decade}><Link href={`${b}/achats?mois=${x.mois}`}>{x.decade === 1 ? "1re" : `${x.decade}e`} décade de {libelleMois(x.mois).toLowerCase()}</Link>{x.aCorriger ? " : renvoyée par le siège pour correction" : ""}</li>)}</ul></div>}
       {rappel && <div className="alerte"><strong>Facture des repas de {libelleMois(rappel.mois).toLowerCase()} à faire</strong> ({euros(rappel.totalHT, 2)} HT d&apos;après les effectifs). <Link href={rappel.brouillon ? `${b}/factures/${rappel.brouillon}` : `${b}/factures?mois=${rappel.mois}`}>{rappel.brouillon ? "Ouvrir le brouillon" : "Préparer la facture"}</Link></div>}
       {al.length > 0 && <div className="alerte"><strong>Points d'attention</strong><ul>{al.map((x) => <li key={x}>{x}</li>)}</ul></div>}
 

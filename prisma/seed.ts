@@ -220,6 +220,33 @@ async function main() {
   await db.facture.create({ data: { siteId: scolaire.id, type: "EXCEPTIONNELLE", numero: num(), statut: "PAYEE", date: versDate("2026-12-12"), echeance: versDate("2027-01-11"), emiseLe: versDate("2026-12-12"), payeeLe: versDate("2026-12-16"),
     clientNom: "Association des parents d'élèves", objet: "Goûter de Noël", lignes: { create: [{ designation: "Goûter de Noël (buffet)", quantite: 120, unite: "pers.", prixHT: 3.5, tauxTva: 10, ordre: 1 }] } } });
 
+  // Envois des factures fournisseurs au siège par décade : septembre à novembre contrôlés ; décembre : 1re décade envoyée
+  // (à corriger pour le restaurant d'entreprise), 2e décade pas encore envoyée
+  for (const site of [scolaire, rie]) for (const m of [...moisDemo]) for (const decade of [1, 2, 3]) {
+    if (m === "2026-12" && decade > 1) continue;
+    const premier = decade === 1 ? 1 : decade === 2 ? 11 : 21, dernier = decade === 1 ? 10 : decade === 2 ? 20 : joursDuMois(m);
+    const deps = await db.depense.findMany({ where: { siteId: site.id, date: { gte: versDate(`${m}-${String(premier).padStart(2, "0")}`), lte: versDate(`${m}-${String(dernier).padStart(2, "0")}`) } } });
+    const corriger = m === "2026-12" && site === rie;
+    const e = await db.envoiDecade.create({ data: { siteId: site.id, mois: m, decade, statut: m === "2026-12" ? (corriger ? "A_CORRIGER" : "ENVOYE") : "CONTROLE",
+      envoyeLe: versDate(`${m}-${String(Math.min(dernier + 1, joursDuMois(m))).padStart(2, "0")}`), controleLe: m === "2026-12" ? null : versDate(`${m}-${String(Math.min(dernier + 2, joursDuMois(m))).padStart(2, "0")}`),
+      commentaire: corriger ? "Il manque la facture du fournisseur de viandes du 5 décembre." : null,
+      nbFactures: deps.length, totalHT: Math.round(deps.reduce((t, d) => t + d.montantHT, 0) * 100) / 100, totalTTC: Math.round(deps.reduce((t, d) => t + d.montantHT * (1 + d.tauxTva / 100), 0) * 100) / 100 } });
+    await db.depense.updateMany({ where: { id: { in: deps.map((d) => d.id) } }, data: { envoiId: e.id } });
+  }
+  // Inventaire détaillé par produit (novembre, restaurant scolaire)
+  const invNov = await db.inventaire.findUnique({ where: { siteId_mois: { siteId: scolaire.id, mois: "2026-11" } } });
+  if (invNov) {
+    const produitsInv: [string, string, string, number, number][] = [
+      ["Steak haché charolais 15 %", "Viandes et poissons", "kg", 42, 11.8], ["Filet de colin MSC", "Viandes et poissons", "kg", 30, 12.4], ["Poulet fermier Label Rouge (cuisses)", "Viandes et poissons", "kg", 25, 7.9],
+      ["Pommes de terre bio", "Fruits et légumes", "kg", 120, 1.15], ["Carottes bio", "Fruits et légumes", "kg", 60, 1.3], ["Pommes Golden", "Fruits et légumes", "kg", 80, 1.9],
+      ["Yaourt nature bio (carton 48)", "Produits laitiers et œufs", "carton", 14, 14.6], ["Emmental râpé", "Produits laitiers et œufs", "kg", 18, 8.4], ["Œufs plein air (plateau 30)", "Produits laitiers et œufs", "pièce", 20, 6.9],
+      ["Riz long", "Épicerie", "kg", 90, 1.6], ["Pâtes coquillettes", "Épicerie", "kg", 110, 1.35], ["Huile de colza", "Épicerie", "L", 40, 2.6], ["Farine T55", "Épicerie", "kg", 50, 0.95],
+      ["Haricots verts extra-fins", "Surgelés", "kg", 70, 2.8], ["Pain de mie", "Pain et viennoiseries", "pièce", 30, 2.2],
+    ];
+    await db.ligneInventaire.createMany({ data: produitsInv.map(([produit, famille, unite, quantite, prixUnitaireHT], i) => ({ inventaireId: invNov.id, produit, famille, unite, quantite, prixUnitaireHT, ordre: i + 1 })) });
+    await db.inventaire.update({ where: { id: invNov.id }, data: { valeurHT: Math.round(produitsInv.reduce((t, p) => t + p[3] * p[4], 0) * 100) / 100 } });
+  }
+
   // Accès clients : adresses autorisées par établissement (direction@demo.fr a accès à deux sites)
   const acces: [string, number][] = [["ecole@demo.fr", ecole.id], ["ehpad@demo.fr", ehpad.id], ["entreprise@demo.fr", entreprise.id], ["direction@demo.fr", ecole.id], ["direction@demo.fr", ehpad.id]];
   await db.accesEtablissement.createMany({ data: acces.map(([email, etablissementId]) => ({ email, etablissementId })) });

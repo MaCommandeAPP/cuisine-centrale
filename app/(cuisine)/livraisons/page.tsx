@@ -5,6 +5,8 @@ import { planLivraisons, dureeLisible } from "@/lib/livraisons";
 import { aujourdhuiISO, versDate, versISO, ajouterJours, formatDate, dateDansPhrase, FUSEAU } from "@/lib/dates";
 import PlanLivraison, { type ColonneTournee, type CarteArret } from "@/components/PlanLivraison";
 import Actualisation from "@/components/Actualisation";
+import CarteRoutiere from "@/components/CarteRoutiere";
+import { lireParametres } from "@/lib/parametres";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +18,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   const { date: q, optimise } = await searchParams;
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(q ?? "") ? q! : aujourdhuiISO();
   const date = versDate(dateISO);
-  const plan = await planLivraisons(date);
+  const [plan, prm] = await Promise.all([planLivraisons(date), lireParametres()]);
+  const cuisine = prm.latitude !== null && prm.longitude !== null ? { lat: prm.latitude, lon: prm.longitude } : null;
+  const surCarte = plan.tournees.filter((t) => t.arrets.length).map((t) => ({
+    nom: t.tournee.nom, couleur: t.tournee.couleur, sansPeage: t.tournee.sansPeage, energie: t.vehicule?.energie ?? null,
+    etapes: t.arrets.filter((a) => a.etablissement.latitude !== null && a.etablissement.longitude !== null)
+      .map((a) => ({ lat: a.etablissement.latitude!, lon: a.etablissement.longitude!, nom: a.etablissement.nom, info: `Prévu vers ${a.heurePrevue} · ${a.portions.total} portions${a.livreLe ? " · livré" : ""}` })),
+  })).filter((t) => t.etapes.length);
 
   const colonnes: ColonneTournee[] = plan.tournees.map((t) => ({
     id: t.id, nom: t.tournee.nom, couleur: t.tournee.couleur, statut: t.statut, heureDepart: t.heureDepart, retourPrevu: t.retourPrevu, duree: dureeLisible(t.dureePrevue), chargement: t.capacitePortions ? Math.round((t.portions / t.capacitePortions) * 100) : null, depasse: t.depasse, km: t.kmPrevus !== null ? Math.round(t.kmPrevus) : null,
@@ -60,6 +68,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       </div>
       {optimise && <div className="ok">Tournées optimisées appliquées. Vous pouvez encore déplacer les arrêts à la main.</div>}
       {plan.conflits.length > 0 && nbArrets > 0 && <div className="alerte"><strong>À vérifier :</strong><ul>{plan.conflits.map((c) => <li key={c}>{c}</li>)}</ul></div>}
+      {cuisine && surCarte.length > 0 && (
+        <details className="carte bloc-carte" open>
+          <summary><strong>Carte des tournées</strong> <span className="muted">· itinéraires, stations-service et bornes de recharge</span></summary>
+          <CarteRoutiere cuisine={cuisine} tournees={surCarte} hauteur={420} stationsParDefaut bornesParDefaut={surCarte.some((t) => t.energie === "ELECTRIQUE")} />
+        </details>
+      )}
       {!colonnes.length ? (
         <div className="carte">Aucune tournée type n'est créée. {u.role === "ADMIN" ? <Link href="/admin/tournees">Créer les tournées</Link> : "Demandez à l'administrateur de les créer."}</div>
       ) : (

@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { MODELES_VEHICULES, capaciteConteneurs, volumeUtile } from "@/lib/vehicules";
+import { ENERGIES, MODELES_VEHICULES, capaciteConteneurs, volumeUtile } from "@/lib/vehicules";
 
-type V = { id: number; nom: string; immatriculation: string; type: string; capacite: number | null; marque: string | null; modele: string | null; configuration: string | null; longueurUtile: number | null; largeurUtile: number | null; hauteurUtile: number | null; chargeUtile: number | null; actif: boolean };
+type V = { id: number; nom: string; immatriculation: string; type: string; capacite: number | null; marque: string | null; modele: string | null; configuration: string | null; longueurUtile: number | null; largeurUtile: number | null; hauteurUtile: number | null; chargeUtile: number | null; energie: string; autonomieKm: number | null; actif: boolean };
 const virgule = (n: number | null | undefined) => (n == null ? "" : String(n).replace(".", ","));
 const nombre = (s: string) => { const n = Number(s.replace(",", ".")); return s.trim() && Number.isFinite(n) ? n : null; };
 
@@ -12,6 +12,7 @@ export default function FormVehicule({ v, action, portionsParConteneur, children
   const [d, setD] = useState({
     type: v?.type ?? "Frigorifique", marque: v?.marque ?? "", modele: v?.modele ?? "", configuration: v?.configuration ?? "",
     L: virgule(v?.longueurUtile), l: virgule(v?.largeurUtile), H: virgule(v?.hauteurUtile), charge: v?.chargeUtile?.toString() ?? "", capacite: v?.capacite?.toString() ?? "",
+    energie: v?.energie ?? "GAZOLE", autonomie: v?.autonomieKm?.toString() ?? "",
   });
   const [capaciteManuelle, setManuelle] = useState(false);
   const L = nombre(d.L), l = nombre(d.l), H = nombre(d.H);
@@ -22,7 +23,7 @@ export default function FormVehicule({ v, action, portionsParConteneur, children
     const m = MODELES_VEHICULES.find((x) => x.cle === cle);
     if (!m) return;
     setManuelle(false);
-    setD({ ...d, type: m.type, marque: m.marque, modele: m.modele, configuration: m.configuration, L: virgule(m.L), l: virgule(m.l), H: virgule(m.H), charge: String(m.charge) });
+    setD({ ...d, type: m.type, marque: m.marque, modele: m.modele, configuration: m.configuration, L: virgule(m.L), l: virgule(m.l), H: virgule(m.H), charge: String(m.charge), energie: m.energie ?? "GAZOLE" });
   };
   return (
     <form action={action} className={`carte formulaire-vehicule${v && !v.actif ? " inactif" : ""}`}>
@@ -35,6 +36,8 @@ export default function FormVehicule({ v, action, portionsParConteneur, children
           {MODELES_VEHICULES.map((m) => <option key={m.cle} value={m.cle}>{m.marque} {m.modele} · {m.configuration}</option>)}
         </select></label>
         <label className="champ">Type<select name="type" value={d.type} onChange={maj("type")}><option>Frigorifique</option><option>Isotherme</option><option>Autre</option></select></label>
+        <label className="champ">Énergie<select name="energie" value={d.energie} onChange={maj("energie")}>{ENERGIES.map((e) => <option key={e.v} value={e.v}>{e.libelle}</option>)}</select></label>
+        {d.energie === "ELECTRIQUE" && <label className="champ">Autonomie réelle (km)<input name="autonomieKm" type="number" min="20" max="1000" value={d.autonomie} onChange={maj("autonomie")} placeholder="ex. 150" className="petit" /></label>}
       </div>
       <div className="ligne">
         <label className="champ">Marque<input name="marque" value={d.marque} onChange={maj("marque")} className="moyen" /></label>

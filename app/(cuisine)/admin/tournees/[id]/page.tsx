@@ -41,6 +41,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <label className="champ">Durée d'un arrêt (min)<input name="dureeArret" type="number" min="0" defaultValue={t.dureeArret} className="petit" /></label>
           <label className="champ">Chauffeur habituel<select name="chauffeurId" defaultValue={t.chauffeurId ?? ""}><option value="">—</option>{chauffeurs.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}</select></label>
           <label className="champ">Véhicule habituel<select name="vehiculeId" defaultValue={t.vehiculeId ?? ""}><option value="">—</option>{vehicules.map((v) => <option key={v.id} value={v.id}>{v.nom} ({v.immatriculation})</option>)}</select></label>
+          <label className="coche"><input type="checkbox" name="sansPeage" defaultChecked={t.sansPeage} /> Itinéraire sans péage</label>
           <label className="coche"><input type="checkbox" name="actif" defaultChecked={t.actif} /> Tournée active</label>
           <button>Enregistrer</button>
         </form>

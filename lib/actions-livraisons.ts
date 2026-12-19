@@ -31,6 +31,8 @@ export async function enregistrerVehicule(f: FormData) {
     nom: txt(f, "nom"), immatriculation: txt(f, "immatriculation").toUpperCase(), type: txt(f, "type") || "Frigorifique", capacite: ent(f, "capacite"), actif: !id || f.get("actif") === "on",
     marque: opt(f, "marque"), modele: opt(f, "modele"), configuration: opt(f, "configuration"),
     longueurUtile: m("longueurUtile", 15), largeurUtile: m("largeurUtile", 3), hauteurUtile: m("hauteurUtile", 4), chargeUtile: ent(f, "chargeUtile"),
+    energie: ["GAZOLE", "ESSENCE", "GNV", "ELECTRIQUE"].includes(txt(f, "energie")) ? txt(f, "energie") : "GAZOLE",
+    autonomieKm: txt(f, "energie") === "ELECTRIQUE" ? ent(f, "autonomieKm") : null,
   };
   if (!data.nom || !data.immatriculation) err("/admin/vehicules", "Nom et immatriculation obligatoires.");
   try {
@@ -84,7 +86,7 @@ export async function enregistrerTournee(f: FormData) {
   const id = ent(f, "id");
   const data = {
     nom: txt(f, "nom"), couleur: /^#[0-9a-f]{6}$/i.test(txt(f, "couleur")) ? txt(f, "couleur") : "#0f766e",
-    heureDepart: heure(txt(f, "heureDepart"), "07:00"), dureeArret: ent(f, "dureeArret") ?? 10, dureeTrajet: ent(f, "dureeTrajet") ?? 15,
+    heureDepart: heure(txt(f, "heureDepart"), "07:00"), dureeArret: ent(f, "dureeArret") ?? 10, dureeTrajet: ent(f, "dureeTrajet") ?? 15, sansPeage: f.get("sansPeage") === "on",
     vehiculeId: ent(f, "vehiculeId"), chauffeurId: ent(f, "chauffeurId"), actif: !id || f.get("actif") === "on",
   };
   if (!data.nom) err(id ? `/admin/tournees/${id}` : "/admin/tournees", "Le nom est obligatoire.");
@@ -262,9 +264,10 @@ export async function appliquerProposition(f: FormData) {
   const dateISO = txt(f, "date");
   const date = versDate(dateISO);
   const depart = heure(txt(f, "heureDepart"), "14:00");
-  const retour = `/livraisons/assistant?mode=${mode}&date=${dateISO}&depart=${depart}`;
+  const sansPeage = txt(f, "peage") === "sans";
+  const retour = `/livraisons/assistant?mode=${mode}&date=${dateISO}&depart=${depart}&peage=${sansPeage ? "sans" : "avec"}`;
   if (mode === "types") await exigerRole("ADMIN");
-  const p = await proposerTournees(mode, date, depart);
+  const p = await proposerTournees(mode, date, depart, sansPeage);
   if (!p.propositions.length) err(retour, "Aucune proposition à appliquer.");
   let couleur = p.tournees.length;
   const utilisees = new Set<number>();
@@ -273,8 +276,8 @@ export async function appliquerProposition(f: FormData) {
       let tourneeId = prop.tourneeId;
       if (!tourneeId) {
         const nom = (await tx.tournee.findUnique({ where: { nom: prop.nom } })) ? `${prop.nom} (${randomBytes(2).toString("hex")})` : prop.nom;
-        tourneeId = (await tx.tournee.create({ data: { nom, couleur: COULEURS_TOURNEES[couleur++ % COULEURS_TOURNEES.length], heureDepart: depart } })).id;
-      }
+        tourneeId = (await tx.tournee.create({ data: { nom, couleur: COULEURS_TOURNEES[couleur++ % COULEURS_TOURNEES.length], heureDepart: depart, sansPeage } })).id;
+      } else await tx.tournee.update({ where: { id: tourneeId }, data: { sansPeage } });
       utilisees.add(tourneeId);
       const ids = prop.etapes.map((e) => e.etablissementId);
       if (mode === "types") {

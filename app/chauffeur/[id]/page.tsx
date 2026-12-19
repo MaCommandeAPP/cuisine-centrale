@@ -43,6 +43,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="ch-muted">{livres} / {tj.arrets.length} livré(s){tj.tempDepart !== null && ` · caisson au départ ${tj.tempDepart.toLocaleString("fr-FR")} °C`}</div>
         <div className="ch-muted">Retour prévu vers {h.retour} · {dureeLisible(h.duree)}{h.km !== null && ` · ${Math.round(h.km)} km`}</div>
         {parcours && tj.statut !== "TERMINEE" && <a className="ch-bouton second" href={parcours} target="_blank" rel="noopener noreferrer">Itinéraire complet dans Google Maps{restants.length > 9 ? " (9 premiers arrêts)" : ""}</a>}
+        {tj.tournee.sansPeage && tj.statut !== "TERMINEE" && <p className="ch-consignes"><strong>Itinéraire sans péage :</strong> dans Google Maps ou Waze, activez « Éviter les péages » (Options d&apos;itinéraire).</p>}
       </div>
 
       {sp.erreur && <div className="ch-message erreur">{sp.erreur}</div>}

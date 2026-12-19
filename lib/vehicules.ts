@@ -1,6 +1,11 @@
 // Catalogue de véhicules frigorifiques courants. Dimensions intérieures INDICATIVES d'une caisse frigorifique
 // (isolation déduite des dimensions du fourgon tôlé) : à ajuster selon le carrossier et la carte grise.
-export type ModeleVehicule = { cle: string; marque: string; modele: string; configuration: string; type: "Frigorifique" | "Isotherme"; L: number; l: number; H: number; charge: number };
+export type Energie = "GAZOLE" | "ESSENCE" | "GNV" | "ELECTRIQUE";
+export const ENERGIES: { v: Energie; libelle: string }[] = [
+  { v: "GAZOLE", libelle: "Gazole" }, { v: "ESSENCE", libelle: "Essence" }, { v: "GNV", libelle: "GNV (gaz)" }, { v: "ELECTRIQUE", libelle: "Électrique" },
+];
+export const libelleEnergie = (e: string) => ENERGIES.find((x) => x.v === e)?.libelle ?? e;
+export type ModeleVehicule = { cle: string; marque: string; modele: string; configuration: string; type: "Frigorifique" | "Isotherme"; L: number; l: number; H: number; charge: number; energie?: Energie };
 
 export const MODELES_VEHICULES: ModeleVehicule[] = [
   { cle: "kangoo", marque: "Renault", modele: "Kangoo Van frigorifique", configuration: "L1", type: "Frigorifique", L: 1.58, l: 1.06, H: 1.1, charge: 450 },
@@ -16,6 +21,11 @@ export const MODELES_VEHICULES: ModeleVehicule[] = [
   { cle: "crafter-l3h2", marque: "Volkswagen", modele: "Crafter frigorifique", configuration: "L3H2", type: "Frigorifique", L: 3.27, l: 1.65, H: 1.68, charge: 900 },
   { cle: "daily-12", marque: "Iveco", modele: "Daily 35S frigorifique", configuration: "12 m³ (L3H2)", type: "Frigorifique", L: 3.36, l: 1.62, H: 1.72, charge: 900 },
   { cle: "daily-16", marque: "Iveco", modele: "Daily 35S frigorifique", configuration: "16 m³ (L4H2)", type: "Frigorifique", L: 4.5, l: 1.62, H: 1.72, charge: 800 },
+  // Électriques : mêmes caisses que les versions thermiques ; l'autonomie réelle (froid, charge, hiver) est à saisir
+  { cle: "kangoo-etech", marque: "Renault", modele: "Kangoo E-Tech frigorifique", configuration: "L1", type: "Frigorifique", L: 1.58, l: 1.06, H: 1.1, charge: 400, energie: "ELECTRIQUE" },
+  { cle: "master-etech-l3h2", marque: "Renault", modele: "Master E-Tech frigorifique", configuration: "L3H2", type: "Frigorifique", L: 3.55, l: 1.58, H: 1.7, charge: 750, energie: "ELECTRIQUE" },
+  { cle: "etransit-l3h2", marque: "Ford", modele: "E-Transit frigorifique", configuration: "L3H2", type: "Frigorifique", L: 3.31, l: 1.6, H: 1.7, charge: 700, energie: "ELECTRIQUE" },
+  { cle: "edaily-12", marque: "Iveco", modele: "eDaily frigorifique", configuration: "12 m³ (L3H2)", type: "Frigorifique", L: 3.36, l: 1.62, H: 1.72, charge: 700, energie: "ELECTRIQUE" },
   { cle: "porteur-20", marque: "Iveco", modele: "Daily 70C caisse frigorifique (7,2 t)", configuration: "Caisse 20 m³", type: "Frigorifique", L: 4.8, l: 2.2, H: 2.0, charge: 2500 },
 ];
 

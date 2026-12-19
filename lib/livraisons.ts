@@ -71,13 +71,13 @@ const minutesDe = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number)
 export const dureeLisible = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, "0")}`;
 
 // Horaires d'une tournée : avec les positions GPS (cuisine et arrêts), temps de trajet calculés ; sinon estimation fixe de la tournée type
-export async function horairesTournee(depart: string, arrets: { latitude: number | null; longitude: number | null; dureeArret: number }[], repli: { dureeTrajet: number; dureeArret: number }) {
+export async function horairesTournee(depart: string, arrets: { latitude: number | null; longitude: number | null; dureeArret: number }[], repli: { dureeTrajet: number; dureeArret: number; sansPeage?: boolean }) {
   const prm = await db.parametres.findUnique({ where: { id: 1 } });
   const cuisine: Point | null = prm?.latitude != null && prm?.longitude != null ? { lat: prm.latitude, lon: prm.longitude } : null;
   const geo = cuisine && arrets.every((a) => a.latitude !== null && a.longitude !== null);
   if (!arrets.length) return { heures: [] as string[], retour: depart, duree: 0, km: null as number | null, calcule: !!geo };
   if (geo) {
-    const m = await matriceTrajets([cuisine!, ...arrets.map((a) => ({ lat: a.latitude!, lon: a.longitude! }))], prm!.routage, prm!.vitesseMoyenne);
+    const m = await matriceTrajets([cuisine!, ...arrets.map((a) => ({ lat: a.latitude!, lon: a.longitude! }))], prm!.routage, prm!.vitesseMoyenne, !!repli.sansPeage);
     let t = 0, km = 0, prec = 0;
     const heures: string[] = [];
     arrets.forEach((a, i) => { t += m.minutes[prec][i + 1]; km += m.km[prec][i + 1]; heures.push(heureAjoutee(depart, t)); t += a.dureeArret; prec = i + 1; });
@@ -151,6 +151,8 @@ export async function planLivraisons(date: Date) {
   }
   for (const t of actives) {
     if (t.capacitePortions && t.portions > t.capacitePortions) conflits.push(`« ${t.tournee.nom} » transporte ${t.portions} portions pour une capacité d'environ ${t.capacitePortions} dans ${t.vehicule?.nom} : répartissez la charge ou changez de véhicule.`);
+    if (t.vehicule?.energie === "ELECTRIQUE" && t.vehicule.autonomieKm && t.kmPrevus !== null && t.kmPrevus > t.vehicule.autonomieKm * 0.9)
+      conflits.push(`« ${t.tournee.nom} » fait environ ${Math.round(t.kmPrevus)} km pour une autonomie de ${t.vehicule.autonomieKm} km (${t.vehicule.nom}) : prévoyez une recharge (bornes affichées sur la carte) ou un véhicule thermique.`);
     if (t.depasse) conflits.push(`« ${t.tournee.nom} » dure ${dureeLisible(t.dureePrevue)}, au-delà du maximum de ${dureeLisible(dureeMax)} : utilisez l'assistant de tournées ou déplacez des arrêts.`);
     for (const a of t.arrets) if (a.enRetard) conflits.push(`${a.etablissement.nom} serait livré à ${a.heurePrevue}, après son heure limite (${a.etablissement.livrerAvant}).`);
     if (!t.chauffeurId) conflits.push(`« ${t.tournee.nom} » n'a pas de chauffeur.`);

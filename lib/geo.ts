@@ -26,38 +26,45 @@ export function distanceKm(a: Point, b: Point) {
 }
 
 export const FACTEUR_ROUTE = 1.3; // la route est en moyenne 30 % plus longue que le vol d'oiseau
+// Sans péage : détours par les routes nationales et départementales, vitesse moyenne plus faible
+export const FACTEUR_ROUTE_SANS_PEAGE = 1.4;
+export const VITESSE_SANS_PEAGE = 0.85;
 
 export type Matrice = { minutes: number[][]; km: number[][]; source: "ESTIMATION" | "OSRM" };
 
 // Estimation sans Internet : distance routière ≈ vol d'oiseau × 1,3, à la vitesse moyenne réglée (+ 3 min de manœuvre)
-export function matriceEstimee(points: Point[], vitesse: number): Matrice {
-  const km = points.map((a) => points.map((b) => (a === b ? 0 : distanceKm(a, b) * FACTEUR_ROUTE)));
+export function matriceEstimee(points: Point[], vitesse: number, sansPeage = false): Matrice {
+  const facteur = sansPeage ? FACTEUR_ROUTE_SANS_PEAGE : FACTEUR_ROUTE;
+  if (sansPeage) vitesse = vitesse * VITESSE_SANS_PEAGE;
+  const km = points.map((a) => points.map((b) => (a === b ? 0 : distanceKm(a, b) * facteur)));
   const minutes = km.map((l, i) => l.map((d, k) => (i === k ? 0 : Math.round((d / Math.max(10, vitesse)) * 60 + 3))));
   return { minutes, km, source: "ESTIMATION" };
 }
 
 // Itinéraires routiers réels (serveur public OSRM, données OpenStreetMap). Repli sur l'estimation en cas d'échec.
 const cache = new Map<string, Matrice>();
-export async function matriceTrajets(points: Point[], routage: string, vitesse: number): Promise<Matrice> {
-  if (routage !== "OSRM" || points.length < 2 || points.length > 90) return matriceEstimee(points, vitesse);
+export async function matriceTrajets(points: Point[], routage: string, vitesse: number, sansPeage = false): Promise<Matrice> {
+  if (routage !== "OSRM" || points.length < 2 || points.length > 90) return matriceEstimee(points, vitesse, sansPeage);
   const coords = points.map((p) => `${p.lon.toFixed(5)},${p.lat.toFixed(5)}`).join(";");
-  const deja = cache.get(coords);
+  const cle = `${sansPeage ? "sp:" : ""}${coords}`;
+  const deja = cache.get(cle);
   if (deja) return deja;
   try {
-    const r = await fetch(`https://router.project-osrm.org/table/v1/driving/${coords}?annotations=duration,distance`, { signal: AbortSignal.timeout(10000), cache: "no-store" });
+    // exclude=toll : le profil voiture d'OSRM sait écarter les routes à péage
+    const r = await fetch(`https://router.project-osrm.org/table/v1/driving/${coords}?annotations=duration,distance${sansPeage ? "&exclude=toll" : ""}`, { signal: AbortSignal.timeout(10000), cache: "no-store" });
     if (!r.ok) throw new Error(String(r.status));
     const j = (await r.json()) as { code: string; durations: (number | null)[][]; distances: (number | null)[][] };
     if (j.code !== "Ok") throw new Error(j.code);
-    const est = matriceEstimee(points, vitesse);
+    const est = matriceEstimee(points, vitesse, sansPeage);
     const m: Matrice = {
       minutes: j.durations.map((l, i) => l.map((s, k) => (i === k ? 0 : s === null ? est.minutes[i][k] : Math.round(s / 60 + 2)))),
       km: j.distances.map((l, i) => l.map((d, k) => (i === k ? 0 : d === null ? est.km[i][k] : d / 1000))),
       source: "OSRM",
     };
-    cache.set(coords, m);
+    cache.set(cle, m);
     return m;
   } catch {
-    return matriceEstimee(points, vitesse);
+    return matriceEstimee(points, vitesse, sansPeage);
   }
 }
 

@@ -35,6 +35,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
             <option value="ESTIMATION">Estimation (sans connexion Internet)</option>
             <option value="OSRM">Itinéraires routiers réels (OpenStreetMap, Internet)</option>
           </select></label>
+          <label className="coche"><input type="checkbox" name="eviterPeages" defaultChecked={p.eviterPeages} /> Éviter les péages par défaut</label>
         </div>
         <fieldset className="coches"><legend>Jours de livraison <span className="muted">(livraison la veille de la consommation)</span></legend>
           {[["1", "Lundi"], ["2", "Mardi"], ["3", "Mercredi"], ["4", "Jeudi"], ["5", "Vendredi"], ["6", "Samedi"], ["0", "Dimanche"]].map(([v, l]) => <label key={v} className="coche"><input type="checkbox" name="joursLivraison" value={v} defaultChecked={p.joursLivraison.includes(Number(v))} /> {l}</label>)}

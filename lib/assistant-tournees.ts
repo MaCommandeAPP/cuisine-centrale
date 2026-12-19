@@ -11,7 +11,7 @@ export type TourneeProposee = { tourneeId: number | null; nom: string; couleur: 
 
 // Proposition de tournées optimisées.
 // mode "jour" : établissements à livrer à cette date (tournées pas encore parties) ; mode "types" : tous les établissements actifs.
-export async function proposerTournees(mode: "jour" | "types", date: Date, heureDepart: string) {
+export async function proposerTournees(mode: "jour" | "types", date: Date, heureDepart: string, sansPeage = false) {
   const prm = await db.parametres.findUnique({ where: { id: 1 } });
   const cuisine: Point | null = prm?.latitude != null && prm?.longitude != null ? { lat: prm.latitude, lon: prm.longitude } : null;
   const dureeMax = prm?.dureeMaxTournee ?? 420;
@@ -34,11 +34,11 @@ export async function proposerTournees(mode: "jour" | "types", date: Date, heure
   const sansPosition = etabs.filter((e) => e.latitude === null || e.longitude === null);
   const clientsEtab = etabs.filter((e) => e.latitude !== null && e.longitude !== null);
   let capacitePortions: number | null = null;
-  const vide = { cuisine, dureeMax, propositions: [] as TourneeProposee[], sansPosition, bloques, source: "ESTIMATION" as string, avant: null as null | { duree: number; km: number; nb: number }, tournees };
+  const vide = { cuisine, dureeMax, propositions: [] as TourneeProposee[], sansPosition, bloques, source: "ESTIMATION" as string, sansPeage, avant: null as null | { duree: number; km: number; nb: number }, tournees };
   if (!cuisine || !clientsEtab.length) return vide;
   const depart = minutesDe(heureDepart);
   const points = [cuisine, ...clientsEtab.map((e) => ({ lat: e.latitude!, lon: e.longitude! }))];
-  const m = await matriceTrajets(points, prm!.routage, prm!.vitesseMoyenne);
+  const m = await matriceTrajets(points, prm!.routage, prm!.vitesseMoyenne, sansPeage);
   // Chargement (plan d'un jour) : portions commandées par établissement, capacité du plus grand véhicule actif
   let demandes: Map<number, number> | null = null, capacite: number | null = null;
   if (mode === "jour") {
@@ -91,5 +91,5 @@ export async function proposerTournees(mode: "jour" | "types", date: Date, heure
     avant = { duree, km, nb: groupes.size };
   }
   capacitePortions = capacite;
-  return { ...vide, propositions, source: m.source, avant, capacitePortions };
+  return { ...vide, propositions, source: m.source, avant, capacitePortions, sansPeage };
 }

@@ -317,6 +317,7 @@ export async function enregistrerParametres(f: FormData) {
     portionsParConteneur: Math.min(500, Math.max(1, num(f, "portionsParConteneur", 50) || 50)),
     vitesseMoyenne: Math.min(110, Math.max(15, num(f, "vitesseMoyenne", 45) || 45)),
     routage: txt(f, "routage") === "OSRM" ? "OSRM" : "ESTIMATION",
+    eviterPeages: f.get("eviterPeages") === "on",
     adressePublique: opt(f, "adressePublique"),
     joursLivraison: f.getAll("joursLivraison").map(Number).filter((j) => j >= 0 && j <= 6),
   };

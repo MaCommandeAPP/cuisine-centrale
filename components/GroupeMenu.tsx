@@ -17,9 +17,9 @@ export default function GroupeMenu({ id, titre, chemins, children, ouvertParDefa
   return (
     <div className={`groupe-menu${ouvert ? " ouvert" : ""}${contientActif ? " contient-actif" : ""}`}>
       <button type="button" className="groupe-titre" onClick={basculer} aria-expanded={ouvert}>
-        <span>{titre}</span><span className="chevron" aria-hidden="true">›</span>
+        <span className="groupe-nom">{titre}</span><span className="chevron" aria-hidden="true">›</span>
       </button>
-      {ouvert && <div className="groupe-liens">{children}</div>}
+      <div className="groupe-liens" hidden={!ouvert}>{children}</div>
     </div>
   );
 }

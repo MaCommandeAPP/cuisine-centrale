@@ -781,3 +781,73 @@ tr.nc td { background:#fff4f4; }
 .nom-libre { font-style:italic; color:var(--texte-2); }
 label.case { display:inline-flex; align-items:center; gap:6px; flex-direction:row; font-weight:normal; }
 .lot-utilise code { white-space:nowrap; }
+
+/* ===== Ergonomie : barre du haut, recherche rapide, menu repliable et tiroir ===== */
+:root { --largeur-menu: 248px; --hauteur-barre: 56px; }
+.voile-tiroir { display: none; }
+body.menu-replie { --largeur-menu: 72px; }
+body.avec-barre main { padding-top: calc(var(--hauteur-barre) + 22px); }
+nav.menu { width: var(--largeur-menu); transition: width .18s ease; scrollbar-width: thin; }
+.barre-haut { position: fixed; top: 0; right: 0; left: var(--largeur-menu); height: var(--hauteur-barre); z-index: 40; display: flex; align-items: center; gap: 10px; padding: 0 24px 0 16px; background: rgba(245,247,249,.85); backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--bord); transition: left .18s ease; }
+.barre-bouton { background: none !important; border: 1px solid transparent; color: var(--texte-2); padding: 6px; border-radius: 8px; }
+.barre-bouton:hover { background: var(--blanc) !important; border-color: var(--bord); color: var(--texte); }
+.barre-bouton svg { width: 20px; height: 20px; }
+.bouton-tiroir { display: none; }
+.ariane { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13.5px; color: var(--texte-2); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ariane strong { color: var(--texte); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.ariane .sep { color: var(--texte-3); }
+.recherche-rapide { background: var(--blanc) !important; color: var(--texte-3) !important; border: 1px solid var(--bord-2); font-weight: 500; padding: 7px 10px 7px 12px; min-width: 260px; justify-content: flex-start; box-shadow: var(--ombre); }
+.recherche-rapide:hover { border-color: var(--primaire-moyen); color: var(--texte-2) !important; }
+.recherche-rapide svg { width: 16px; height: 16px; }
+.recherche-rapide span { flex: 1; text-align: left; }
+kbd { font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--fond); border: 1px solid var(--bord-2); border-bottom-width: 2px; border-radius: 5px; padding: 3px 5px; color: var(--texte-2); }
+.palette-fond { position: fixed; inset: 0; z-index: 100; background: rgba(16,24,40,.35); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; animation: fondu .12s ease; }
+.palette { width: min(620px, 92vw); background: var(--blanc); border-radius: 14px; box-shadow: 0 24px 60px rgba(16,24,40,.25); overflow: hidden; border: 1px solid var(--bord); }
+.palette input { width: 100%; border: 0; border-bottom: 1px solid var(--bord); border-radius: 0; padding: 16px 18px; font-size: 16px; outline: none; box-shadow: none; }
+.palette ul { list-style: none; margin: 0; padding: 6px; max-height: 50vh; overflow-y: auto; }
+.palette li button { width: 100%; background: none; color: var(--texte); border: 0; border-radius: 8px; padding: 10px 12px; font-weight: 500; justify-content: space-between; }
+.palette li button span { color: var(--texte-3); font-size: 12.5px; font-weight: 500; }
+.palette li button.choisi { background: var(--primaire-clair); color: var(--primaire-fonce); }
+.palette li.vide { padding: 14px; color: var(--texte-3); }
+.palette-aide { display: flex; gap: 6px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--bord); font-size: 12px; color: var(--texte-3); background: #fafbfc; }
+@keyframes fondu { from { opacity: 0; } to { opacity: 1; } }
+
+/* Menu replié (ordinateur) : icônes seules, libellé en infobulle */
+body.menu-replie nav.menu { padding-left: 10px; padding-right: 10px; }
+body.menu-replie nav.menu .marque > div:last-child, body.menu-replie nav.menu .gs-site, body.menu-replie nav.menu .gs-changer,
+body.menu-replie nav.menu .groupe, body.menu-replie nav.menu .groupe-titre, body.menu-replie nav.menu .pied, body.menu-replie nav.menu .retour-admin { display: none; }
+body.menu-replie nav.menu .groupe-liens[hidden] { display: block; }
+body.menu-replie nav.menu a.lien { font-size: 0; justify-content: center; padding: 10px; }
+body.menu-replie nav.menu a.lien svg { width: 20px; height: 20px; }
+body.menu-replie nav.menu .marque { justify-content: center; padding: 0 0 14px; }
+
+/* Finitions générales */
+:focus-visible { outline: 2px solid var(--primaire); outline-offset: 2px; border-radius: 6px; }
+nav.menu a.lien { position: relative; transition: background .12s, color .12s; }
+nav.menu a.lien.actif { font-weight: 600; }
+nav.menu a.lien.actif::before { content: ""; position: absolute; left: -14px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--primaire); }
+.gs-menu a.lien.actif::before { background: #2563eb; }
+body.menu-replie nav.menu a.lien.actif::before { left: -10px; }
+.carte, .tableau { transition: box-shadow .15s, border-color .15s; }
+.ok, .erreur, .alerte { animation: fondu .25s ease; }
+input, select, textarea { transition: border-color .12s, box-shadow .12s; }
+input:focus, select:focus, textarea:focus { border-color: var(--primaire); box-shadow: 0 0 0 3px var(--primaire-clair); outline: none; }
+.tableau { max-height: none; }
+.tableau thead th { position: sticky; top: 0; z-index: 1; }
+
+/* Tablette et téléphone : menu en tiroir */
+@media (max-width: 960px) {
+  :root, body.menu-replie { --largeur-menu: 0px; }
+  nav.menu { position: fixed; z-index: 60; left: 0; top: 0; width: 280px !important; transform: translateX(-100%); transition: transform .2s ease; box-shadow: var(--ombre-2); }
+  body.menu-ouvert nav.menu { transform: none; }
+  body.menu-replie nav.menu * { font-size: revert; }
+  body.menu-replie nav.menu .marque > div:last-child, body.menu-replie nav.menu .groupe-titre, body.menu-replie nav.menu .pied, body.menu-replie nav.menu .retour-admin, body.menu-replie nav.menu .gs-site { display: revert; }
+  body.menu-replie nav.menu a.lien { font-size: 14.5px; justify-content: flex-start; padding: 8px 10px; }
+  .voile-tiroir { display: none; position: fixed; inset: 0; background: rgba(16,24,40,.35); z-index: 55; }
+  body.menu-ouvert .voile-tiroir { display: block; }
+  .bouton-tiroir { display: inline-flex; } .bouton-replier { display: none; }
+  .barre-haut { padding: 0 12px; }
+  .recherche-rapide { min-width: 0; } .recherche-rapide span, .recherche-rapide kbd { display: none; }
+  main { padding-left: 16px; padding-right: 16px; }
+}
+@media print { .barre-haut, .voile-tiroir, .palette-fond { display: none !important; } body.avec-barre main { padding-top: 0; } }

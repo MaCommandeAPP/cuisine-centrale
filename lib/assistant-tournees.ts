@@ -1,13 +1,13 @@
 import { db } from "./db";
 import { matriceTrajets, type Point } from "./geo";
 import { optimiserTournees } from "./optimisation";
-import { etablissementsALivrer, preparerLivraisons, heureAjoutee } from "./livraisons";
+import { etablissementsALivrer, preparerLivraisons, heureAjoutee, joursConsommes, STATUTS_A_LIVRER } from "./livraisons";
 
 export const COULEURS_TOURNEES = ["#0f766e", "#2563eb", "#c2410c", "#7c3aed", "#be185d", "#4d7c0f", "#0369a1", "#b45309", "#475569", "#15803d"];
 const minutesDe = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
 
 export type EtapeProposee = { etablissementId: number; nom: string; adresse: string | null; lat: number; lon: number; arrivee: string; limite: string | null; dureeArret: number };
-export type TourneeProposee = { tourneeId: number | null; nom: string; couleur: string; etapes: EtapeProposee[]; duree: number; km: number; retour: string; faisable: boolean };
+export type TourneeProposee = { tourneeId: number | null; nom: string; couleur: string; etapes: EtapeProposee[]; duree: number; km: number; retour: string; faisable: boolean; portions: number | null };
 
 // Proposition de tournées optimisées.
 // mode "jour" : établissements à livrer à cette date (tournées pas encore parties) ; mode "types" : tous les établissements actifs.
@@ -33,13 +33,23 @@ export async function proposerTournees(mode: "jour" | "types", date: Date, heure
   }
   const sansPosition = etabs.filter((e) => e.latitude === null || e.longitude === null);
   const clientsEtab = etabs.filter((e) => e.latitude !== null && e.longitude !== null);
+  let capacitePortions: number | null = null;
   const vide = { cuisine, dureeMax, propositions: [] as TourneeProposee[], sansPosition, bloques, source: "ESTIMATION" as string, avant: null as null | { duree: number; km: number; nb: number }, tournees };
   if (!cuisine || !clientsEtab.length) return vide;
   const depart = minutesDe(heureDepart);
   const points = [cuisine, ...clientsEtab.map((e) => ({ lat: e.latitude!, lon: e.longitude! }))];
   const m = await matriceTrajets(points, prm!.routage, prm!.vitesseMoyenne);
-  const clients = clientsEtab.map((e) => ({ id: e.id, arret: e.dureeArret, limite: e.livrerAvant ? minutesDe(e.livrerAvant) - depart : null }));
-  const routes = optimiserTournees(clients, m.minutes, m.km, dureeMax);
+  // Chargement (plan d'un jour) : portions commandées par établissement, capacité du plus grand véhicule actif
+  let demandes: Map<number, number> | null = null, capacite: number | null = null;
+  if (mode === "jour") {
+    const cmds = await db.commande.findMany({ where: { date: { in: await joursConsommes(date) }, etablissementId: { in: clientsEtab.map((e) => e.id) }, statut: { in: [...STATUTS_A_LIVRER] } }, include: { lignes: { select: { quantite: true } } } });
+    demandes = new Map();
+    for (const c of cmds) demandes.set(c.etablissementId, (demandes.get(c.etablissementId) ?? 0) + c.lignes.reduce((s2, l) => s2 + l.quantite, 0));
+    const v = await db.vehicule.aggregate({ where: { actif: true }, _max: { capacite: true } });
+    capacite = v._max.capacite ? v._max.capacite * (prm!.portionsParConteneur ?? 50) : null;
+  }
+  const clients = clientsEtab.map((e) => ({ id: e.id, arret: e.dureeArret, limite: e.livrerAvant ? minutesDe(e.livrerAvant) - depart : null, demande: demandes?.get(e.id) ?? 0 }));
+  const routes = optimiserTournees(clients, m.minutes, m.km, dureeMax, capacite);
 
   // Rattache chaque tournée proposée à la tournée existante qui en contient le plus d'arrêts
   const prises = new Set<number>();
@@ -58,7 +68,7 @@ export async function proposerTournees(mode: "jour" | "types", date: Date, heure
     return {
       tourneeId: t?.id ?? null, nom: t?.nom ?? `Tournée ${++n}`, couleur: t?.couleur ?? COULEURS_TOURNEES[i % COULEURS_TOURNEES.length],
       etapes: r.clients.map((c, k) => { const e = clientsEtab[c - 1]; return { etablissementId: e.id, nom: e.nom, adresse: e.adresse, lat: e.latitude!, lon: e.longitude!, arrivee: heureAjoutee(heureDepart, r.eval.arrivees[k]), limite: e.livrerAvant, dureeArret: e.dureeArret }; }),
-      duree: r.eval.duree, km: r.eval.km, retour: heureAjoutee(heureDepart, r.eval.duree), faisable: r.eval.faisable,
+      duree: r.eval.duree, km: r.eval.km, retour: heureAjoutee(heureDepart, r.eval.duree), faisable: r.eval.faisable, portions: demandes ? r.eval.charge : null,
     };
   }).sort((a, b) => a.nom.localeCompare(b.nom, "fr", { numeric: true }));
 
@@ -80,5 +90,6 @@ export async function proposerTournees(mode: "jour" | "types", date: Date, heure
     }
     avant = { duree, km, nb: groupes.size };
   }
-  return { ...vide, propositions, source: m.source, avant };
+  capacitePortions = capacite;
+  return { ...vide, propositions, source: m.source, avant, capacitePortions };
 }

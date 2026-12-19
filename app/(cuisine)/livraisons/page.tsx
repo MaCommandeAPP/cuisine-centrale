@@ -19,7 +19,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   const plan = await planLivraisons(date);
 
   const colonnes: ColonneTournee[] = plan.tournees.map((t) => ({
-    id: t.id, nom: t.tournee.nom, couleur: t.tournee.couleur, statut: t.statut, heureDepart: t.heureDepart, retourPrevu: t.retourPrevu, duree: dureeLisible(t.dureePrevue), depasse: t.depasse, km: t.kmPrevus !== null ? Math.round(t.kmPrevus) : null,
+    id: t.id, nom: t.tournee.nom, couleur: t.tournee.couleur, statut: t.statut, heureDepart: t.heureDepart, retourPrevu: t.retourPrevu, duree: dureeLisible(t.dureePrevue), chargement: t.capacitePortions ? Math.round((t.portions / t.capacitePortions) * 100) : null, depasse: t.depasse, km: t.kmPrevus !== null ? Math.round(t.kmPrevus) : null,
     chauffeurId: t.chauffeurId, vehiculeId: t.vehiculeId, livres: t.livres, portions: t.portions,
     arrets: t.arrets.map((a) => ({
       etablissementId: a.etablissementId, nom: a.etablissement.nom, type: a.etablissement.type, adresse: a.etablissement.adresse,

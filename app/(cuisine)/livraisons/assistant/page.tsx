@@ -27,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
       <div className="entete-page">
         <div>
           <h2>Assistant de tournées</h2>
-          <p className="sous">L&apos;assistant calcule les meilleures tournées à partir des adresses : le moins de temps de route possible, {dureeLisible(p.dureeMax)} maximum du départ de la cuisine au retour, heures limites de livraison respectées. Vous vérifiez, vous appliquez, puis vous ajustez si besoin dans le plan de livraison.</p>
+          <p className="sous">L&apos;assistant calcule les meilleures tournées à partir des adresses : le moins de temps de route possible, {dureeLisible(p.dureeMax)} maximum du départ de la cuisine au retour, heures limites de livraison respectées et, pour un jour donné, capacité des camions. Vous vérifiez, vous appliquez, puis vous ajustez si besoin dans le plan de livraison.</p>
         </div>
         <Link className="bouton second" href={`/livraisons?date=${dateISO}`}>Plan de livraison</Link>
       </div>
@@ -74,7 +74,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
                   {!t.faisable && <span className="badge rouge">hors limites</span>}
                 </div>
                 <div className="duree-barre" title={`${dureeLisible(t.duree)} sur ${dureeLisible(p.dureeMax)}`}><span style={{ width: `${Math.min(100, (t.duree / p.dureeMax) * 100)}%` }} className={t.duree > p.dureeMax ? "depasse" : ""} /></div>
-                <div className="muted resume">{depart} → retour {t.retour} · {dureeLisible(t.duree)} · {Math.round(t.km)} km · {t.etapes.length} arrêt(s)</div>
+                <div className="muted resume">{depart} → retour {t.retour} · {dureeLisible(t.duree)} · {Math.round(t.km)} km · {t.etapes.length} arrêt(s){t.portions !== null && <> · {t.portions.toLocaleString("fr-FR")} portions{"capacitePortions" in p && p.capacitePortions ? ` (${Math.round((t.portions / p.capacitePortions) * 100)} % du plus grand camion)` : ""}</>}</div>
                 <ol className="etapes">
                   {t.etapes.map((e) => (
                     <li key={e.etablissementId}><span className="heure">{e.arrivee}</span> {e.nom}{e.limite && <span className={`muted${e.arrivee > e.limite ? " texte-alerte" : ""}`}> (avant {e.limite})</span>}</li>

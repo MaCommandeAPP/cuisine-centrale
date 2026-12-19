@@ -64,9 +64,9 @@ async function main() {
   const compote = await R("Pomme fraîche", "Dessert", 10, ["Végétarien", "Sans porc"], ["Normale"], [[pomme.id, [100, 120, 150, 120]]]);
 
   // Livraisons : véhicules, chauffeurs (avec accès téléphone) et tournées types
-  const camion1 = await db.vehicule.create({ data: { nom: "Camion frigo 1", immatriculation: "AA-101-CC", type: "Frigorifique", capacite: 40 } });
-  const camion2 = await db.vehicule.create({ data: { nom: "Camion frigo 2", immatriculation: "AA-202-CC", type: "Frigorifique", capacite: 30 } });
-  await db.vehicule.create({ data: { nom: "Utilitaire isotherme", immatriculation: "AA-303-CC", type: "Isotherme", capacite: 12 } });
+  const camion1 = await db.vehicule.create({ data: { nom: "Camion frigo 1", immatriculation: "AA-101-CC", type: "Frigorifique", marque: "Iveco", modele: "Daily 35S frigorifique", configuration: "16 m³ (L4H2)", longueurUtile: 4.5, largeurUtile: 1.62, hauteurUtile: 1.72, chargeUtile: 800, capacite: 105 } });
+  const camion2 = await db.vehicule.create({ data: { nom: "Camion frigo 2", immatriculation: "AA-202-CC", type: "Frigorifique", marque: "Renault", modele: "Master frigorifique", configuration: "L3H2", longueurUtile: 3.55, largeurUtile: 1.58, hauteurUtile: 1.7, chargeUtile: 900, capacite: 64 } });
+  await db.vehicule.create({ data: { nom: "Utilitaire isotherme", immatriculation: "AA-303-CC", type: "Isotherme", marque: "Renault", modele: "Trafic frigorifique", configuration: "L2H1", longueurUtile: 2.76, largeurUtile: 1.48, hauteurUtile: 1.22, chargeUtile: 750, capacite: 36 } });
   const compteChauffeur = await db.utilisateur.create({ data: { nom: "Karim Benali", email: "chauffeur@demo.fr", role: "CHAUFFEUR", motDePasse: await hacherMotDePasse("demo-chauffeur-2026") } });
   const karim = await db.chauffeur.create({ data: { nom: "Karim Benali", telephone: "06 00 00 00 01", permis: "C", vehiculeId: camion1.id, utilisateurId: compteChauffeur.id } });
   const sophie = await db.chauffeur.create({ data: { nom: "Sophie Martin", telephone: "06 00 00 00 02", permis: "B", vehiculeId: camion2.id } });

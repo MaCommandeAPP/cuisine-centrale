@@ -314,6 +314,7 @@ export async function enregistrerParametres(f: FormData) {
     mentionEtiquette: opt(f, "mentionEtiquette"),
     latitude: coord(f, "latitude", 90), longitude: coord(f, "longitude", 180),
     dureeMaxTournee: Math.min(900, Math.max(60, Math.round(Number(txt(f, "dureeMaxHeures").replace(",", ".")) * 60) || 420)),
+    portionsParConteneur: Math.min(500, Math.max(1, num(f, "portionsParConteneur", 50) || 50)),
     vitesseMoyenne: Math.min(110, Math.max(15, num(f, "vitesseMoyenne", 45) || 45)),
     routage: txt(f, "routage") === "OSRM" ? "OSRM" : "ESTIMATION",
     adressePublique: opt(f, "adressePublique"),

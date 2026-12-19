@@ -29,6 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
         <span className="muted" style={{ marginTop: -8 }}>Point de départ et de retour des tournées. La position se calcule depuis l&apos;adresse (Base Adresse Nationale) ; vous pouvez la corriger à la main.</span>
         <div className="ligne">
           <label className="champ">Durée maximale d&apos;une tournée (heures)<input name="dureeMaxHeures" inputMode="decimal" defaultValue={String(p.dureeMaxTournee / 60).replace(".", ",")} className="petit" /></label>
+          <label className="champ">Portions par conteneur isotherme<input name="portionsParConteneur" type="number" min="1" max="500" defaultValue={p.portionsParConteneur} className="petit" /></label>
           <label className="champ">Vitesse moyenne (km/h)<input name="vitesseMoyenne" type="number" min="15" max="110" defaultValue={p.vitesseMoyenne} className="petit" /></label>
           <label className="champ">Calcul des temps de trajet<select name="routage" defaultValue={p.routage}>
             <option value="ESTIMATION">Estimation (sans connexion Internet)</option>

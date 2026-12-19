@@ -131,6 +131,7 @@ export async function planLivraisons(date: Date) {
       alerteTemperature: a.temperature !== null && a.temperature > TEMPERATURE_MAX,
     }));
     return {
+      capacitePortions: j.vehicule?.capacite ? j.vehicule.capacite * (prm?.portionsParConteneur ?? 50) : null,
       ...j, arrets, retourPrevu: h.retour, dureePrevue: h.duree, kmPrevus: h.km, horairesCalcules: h.calcule, depasse: h.duree > dureeMax,
       livres: arrets.filter((a) => a.livreLe).length,
       portions: arrets.reduce((s, a) => s + a.portions.total, 0),
@@ -149,6 +150,7 @@ export async function planLivraisons(date: Date) {
     if (a.vehiculeId && a.vehiculeId === b.vehiculeId) conflits.push(`Le véhicule ${a.vehicule?.nom} est affecté à « ${a.tournee.nom} » et « ${b.tournee.nom} » sur des horaires qui se chevauchent.`);
   }
   for (const t of actives) {
+    if (t.capacitePortions && t.portions > t.capacitePortions) conflits.push(`« ${t.tournee.nom} » transporte ${t.portions} portions pour une capacité d'environ ${t.capacitePortions} dans ${t.vehicule?.nom} : répartissez la charge ou changez de véhicule.`);
     if (t.depasse) conflits.push(`« ${t.tournee.nom} » dure ${dureeLisible(t.dureePrevue)}, au-delà du maximum de ${dureeLisible(dureeMax)} : utilisez l'assistant de tournées ou déplacez des arrêts.`);
     for (const a of t.arrets) if (a.enRetard) conflits.push(`${a.etablissement.nom} serait livré à ${a.heurePrevue}, après son heure limite (${a.etablissement.livrerAvant}).`);
     if (!t.chauffeurId) conflits.push(`« ${t.tournee.nom} » n'a pas de chauffeur.`);

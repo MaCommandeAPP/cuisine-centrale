@@ -26,7 +26,12 @@ function rafraichir() {
 export async function enregistrerVehicule(f: FormData) {
   await exigerRole("ADMIN");
   const id = ent(f, "id");
-  const data = { nom: txt(f, "nom"), immatriculation: txt(f, "immatriculation").toUpperCase(), type: txt(f, "type") || "Frigorifique", capacite: ent(f, "capacite"), actif: !id || f.get("actif") === "on" };
+  const m = (k: string, max: number) => { const n = dec(f, k); return n !== null && Number.isFinite(n) && n > 0 && n <= max ? n : null; };
+  const data = {
+    nom: txt(f, "nom"), immatriculation: txt(f, "immatriculation").toUpperCase(), type: txt(f, "type") || "Frigorifique", capacite: ent(f, "capacite"), actif: !id || f.get("actif") === "on",
+    marque: opt(f, "marque"), modele: opt(f, "modele"), configuration: opt(f, "configuration"),
+    longueurUtile: m("longueurUtile", 15), largeurUtile: m("largeurUtile", 3), hauteurUtile: m("hauteurUtile", 4), chargeUtile: ent(f, "chargeUtile"),
+  };
   if (!data.nom || !data.immatriculation) err("/admin/vehicules", "Nom et immatriculation obligatoires.");
   try {
     if (id) await db.vehicule.update({ where: { id }, data }); else await db.vehicule.create({ data });

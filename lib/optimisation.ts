@@ -5,22 +5,23 @@
 // 2. Améliorations locales : 2-opt et déplacement de clients dans une tournée, puis entre tournées.
 // Tout est déterministe : mêmes données, même proposition.
 
-export type ClientTournee = { id: number; arret: number; limite: number | null }; // arret et limite en minutes (limite depuis le départ)
+export type ClientTournee = { id: number; arret: number; limite: number | null; demande?: number }; // demande en portions // arret et limite en minutes (limite depuis le départ)
 export type Route = { clients: number[] }; // index dans la matrice (0 = cuisine)
-export type Evaluation = { duree: number; km: number; arrivees: number[]; retard: number; faisable: boolean };
+export type Evaluation = { duree: number; km: number; arrivees: number[]; retard: number; charge: number; faisable: boolean };
 
-export function evaluer(seq: number[], clients: ClientTournee[], minutes: number[][], km: number[][], dureeMax: number): Evaluation {
-  let t = 0, d = 0, prec = 0, retard = 0;
+export function evaluer(seq: number[], clients: ClientTournee[], minutes: number[][], km: number[][], dureeMax: number, capacite: number | null = null): Evaluation {
+  let t = 0, d = 0, prec = 0, retard = 0, charge = 0;
   const arrivees: number[] = [];
   for (const i of seq) {
     t += minutes[prec][i]; d += km[prec][i];
     arrivees.push(t);
     const c = clients[i - 1];
     if (c.limite !== null && t > c.limite) retard += t - c.limite;
+    charge += c.demande ?? 0;
     t += c.arret; prec = i;
   }
   t += minutes[prec][0]; d += km[prec][0];
-  return { duree: t, km: d, arrivees, retard, faisable: t <= dureeMax && retard === 0 };
+  return { duree: t, km: d, arrivees, retard, charge, faisable: t <= dureeMax && retard === 0 && (capacite === null || charge <= capacite) };
 }
 
 const cout = (e: Evaluation) => e.duree + e.retard * 100;
@@ -46,9 +47,9 @@ function ameliorerRoute(seq: number[], ev: (s: number[]) => Evaluation) {
   return meilleur;
 }
 
-export function optimiserTournees(clients: ClientTournee[], minutes: number[][], km: number[][], dureeMax: number) {
+export function optimiserTournees(clients: ClientTournee[], minutes: number[][], km: number[][], dureeMax: number, capacite: number | null = null) {
   const n = clients.length;
-  const ev = (s: number[]) => evaluer(s, clients, minutes, km, dureeMax);
+  const ev = (s: number[]) => evaluer(s, clients, minutes, km, dureeMax, capacite);
   // Clients impossibles à livrer seuls dans la durée maximale : signalés, servis chacun par une tournée dédiée
   let routes: number[][] = Array.from({ length: n }, (_, i) => [i + 1]);
   const economies: { i: number; k: number; s: number }[] = [];

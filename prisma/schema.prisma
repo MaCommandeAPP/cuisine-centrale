@@ -269,6 +269,7 @@ model Parametres {
   mentionEtiquette String? // mention libre en bas d'étiquette
   latitude         Float?  // position de la cuisine (départ et retour des tournées)
   longitude        Float?
+  portionsParConteneur Int @default(50) // portions transportées par conteneur isotherme (pour le chargement des camions)
   dureeMaxTournee  Int     @default(420) // minutes, du départ de la cuisine au retour
   joursLivraison   Int[]   @default([0, 1, 2, 3, 4, 5, 6]) // jours de la semaine où l'on livre (0 = dimanche) ; livraison la veille de la consommation
   vitesseMoyenne   Int     @default(45)  // km/h, pour l'estimation des trajets
@@ -303,7 +304,14 @@ model Vehicule {
   nom             String
   immatriculation String    @unique
   type            String    @default("Frigorifique") // Frigorifique, Isotherme
-  capacite        Int?      // en bacs gastronormes
+  capacite        Int?      // en conteneurs isothermes (calculée depuis les dimensions, modifiable)
+  marque          String?   // ex. Renault, Iveco
+  modele          String?   // ex. Master, Daily 35S
+  configuration   String?   // ex. L2H2, 12 m³
+  longueurUtile   Float?    // m, dimensions intérieures de la caisse
+  largeurUtile    Float?
+  hauteurUtile    Float?
+  chargeUtile     Int?      // kg
   actif           Boolean   @default(true)
   tournees        Tournee[]
   jours           TourneeJour[]

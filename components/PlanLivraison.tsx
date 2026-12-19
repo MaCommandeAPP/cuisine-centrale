@@ -9,6 +9,7 @@ export type CarteArret = {
   etablissementId: number; nom: string; type: string; adresse: string | null;
   heurePrevue?: string; midi: number; soir: number; total: number;
   livreA?: string | null; arriveA?: string | null; temperature?: number | null; alerte?: boolean; reserves?: string | null;
+  fenetre?: string | null; attente?: number; enRetard?: boolean;
 };
 export type ColonneTournee = {
   id: number; nom: string; couleur: string; statut: "PREVUE" | "EN_COURS" | "TERMINEE";
@@ -88,6 +89,7 @@ export default function PlanLivraison({ dateISO, tournees, aAffecter, chauffeurs
           <span>{a.type}</span>
           <span>{a.midi > 0 && `${a.midi} midi`}{a.midi > 0 && a.soir > 0 && " · "}{a.soir > 0 && `${a.soir} soir`}</span>
         </div>
+        {a.fenetre && !livre && <div className={`arret-fenetre${a.enRetard ? " texte-alerte" : ""}`}>Réception : {a.fenetre}{a.attente ? ` · attente ${a.attente} min` : ""}</div>}
         {livre && <div className={`arret-releve${a.alerte ? " alerte-temp" : ""}`}>{a.temperature?.toLocaleString("fr-FR")} °C{a.reserves && <> · Réserve : {a.reserves}</>}</div>}
         {!livre && a.arriveA && <div className="arret-releve">Sur place depuis {a.arriveA}</div>}
       </div>

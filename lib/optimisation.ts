@@ -5,23 +5,27 @@
 // 2. Améliorations locales : 2-opt et déplacement de clients dans une tournée, puis entre tournées.
 // Tout est déterministe : mêmes données, même proposition.
 
-export type ClientTournee = { id: number; arret: number; limite: number | null; demande?: number }; // demande en portions // arret et limite en minutes (limite depuis le départ)
+// arret, limite, ouverture et pause en minutes (heures exprimées depuis le départ) ; demande en portions
+export type ClientTournee = { id: number; arret: number; limite: number | null; demande?: number; ouverture?: number | null; pause?: [number, number] | null };
 export type Route = { clients: number[] }; // index dans la matrice (0 = cuisine)
-export type Evaluation = { duree: number; km: number; arrivees: number[]; retard: number; charge: number; faisable: boolean };
+export type Evaluation = { duree: number; km: number; arrivees: number[]; retard: number; charge: number; attente: number; faisable: boolean };
 
 export function evaluer(seq: number[], clients: ClientTournee[], minutes: number[][], km: number[][], dureeMax: number, capacite: number | null = null): Evaluation {
-  let t = 0, d = 0, prec = 0, retard = 0, charge = 0;
+  let t = 0, d = 0, prec = 0, retard = 0, charge = 0, attente = 0;
   const arrivees: number[] = [];
   for (const i of seq) {
     t += minutes[prec][i]; d += km[prec][i];
-    arrivees.push(t);
     const c = clients[i - 1];
+    // Horaires de réception : on attend l'ouverture, ou la fin de la fermeture
+    if (c.ouverture != null && t < c.ouverture) { attente += c.ouverture - t; t = c.ouverture; }
+    if (c.pause && t >= c.pause[0] && t < c.pause[1]) { attente += c.pause[1] - t; t = c.pause[1]; }
+    arrivees.push(t);
     if (c.limite !== null && t > c.limite) retard += t - c.limite;
     charge += c.demande ?? 0;
     t += c.arret; prec = i;
   }
   t += minutes[prec][0]; d += km[prec][0];
-  return { duree: t, km: d, arrivees, retard, charge, faisable: t <= dureeMax && retard === 0 && (capacite === null || charge <= capacite) };
+  return { duree: t, km: d, arrivees, retard, charge, attente, faisable: t <= dureeMax && retard === 0 && (capacite === null || charge <= capacite) };
 }
 
 const cout = (e: Evaluation) => e.duree + e.retard * 100;
@@ -149,4 +153,16 @@ export function optimiserTournees(clients: ClientTournee[], minutes: number[][],
   return routes
     .map((r) => ({ clients: r, eval: ev(r) }))
     .sort((a, b) => b.eval.duree - a.eval.duree);
+}
+
+// Optimise l'ordre de passage d'une seule tournée (mêmes arrêts) : ordre actuel et plus proche voisin, améliorés par 2-opt et déplacements
+export function optimiserOrdre(seqActuelle: number[], clients: ClientTournee[], minutes: number[][], km: number[][], dureeMax: number, capacite: number | null = null) {
+  const ev = (s: number[]) => evaluer(s, clients, minutes, km, dureeMax, capacite);
+  const voisin: number[] = [];
+  const reste = new Set(seqActuelle);
+  let p = 0;
+  while (reste.size) { const n = [...reste].sort((a, b) => minutes[p][a] - minutes[p][b] || a - b)[0]; voisin.push(n); reste.delete(n); p = n; }
+  const candidats = [seqActuelle, voisin].map((s) => ameliorerRoute(s, ev));
+  const best = candidats.sort((a, b) => cout(ev(a)) - cout(ev(b)))[0];
+  return { clients: best, eval: ev(best) };
 }

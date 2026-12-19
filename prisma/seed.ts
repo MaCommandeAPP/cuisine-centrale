@@ -81,6 +81,8 @@ async function main() {
       nom, lienAcces: randomBytes(24).toString("base64url"), type, tourneeId: tournees[tournee], ordreTournee: (rangs[tournee] = (rangs[tournee] ?? 0) + 1),
       joursAvance, heureLimite, coefficient, adresse: ADRESSES[nom] ?? null, consignesLivraison: CONSIGNES[nom] ?? null,
       latitude: POSITIONS[nom]?.[0] ?? null, longitude: POSITIONS[nom]?.[1] ?? null, livrerAvant: nom === "Crèche Les Lutins" ? "17:30" : null,
+      livrerApres: nom === "Collège Victor Hugo" ? "15:30" : null,
+      fermeDebut: nom === "Collège Victor Hugo" ? "16:30" : null, fermeFin: nom === "Collège Victor Hugo" ? "17:00" : null,
       convives: { create: convives.map((typeConviveId) => ({ typeConviveId })) },
       services: { create: services.map(([jour, repas]) => ({ jour, repas })) },
     } });
@@ -291,6 +293,8 @@ async function main() {
   await db.accesEtablissement.createMany({ data: acces.map(([email, etablissementId]) => ({ email, etablissementId })) });
   const liens = await db.etablissement.findMany({ select: { nom: true, lienAcces: true } });
   console.log("Données d'exemple créées.\nCuisine : admin@demo.fr / demo-admin-2026, cuisine@demo.fr / demo-cuisine-2026\nChauffeur : chauffeur@demo.fr / demo-chauffeur-2026\nEspace gestion (/gestion/connexion) : GES-0001, GES-0002 ou GES-0003 (cuisine centrale) / demo-gestion-2026");
+  // Horaires de réception (exemple)
+  await db.etablissement.updateMany({ where: { nom: "EHPAD d'Arnas" }, data: { livrerApres: "15:00", livrerAvant: "18:30" } });
   for (const l of liens) console.log(`Lien client ${l.nom} : /acces/${l.lienAcces}`);
 }
 

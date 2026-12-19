@@ -8,7 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 
 type Pt = { lat: number; lon: number };
-export type TourneeCarte = { nom: string; couleur: string; sansPeage?: boolean; energie?: string | null; etapes: (Pt & { nom: string; info?: string })[] };
+export type TourneeCarte = { nom: string; couleur: string; sansPeage?: boolean; energie?: string | null; etapes: (Pt & { nom: string; info?: string; livre?: boolean })[] };
+export type CamionCarte = Pt & { nom: string; couleur: string; depuis: string; alerte?: boolean };
 type Prix = { carburant: string; prix: number; maj: string | undefined };
 type Station = Pt & { nom: string; adresse: string; prix: Prix[]; automate?: boolean };
 type Borne = Pt & { nom: string; details: string[] };
@@ -106,7 +107,9 @@ async function chercherBornes(lignes: Pt[][]): Promise<Borne[]> {
   });
 }
 
-export default function CarteRoutiere({ cuisine, tournees, hauteur = 460, stationsParDefaut = false, bornesParDefaut = false }: { cuisine: Pt; tournees: TourneeCarte[]; hauteur?: number; stationsParDefaut?: boolean; bornesParDefaut?: boolean }) {
+// suivi : numéro de la tournée du jour suivie en direct depuis le téléphone du chauffeur (position affichée et envoyée à la cuisine)
+// camions : dernières positions connues des camions (vue cuisine)
+export default function CarteRoutiere({ cuisine, tournees, hauteur = 460, stationsParDefaut = false, bornesParDefaut = false, suivi = null, camions = [] }: { cuisine: Pt; tournees: TourneeCarte[]; hauteur?: number; stationsParDefaut?: boolean; bornesParDefaut?: boolean; suivi?: number | null; camions?: CamionCarte[] }) {
   const div = useRef<HTMLDivElement>(null);
   const carte = useRef<{ L: typeof Leaflet; map: Leaflet.Map; couches: Leaflet.LayerGroup; stations: Leaflet.LayerGroup; bornes: Leaflet.LayerGroup } | null>(null);
   const [traces, setTraces] = useState<Pt[][] | null>(null);
@@ -115,7 +118,10 @@ export default function CarteRoutiere({ cuisine, tournees, hauteur = 460, statio
   const [voirBornes, setVoirBornes] = useState(bornesParDefaut);
   const [infoStations, setInfoStations] = useState("");
   const [infoBornes, setInfoBornes] = useState("");
-  const cle = JSON.stringify([cuisine, tournees]);
+  const cle = JSON.stringify([cuisine, tournees, camions]);
+  const [moi, setMoi] = useState<Pt | null>(null);
+  const [gps, setGps] = useState("");
+  const repereMoi = useRef<Leaflet.Marker | null>(null);
 
   // Création de la carte (une fois)
   useEffect(() => {
@@ -131,7 +137,7 @@ export default function CarteRoutiere({ cuisine, tournees, hauteur = 460, statio
       setTraces(null);
       dessiner();
     })();
-    return () => { annule = true; carte.current?.map.remove(); carte.current = null; };
+    return () => { annule = true; carte.current?.map.remove(); carte.current = null; repereMoi.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -147,9 +153,14 @@ export default function CarteRoutiere({ cuisine, tournees, hauteur = 460, statio
     const droites = lignes.map((l, i) => L.polyline(l.map((p) => [p.lat, p.lon]), { color: tournees[i].couleur, weight: 3, opacity: 0.7, dashArray: "6 6" }).addTo(couches));
     tournees.forEach((t) => t.etapes.forEach((e, i) => {
       limites.extend([e.lat, e.lon]);
-      L.marker([e.lat, e.lon], { icon: icone(`<span style="background:${t.couleur}">${i + 1}</span>`, "repere-arret"), title: `${t.nom} · arrêt ${i + 1} : ${e.nom}` })
+      L.marker([e.lat, e.lon], { icon: icone(`<span style="background:${e.livre ? "#94a3b8" : t.couleur}">${e.livre ? "✓" : i + 1}</span>`, `repere-arret${e.livre ? " livre" : ""}`), title: `${t.nom} · arrêt ${i + 1} : ${e.nom}${e.livre ? " (livré)" : ""}` })
         .bindPopup(`<strong>${echapper(e.nom)}</strong><br>${echapper(t.nom)} · arrêt ${i + 1}${e.info ? `<br>${echapper(e.info)}` : ""}`).addTo(couches);
     }));
+    for (const c of camions) {
+      limites.extend([c.lat, c.lon]);
+      L.marker([c.lat, c.lon], { icon: icone(`<span style="border-color:${c.couleur}">🚚</span>`, `repere-camion${c.alerte ? " alerte" : ""}`, 30), title: `${c.nom} · position à ${c.depuis}`, zIndexOffset: 2000 })
+        .bindPopup(`<strong>${echapper(c.nom)}</strong><br>Position envoyée à ${echapper(c.depuis)}${c.alerte ? "<br><strong>Problème signalé</strong>" : ""}`).addTo(couches);
+    }
     L.marker([cuisine.lat, cuisine.lon], { icon: icone("<span>C</span>", "repere-cuisine", 28), title: "Cuisine centrale", zIndexOffset: 1000 }).bindPopup("<strong>Cuisine centrale</strong><br>Départ et retour des tournées").addTo(couches);
     map.fitBounds(limites, { padding: [30, 30] });
     setRoutier("attente");
@@ -213,11 +224,34 @@ export default function CarteRoutiere({ cuisine, tournees, hauteur = 460, statio
     return () => { annule = true; };
   }, [voirBornes, traces]);
 
+  // Suivi en direct (téléphone du chauffeur) : position affichée sur la carte et envoyée à la cuisine toutes les minutes
+  useEffect(() => {
+    if (!suivi || typeof navigator === "undefined" || !navigator.geolocation) return;
+    let dernierEnvoi = 0;
+    const id = navigator.geolocation.watchPosition((p) => {
+      const pos = { lat: p.coords.latitude, lon: p.coords.longitude };
+      setMoi(pos); setGps("");
+      if (Date.now() - dernierEnvoi > 60000) {
+        dernierEnvoi = Date.now();
+        fetch("/chauffeur/position", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tourneeJourId: suivi, ...pos }) }).catch(() => {});
+      }
+    }, () => setGps("Position GPS indisponible : autorisez la localisation pour ce site."), { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 });
+    return () => navigator.geolocation.clearWatch(id);
+  }, [suivi]);
+  useEffect(() => {
+    const c = carte.current;
+    if (!c || !moi) return;
+    if (!repereMoi.current) repereMoi.current = c.L.marker([moi.lat, moi.lon], { icon: c.L.divIcon({ html: "<span>🚚</span>", className: "repere-camion moi", iconSize: [30, 30], iconAnchor: [15, 15] }), title: "Ma position", zIndexOffset: 2000 }).addTo(c.map);
+    else repereMoi.current.setLatLng([moi.lat, moi.lon]);
+  }, [moi]);
+
   return (
     <figure className="carte-routiere">
       <div className="carte-options">
         <label className="coche"><input type="checkbox" checked={voirStations} onChange={(e) => setVoirStations(e.target.checked)} /> ⛽ Stations-service et prix</label>
         <label className="coche"><input type="checkbox" checked={voirBornes} onChange={(e) => setVoirBornes(e.target.checked)} /> ⚡ Bornes de recharge</label>
+        {suivi && moi && <button type="button" className="second petit-bouton" onClick={() => carte.current?.map.setView([moi.lat, moi.lon], 15)}>Me centrer</button>}
+        {gps && <span className="texte-alerte">{gps}</span>}
         <span className="muted">{routier === "attente" ? "Calcul des itinéraires…" : routier === "ok" ? "Itinéraires routiers réels" : "Tracés en pointillés : itinéraire routier indisponible (connexion Internet ?)"}</span>
       </div>
       <div ref={div} className="carte-fond" style={{ height: hauteur }} role="region" aria-label="Carte des tournées" tabIndex={0} />

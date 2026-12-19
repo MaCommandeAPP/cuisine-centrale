@@ -127,6 +127,8 @@ export async function enregistrerGrammages(f: FormData) {
 }
 
 // ---------- Établissements ----------
+const hhmm = (f: FormData, k: string) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(txt(f, k)) ? txt(f, k) : null);
+
 export async function enregistrerEtablissement(f: FormData) {
   await exigerRole("ADMIN");
   const id = num(f, "id");
@@ -134,7 +136,8 @@ export async function enregistrerEtablissement(f: FormData) {
     nom: txt(f, "nom"), type: txt(f, "type") || "Autre", adresse: opt(f, "adresse"), contact: opt(f, "contact"), email: opt(f, "email"),
     heureLimite: txt(f, "heureLimite") || "10:00", joursAvance: num(f, "joursAvance", 2), coefficient: num(f, "coefficient", 1),
     nbChoixMax: num(f, "nbChoixMax", 2), tourneeId: num(f, "tourneeId") || null, consignesLivraison: opt(f, "consignesLivraison"), actif: f.get("actif") === "on" || !id,
-    ordreTournee: 0, livrerAvant: /^\d{2}:\d{2}$/.test(txt(f, "livrerAvant")) ? txt(f, "livrerAvant") : null, dureeArret: Math.min(120, Math.max(1, num(f, "dureeArret", 10) || 10)),
+    ordreTournee: 0, livrerAvant: hhmm(f, "livrerAvant"), livrerApres: hhmm(f, "livrerApres"),
+    fermeDebut: hhmm(f, "fermeDebut") && hhmm(f, "fermeFin") ? hhmm(f, "fermeDebut") : null, fermeFin: hhmm(f, "fermeDebut") && hhmm(f, "fermeFin") ? hhmm(f, "fermeFin") : null, dureeArret: Math.min(120, Math.max(1, num(f, "dureeArret", 10) || 10)),
     latitude: coord(f, "latitude", 90), longitude: coord(f, "longitude", 180),
   };
   // Position GPS : saisie à la main, sinon calculée depuis l'adresse (nouvelle adresse ou position inconnue)

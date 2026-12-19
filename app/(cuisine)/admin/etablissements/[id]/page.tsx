@@ -65,7 +65,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <label className="champ">E-mail<input name="email" type="email" defaultValue={e?.email ?? ""} /></label>
         </div>
         <div className="ligne">
+          <label className="champ">Réception à partir de<input name="livrerApres" type="time" defaultValue={e?.livrerApres ?? ""} /></label>
           <label className="champ">Livrer avant<input name="livrerAvant" type="time" defaultValue={e?.livrerAvant ?? ""} /></label>
+          <label className="champ">Fermé de<input name="fermeDebut" type="time" defaultValue={e?.fermeDebut ?? ""} /></label>
+          <label className="champ">à<input name="fermeFin" type="time" defaultValue={e?.fermeFin ?? ""} /></label>
+        </div>
+        <p className="muted" style={{ margin: "-4px 0 8px" }}>Horaires de réception : l&apos;assistant de tournées et le plan de livraison les respectent (attente si le camion arrive trop tôt ou pendant la fermeture, alerte si l&apos;heure limite est dépassée).</p>
+        <div className="ligne">
           <label className="champ">Déchargement (min)<input name="dureeArret" type="number" min="1" max="120" defaultValue={e?.dureeArret ?? 10} className="petit" /></label>
           <label className="champ">Latitude<input name="latitude" inputMode="decimal" defaultValue={e?.latitude?.toString() ?? ""} placeholder="calculée" className="moyen" /></label>
           <label className="champ">Longitude<input name="longitude" inputMode="decimal" defaultValue={e?.longitude?.toString() ?? ""} placeholder="calculée" className="moyen" /></label>

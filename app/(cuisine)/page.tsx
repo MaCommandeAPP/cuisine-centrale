@@ -5,6 +5,7 @@ import { verrouillerCommandesEchues } from "@/lib/production";
 import { aujourdhuiISO, versDate, ajouterJours, versISO, jourSemaine, formatDate } from "@/lib/dates";
 import Icone from "@/components/Icone";
 import Actualisation from "@/components/Actualisation";
+import AlertesIncidents from "@/components/AlertesIncidents";
 import { planLivraisons } from "@/lib/livraisons";
 import { LIBELLE_STATUT } from "@/lib/constantes";
 import { FUSEAU } from "@/lib/dates";
@@ -46,6 +47,7 @@ export default async function Page() {
         </div>
         <Actualisation />
       </div>
+      <AlertesIncidents retour="/" />
       {sansIngredient > 0 && u.role === "ADMIN" && <div className="alerte">{sansIngredient} fiche(s) recette sans ingrédient. <Link href="/admin/recettes">Les compléter</Link></div>}
       <div className="grille">
         {tuiles.map((x) => (

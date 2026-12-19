@@ -5,14 +5,18 @@ import { db } from "@/lib/db";
 import { horairesTournee, lignesBonLivraison, TEMPERATURE_MAX, dureeLisible } from "@/lib/livraisons";
 import { lienNavigation, lienWaze, lienItineraire } from "@/lib/geo";
 import { lireParametres } from "@/lib/parametres";
-import { demarrerTournee, signalerArrivee, validerLivraison, terminerTournee } from "@/lib/actions-livraisons";
+import { demarrerTournee, signalerArrivee, validerLivraison, terminerTournee, signalerIncident, resoudreIncident } from "@/lib/actions-livraisons";
+import { TYPES_INCIDENT, libelleIncident } from "@/lib/incidents";
+import CarteRoutiere from "@/components/CarteRoutiere";
+import FormIncident from "@/components/FormIncident";
+import { fenetreLisible } from "@/lib/assistant-tournees";
 import { formatDate, dateDansPhrase, FUSEAU } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
 const hm = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: FUSEAU }).format(d) : "");
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ arret?: string; erreur?: string; livre?: string; terminee?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ arret?: string; erreur?: string; livre?: string; terminee?: string; incident?: string }> }) {
   const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
   const { id } = await params;
   const sp = await searchParams;
@@ -32,6 +36,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const cuisine = pos(prm);
   const restants = tj.arrets.filter((a) => !a.livreLe).map((a) => pos(a.etablissement)).filter((p): p is { lat: number; lon: number } => !!p);
   const parcours = lienItineraire(cuisine, restants);
+  const incident = await db.incidentTournee.findFirst({ where: { tourneeJourId: tj.id, resoluLe: null }, orderBy: { creeLe: "desc" } });
+  const etapesCarte = tj.arrets.filter((a) => pos(a.etablissement)).map((a) => ({ ...pos(a.etablissement)!, nom: a.etablissement.nom, livre: !!a.livreLe, info: a.livreLe ? `Livré à ${hm(a.livreLe)}` : `Prévu vers ${h.heures[tj.arrets.indexOf(a)]}` }));
 
   return (
     <>
@@ -49,6 +55,32 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {sp.erreur && <div className="ch-message erreur">{sp.erreur}</div>}
       {sp.livre && <div className="ch-message ok">Livraison enregistrée.</div>}
       {sp.terminee && <div className="ch-message ok">Tournée terminée. Merci !</div>}
+      {sp.incident && <div className="ch-message ok">La cuisine est prévenue.</div>}
+
+      {incident && (
+        <div className="ch-carte ch-incident-en-cours">
+          <h2>⚠ {libelleIncident(incident.type)}</h2>
+          <p>Retard estimé : <strong>{incident.retardEstime} min</strong>. Arrivée à {incident.prochainNom} vers <strong>{incident.heureEstimee}</strong> (prévu {incident.heurePrevue}).</p>
+          {incident.clientsEnRetard.length > 0 && <p className="ch-muted">Risque de retard : {incident.clientsEnRetard.join(" ; ")}. La cuisine prévient les clients.</p>}
+          {TYPES_INCIDENT[incident.type]?.conseil && <p className="ch-consignes">{TYPES_INCIDENT[incident.type].conseil}</p>}
+          <form action={resoudreIncident}><input type="hidden" name="incidentId" value={incident.id} /><input type="hidden" name="retour" value={`/chauffeur/${tj.id}`} /><button className="ch-bouton second">Problème réglé, je reprends la route</button></form>
+        </div>
+      )}
+
+      {cuisine && etapesCarte.length > 0 && tj.statut !== "TERMINEE" && (
+        <details className="ch-carte ch-bloc-carte" open={tj.statut === "EN_COURS"}>
+          <summary><strong>Carte de ma tournée</strong> <span className="ch-muted">· ma position, stations, bornes</span></summary>
+          <CarteRoutiere cuisine={cuisine} hauteur={340} suivi={tj.statut === "EN_COURS" ? tj.id : null} bornesParDefaut={tj.vehicule?.energie === "ELECTRIQUE"}
+            tournees={[{ nom: tj.tournee.nom, couleur: tj.tournee.couleur, sansPeage: tj.tournee.sansPeage, energie: tj.vehicule?.energie, etapes: etapesCarte }]} />
+        </details>
+      )}
+
+      {tj.statut === "EN_COURS" && (
+        <details className="ch-carte ch-signaler">
+          <summary>⚠ Signaler un problème sur la route</summary>
+          <FormIncident tourneeJourId={tj.id} action={signalerIncident} types={Object.entries(TYPES_INCIDENT).map(([v, t]) => ({ v, libelle: t.libelle }))} />
+        </details>
+      )}
 
       {tj.statut === "PREVUE" && (
         <form action={demarrerTournee} className="ch-carte ch-action">
@@ -68,7 +100,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <li key={a.id} id={`arret-${a.id}`} className={`ch-carte ch-arret${livre ? " livre" : ""}${estOuvert ? " ouvert" : ""}`}>
               <div className="ch-ligne">
                 <span className="ch-rang">{livre ? "✓" : i + 1}</span>
-                <div className="ch-arret-nom"><strong>{a.etablissement.nom}</strong><span className="ch-muted">{livre ? `Livré à ${hm(a.livreLe)}` : `Prévu vers ${h.heures[i]}${a.etablissement.livrerAvant ? ` (avant ${a.etablissement.livrerAvant})` : ""}`}</span></div>
+                <div className="ch-arret-nom"><strong>{a.etablissement.nom}</strong><span className="ch-muted">{livre ? `Livré à ${hm(a.livreLe)}` : `Prévu vers ${h.heures[i]}${fenetreLisible(a.etablissement) ? ` · réception ${fenetreLisible(a.etablissement)}` : ""}`}</span></div>
                 {!estOuvert && tj.statut !== "PREVUE" && <Link href={`?arret=${a.id}#arret-${a.id}`} className="ch-lien">{livre ? "Corriger" : "Ouvrir"}</Link>}
               </div>
               {livre && !estOuvert && <div className={`ch-releve${alerte ? " alerte" : ""}`}>{a.temperature?.toLocaleString("fr-FR")} °C · reçu par {a.receptionnaire}{a.reserves && <> · réserve : {a.reserves}</>}</div>}

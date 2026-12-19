@@ -6,7 +6,10 @@ import { aujourdhuiISO, versDate, versISO, ajouterJours, formatDate, dateDansPhr
 import PlanLivraison, { type ColonneTournee, type CarteArret } from "@/components/PlanLivraison";
 import Actualisation from "@/components/Actualisation";
 import CarteRoutiere from "@/components/CarteRoutiere";
+import AlertesIncidents from "@/components/AlertesIncidents";
+import { db } from "@/lib/db";
 import { lireParametres } from "@/lib/parametres";
+import { fenetreLisible } from "@/lib/assistant-tournees";
 
 export const dynamic = "force-dynamic";
 
@@ -23,18 +26,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   const surCarte = plan.tournees.filter((t) => t.arrets.length).map((t) => ({
     nom: t.tournee.nom, couleur: t.tournee.couleur, sansPeage: t.tournee.sansPeage, energie: t.vehicule?.energie ?? null,
     etapes: t.arrets.filter((a) => a.etablissement.latitude !== null && a.etablissement.longitude !== null)
-      .map((a) => ({ lat: a.etablissement.latitude!, lon: a.etablissement.longitude!, nom: a.etablissement.nom, info: `Prévu vers ${a.heurePrevue} · ${a.portions.total} portions${a.livreLe ? " · livré" : ""}` })),
+      .map((a) => ({ lat: a.etablissement.latitude!, lon: a.etablissement.longitude!, nom: a.etablissement.nom, livre: !!a.livreLe, info: `Prévu vers ${a.heurePrevue} · ${a.portions.total} portions${a.livreLe ? " · livré" : ""}` })),
   })).filter((t) => t.etapes.length);
+  const avecIncident = new Set((await db.incidentTournee.findMany({ where: { resoluLe: null, tourneeJour: { date } }, select: { tourneeJourId: true } })).map((i) => i.tourneeJourId));
+  const camions = plan.tournees.filter((t) => t.statut === "EN_COURS" && t.positionLat !== null && t.positionLon !== null && t.positionLe)
+    .map((t) => ({ nom: t.tournee.nom, couleur: t.tournee.couleur, lat: t.positionLat!, lon: t.positionLon!, depuis: hm(t.positionLe)!, alerte: avecIncident.has(t.id) }));
 
   const colonnes: ColonneTournee[] = plan.tournees.map((t) => ({
     id: t.id, nom: t.tournee.nom, couleur: t.tournee.couleur, statut: t.statut, heureDepart: t.heureDepart, retourPrevu: t.retourPrevu, duree: dureeLisible(t.dureePrevue), chargement: t.capacitePortions ? Math.round((t.portions / t.capacitePortions) * 100) : null, depasse: t.depasse, km: t.kmPrevus !== null ? Math.round(t.kmPrevus) : null,
     chauffeurId: t.chauffeurId, vehiculeId: t.vehiculeId, livres: t.livres, portions: t.portions,
     arrets: t.arrets.map((a) => ({
       etablissementId: a.etablissementId, nom: a.etablissement.nom, type: a.etablissement.type, adresse: a.etablissement.adresse,
-      heurePrevue: a.heurePrevue, ...a.portions, livreA: hm(a.livreLe), arriveA: hm(a.arriveeLe), temperature: a.temperature, alerte: a.alerteTemperature, reserves: a.reserves,
+      heurePrevue: a.heurePrevue, ...a.portions, fenetre: fenetreLisible(a.etablissement), attente: a.attente, enRetard: a.enRetard, livreA: hm(a.livreLe), arriveA: hm(a.arriveeLe), temperature: a.temperature, alerte: a.alerteTemperature, reserves: a.reserves,
     })),
   }));
-  const libres: CarteArret[] = plan.aAffecter.map((x) => ({ etablissementId: x.etablissement.id, nom: x.etablissement.nom, type: x.etablissement.type, adresse: x.etablissement.adresse, ...x.portions }));
+  const libres: CarteArret[] = plan.aAffecter.map((x) => ({ etablissementId: x.etablissement.id, nom: x.etablissement.nom, type: x.etablissement.type, adresse: x.etablissement.adresse, ...x.portions, fenetre: fenetreLisible(x.etablissement) }));
   const nbArrets = colonnes.reduce((s, c) => s + c.arrets.length, 0);
   const nbLivres = colonnes.reduce((s, c) => s + c.livres, 0);
   const reserves = plan.tournees.reduce((s, t) => s + t.reserves, 0);
@@ -66,12 +72,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
         <div className={reserves ? "kpi-alerte" : ""}><strong>{reserves}</strong><span>réserve(s) ou alerte(s) température</span></div>
         <div className={libres.length ? "kpi-alerte" : ""}><strong>{libres.length}</strong><span>à affecter</span></div>
       </div>
+      <AlertesIncidents date={date} retour={`/livraisons?date=${dateISO}`} />
       {optimise && <div className="ok">Tournées optimisées appliquées. Vous pouvez encore déplacer les arrêts à la main.</div>}
       {plan.conflits.length > 0 && nbArrets > 0 && <div className="alerte"><strong>À vérifier :</strong><ul>{plan.conflits.map((c) => <li key={c}>{c}</li>)}</ul></div>}
       {cuisine && surCarte.length > 0 && (
         <details className="carte bloc-carte" open>
           <summary><strong>Carte des tournées</strong> <span className="muted">· itinéraires, stations-service et bornes de recharge</span></summary>
-          <CarteRoutiere cuisine={cuisine} tournees={surCarte} hauteur={420} stationsParDefaut bornesParDefaut={surCarte.some((t) => t.energie === "ELECTRIQUE")} />
+          <CarteRoutiere cuisine={cuisine} tournees={surCarte} camions={camions} hauteur={420} stationsParDefaut bornesParDefaut={surCarte.some((t) => t.energie === "ELECTRIQUE")} />
         </details>
       )}
       {!colonnes.length ? (

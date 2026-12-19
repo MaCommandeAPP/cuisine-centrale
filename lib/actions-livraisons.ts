@@ -8,6 +8,7 @@ import { versDate } from "./dates";
 import { randomBytes } from "node:crypto";
 import { geocoder } from "./geo";
 import { proposerTournees, COULEURS_TOURNEES } from "./assistant-tournees";
+import { estimerRetard, mesurerImpactReel, TYPES_INCIDENT } from "./incidents";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string) => txt(f, k) || null;
@@ -197,7 +198,7 @@ export async function signalerArrivee(f: FormData) {
   const arret = await db.arretLivraison.findUnique({ where: { id: ent(f, "arretId")! } });
   if (!arret) redirect("/chauffeur");
   await tourneeAutorisee(u, arret.tourneeJourId);
-  if (!arret.arriveeLe) await db.arretLivraison.update({ where: { id: arret.id }, data: { arriveeLe: new Date() } });
+  if (!arret.arriveeLe) { await db.arretLivraison.update({ where: { id: arret.id }, data: { arriveeLe: new Date() } }); await mesurerImpactReel(arret.id); }
   rafraichir();
   redirect(`/chauffeur/${arret.tourneeJourId}#arret-${arret.id}`);
 }
@@ -214,6 +215,7 @@ export async function validerLivraison(f: FormData) {
   const receptionnaire = txt(f, "receptionnaire");
   if (!receptionnaire) err(`${retour}?arret=${arret.id}`, "Indiquez le nom de la personne qui réceptionne.");
   const maintenant = new Date();
+  if (!arret.arriveeLe) await mesurerImpactReel(arret.id, maintenant);
   await db.arretLivraison.update({
     where: { id: arret.id },
     data: { temperature: t, receptionnaire, reserves: opt(f, "reserves"), livreLe: arret.livreLe ?? maintenant, arriveeLe: arret.arriveeLe ?? maintenant },
@@ -232,8 +234,40 @@ export async function terminerTournee(f: FormData) {
   const tj = await tourneeAutorisee(u, id);
   if (tj.arrets.some((a) => !a.livreLe)) err(`/chauffeur/${id}`, "Tous les arrêts doivent être livrés avant de terminer la tournée.");
   await db.tourneeJour.update({ where: { id }, data: { statut: "TERMINEE", retourLe: new Date() } });
+  await db.incidentTournee.updateMany({ where: { tourneeJourId: id, resoluLe: null }, data: { resoluLe: new Date() } });
   rafraichir();
   redirect(`/chauffeur/${id}?terminee=1`);
+}
+
+// ---------- Problèmes sur la route ----------
+export async function signalerIncident(f: FormData) {
+  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  const id = ent(f, "id")!;
+  const tj = await tourneeAutorisee(u, id);
+  const retour = `/chauffeur/${id}`;
+  if (tj.statut !== "EN_COURS") err(retour, "La tournée n'est pas en cours.");
+  const type = txt(f, "type");
+  if (!TYPES_INCIDENT[type]) err(retour, "Choisissez le type de problème.");
+  const declare = ent(f, "retardDeclare");
+  const lat = dec(f, "latitude"), lon = dec(f, "longitude");
+  const position = lat !== null && lon !== null && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
+  const est = await estimerRetard(id, type, declare !== null && declare >= 0 && declare <= 600 ? declare : null, position);
+  // Un nouveau signalement remplace le précédent (mise à jour de la situation)
+  await db.incidentTournee.updateMany({ where: { tourneeJourId: id, resoluLe: null }, data: { resoluLe: new Date() } });
+  await db.incidentTournee.create({ data: { tourneeJourId: id, type, message: opt(f, "message"), latitude: position?.lat, longitude: position?.lon, retardDeclare: declare, ...est } });
+  if (position) await db.tourneeJour.update({ where: { id }, data: { positionLat: position.lat, positionLon: position.lon, positionLe: new Date() } });
+  rafraichir();
+  redirect(`${retour}?incident=1`);
+}
+
+export async function resoudreIncident(f: FormData) {
+  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  const inc = await db.incidentTournee.findUnique({ where: { id: ent(f, "incidentId")! } });
+  if (!inc) redirect("/");
+  await tourneeAutorisee(u, inc.tourneeJourId);
+  await db.incidentTournee.update({ where: { id: inc.id }, data: { resoluLe: new Date() } });
+  rafraichir();
+  redirect(txt(f, "retour").startsWith("/") ? txt(f, "retour") : `/chauffeur/${inc.tourneeJourId}`);
 }
 
 // ---------- Assistant de tournées ----------
@@ -265,9 +299,10 @@ export async function appliquerProposition(f: FormData) {
   const date = versDate(dateISO);
   const depart = heure(txt(f, "heureDepart"), "14:00");
   const sansPeage = txt(f, "peage") === "sans";
-  const retour = `/livraisons/assistant?mode=${mode}&date=${dateISO}&depart=${depart}&peage=${sansPeage ? "sans" : "avec"}`;
+  const tourneeId = ent(f, "tournee");
+  const retour = `/livraisons/assistant?mode=${mode}&date=${dateISO}&depart=${depart}&peage=${sansPeage ? "sans" : "avec"}${tourneeId ? `&tournee=${tourneeId}` : ""}`;
   if (mode === "types") await exigerRole("ADMIN");
-  const p = await proposerTournees(mode, date, depart, sansPeage);
+  const p = await proposerTournees(mode, date, depart, sansPeage, tourneeId);
   if (!p.propositions.length) err(retour, "Aucune proposition à appliquer.");
   let couleur = p.tournees.length;
   const utilisees = new Set<number>();

@@ -9,31 +9,36 @@ import CarteRoutiere from "@/components/CarteRoutiere";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ mode?: string; date?: string; depart?: string; peage?: string; geo?: string; echecs?: string; erreur?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ mode?: string; date?: string; depart?: string; peage?: string; tournee?: string; geo?: string; echecs?: string; erreur?: string }> }) {
   const u = await exigerRole("ADMIN", "CUISINE");
   const sp = await searchParams;
   const mode = sp.mode === "types" && u.role === "ADMIN" ? "types" : "jour";
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : aujourdhuiISO();
   const date = versDate(dateISO);
-  const premiere = await db.tournee.findFirst({ where: { actif: true }, orderBy: { heureDepart: "asc" } });
+  const choisie = Number(sp.tournee) || null;
+  const premiere = choisie
+    ? (await db.tourneeJour.findFirst({ where: { date, tourneeId: choisie } })) ?? (await db.tournee.findUnique({ where: { id: choisie } }))
+    : await db.tournee.findFirst({ where: { actif: true }, orderBy: { heureDepart: "asc" } });
   const depart = /^\d{2}:\d{2}$/.test(sp.depart ?? "") ? sp.depart! : premiere?.heureDepart ?? "14:00";
   const prm = await db.parametres.findUnique({ where: { id: 1 } });
   const sansPeage = sp.peage ? sp.peage === "sans" : !!prm?.eviterPeages;
-  const p = await proposerTournees(mode, date, depart, sansPeage);
-  const autre = await proposerTournees(mode, date, depart, !sansPeage); // comparaison avec / sans péage
+  const listeTournees = await db.tournee.findMany({ where: { actif: true }, orderBy: { nom: "asc" }, select: { id: true, nom: true } });
+  const tourneeId = listeTournees.find((t) => t.id === Number(sp.tournee))?.id ?? null;
+  const p = await proposerTournees(mode, date, depart, sansPeage, tourneeId);
+  const autre = await proposerTournees(mode, date, depart, !sansPeage, tourneeId); // comparaison avec / sans péage
   const [conso, flotte] = await Promise.all([joursConsommes(date), db.vehicule.findMany({ where: { actif: true }, select: { energie: true } })]);
   const vehicules = flotte.length;
   const totalAutre = autre.propositions.reduce((s, t) => ({ duree: s.duree + t.duree, km: s.km + t.km }), { duree: 0, km: 0 });
   const total = p.propositions.reduce((s, t) => ({ duree: s.duree + t.duree, km: s.km + t.km }), { duree: 0, km: 0 });
   const b = "/livraisons/assistant";
-  const q = (m: string) => `${b}?mode=${m}&date=${dateISO}&depart=${depart}&peage=${sansPeage ? "sans" : "avec"}`;
+  const q = (m: string) => `${b}?mode=${m}&date=${dateISO}&depart=${depart}&peage=${sansPeage ? "sans" : "avec"}${tourneeId ? `&tournee=${tourneeId}` : ""}`;
   const nbArrets = p.propositions.reduce((s, t) => s + t.etapes.length, 0);
   return (
     <>
       <div className="entete-page">
         <div>
           <h2>Assistant de tournées</h2>
-          <p className="sous">L&apos;assistant calcule les meilleures tournées à partir des adresses : le moins de temps de route possible, {dureeLisible(p.dureeMax)} maximum du départ de la cuisine au retour, heures limites de livraison respectées et, pour un jour donné, capacité des camions. Vous vérifiez, vous appliquez, puis vous ajustez si besoin dans le plan de livraison.</p>
+          <p className="sous">Optimisez toutes les tournées d&apos;un coup, ou une seule tournée pour revoir son ordre de passage. L&apos;assistant calcule les meilleures tournées à partir des adresses : le moins de temps de route possible, {dureeLisible(p.dureeMax)} maximum du départ de la cuisine au retour, horaires de réception de chaque client respectés et, pour un jour donné, capacité des camions. Vous vérifiez, vous appliquez, puis vous ajustez si besoin dans le plan de livraison.</p>
         </div>
         <Link className="bouton second" href={`/livraisons?date=${dateISO}`}>Plan de livraison</Link>
       </div>
@@ -44,6 +49,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
       <form className="ligne carte">
         <input type="hidden" name="mode" value={mode} />
         {mode === "jour" && <label className="champ">Jour de livraison<input type="date" name="date" defaultValue={dateISO} /></label>}
+        <label className="champ">Tournées à optimiser<select name="tournee" defaultValue={tourneeId ?? ""}>
+          <option value="">Toutes les tournées (répartition des arrêts)</option>
+          {listeTournees.map((t) => <option key={t.id} value={t.id}>{t.nom} seule (ordre de passage)</option>)}
+        </select></label>
         <label className="champ">Départ de la cuisine<input type="time" name="depart" defaultValue={depart} /></label>
         <label className="champ">Péages<select name="peage" defaultValue={sansPeage ? "sans" : "avec"}><option value="avec">Autoroutes à péage autorisées</option><option value="sans">Éviter les péages</option></select></label>
         <button className="second">Recalculer</button>
@@ -86,16 +95,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
                 <div className="muted resume">{depart} → retour {t.retour} · {dureeLisible(t.duree)} · {Math.round(t.km)} km · {t.etapes.length} arrêt(s){t.portions !== null && <> · {t.portions.toLocaleString("fr-FR")} portions{"capacitePortions" in p && p.capacitePortions ? ` (${Math.round((t.portions / p.capacitePortions) * 100)} % du plus grand camion)` : ""}</>}</div>
                 <ol className="etapes">
                   {t.etapes.map((e) => (
-                    <li key={e.etablissementId}><span className="heure">{e.arrivee}</span> {e.nom}{e.limite && <span className={`muted${e.arrivee > e.limite ? " texte-alerte" : ""}`}> (avant {e.limite})</span>}</li>
+                    <li key={e.etablissementId}><span className="heure">{e.arrivee}</span> {e.nom}{e.fenetre && <span className={`muted${e.limite && e.arrivee > e.limite ? " texte-alerte" : ""}`}> ({e.fenetre})</span>}</li>
                   ))}
                 </ol>
               </section>
             ))}
           </div>
           <form action={appliquerProposition} className="barre-actions">
-            <input type="hidden" name="mode" value={mode} /><input type="hidden" name="date" value={dateISO} /><input type="hidden" name="heureDepart" value={depart} /><input type="hidden" name="peage" value={sansPeage ? "sans" : "avec"} />
+            <input type="hidden" name="mode" value={mode} /><input type="hidden" name="date" value={dateISO} /><input type="hidden" name="heureDepart" value={depart} /><input type="hidden" name="peage" value={sansPeage ? "sans" : "avec"} /><input type="hidden" name="tournee" value={tourneeId ?? ""} />
             <span className="muted">{mode === "jour" ? `Remplace l'ordre et la répartition des arrêts non livrés de ce jour${sansPeage ? ", itinéraires sans péage" : ""}. Vous pourrez encore tout déplacer à la main.` : "Met à jour les tournées types (établissements et ordre de passage) et leur heure de départ. Les plans des jours déjà préparés ne changent pas."}</span>
-            <button>{mode === "jour" ? "Appliquer au plan de livraison" : "Appliquer aux tournées types"}</button>
+            <button>{tourneeId ? `Appliquer ce nouvel ordre à ${listeTournees.find((t) => t.id === tourneeId)?.nom}` : mode === "jour" ? "Appliquer au plan de livraison" : "Appliquer aux tournées types"}</button>
           </form>
         </>
       ) : p.cuisine && <div className="carte">{mode === "jour" ? "Aucun établissement à livrer ce jour-là (ou tous sans position GPS)." : "Aucun établissement actif avec une position GPS."}</div>}

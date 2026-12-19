@@ -126,6 +126,9 @@ model Etablissement {
   longitude     Float?
   dureeArret    Int      @default(10)      // minutes de déchargement sur place
   livrerAvant   String?  // HH:MM : heure limite de livraison (facultative)
+  livrerApres   String?  // HH:MM : réception possible à partir de (facultative)
+  fermeDebut    String?  // HH:MM : fermeture de la réception (pause), début
+  fermeFin      String?  // HH:MM : fin de la fermeture
   actif         Boolean  @default(true)
   arrets        ArretLivraison[]
   services      ServiceEtablissement[]
@@ -376,6 +379,10 @@ model TourneeJour {
   retourLe      DateTime?
   tempDepart    Float?        // température caisson au départ (°C)
   arrets        ArretLivraison[]
+  incidents     IncidentTournee[]
+  positionLat   Float?        // dernière position du camion envoyée par le téléphone du chauffeur
+  positionLon   Float?
+  positionLe    DateTime?
 
   @@unique([date, tourneeId])
 }
@@ -655,4 +662,27 @@ model LigneInventaire {
   quantite       Float      @default(0)
   prixUnitaireHT Float      @default(0)
   ordre          Int        @default(0)
+}
+
+// Problème signalé par le chauffeur pendant la tournée (bouchon, accident, panne...)
+model IncidentTournee {
+  id               Int         @id @default(autoincrement())
+  tourneeJourId    Int
+  tourneeJour      TourneeJour @relation(fields: [tourneeJourId], references: [id], onDelete: Cascade)
+  type             String      // BOUCHON, ACCIDENT, PANNE, ROUTE_BARREE, METEO, AUTRE
+  message          String?
+  latitude         Float?
+  longitude        Float?
+  retardDeclare    Int?        // minutes, estimation du chauffeur
+  retardEstime     Int         // minutes, estimation calculée
+  prochainArretId  Int?
+  prochainNom      String?
+  heurePrevue      String?     // HH:MM prévue au prochain arrêt avant l'incident
+  heureEstimee     String?     // HH:MM estimée au prochain arrêt
+  trajetRestant    Int?        // minutes de route estimées jusqu'au prochain arrêt
+  methode          String?     // explication du calcul
+  clientsEnRetard  String[]    @default([])
+  retardReel       Int?        // minutes constatées à l'arrivée au prochain arrêt (apprentissage)
+  creeLe           DateTime    @default(now())
+  resoluLe         DateTime?
 }

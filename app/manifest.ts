@@ -1,0 +1,19 @@
+import type { MetadataRoute } from "next";
+
+// Application installable sur le téléphone du chauffeur (écran d'accueil)
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    name: "Livraisons · Cuisine centrale",
+    short_name: "Livraisons",
+    description: "Tournées de livraison du chauffeur",
+    start_url: "/chauffeur",
+    scope: "/",
+    display: "standalone",
+    background_color: "#f6f7f9",
+    theme_color: "#0f766e",
+    icons: [
+      { src: "/icon", sizes: "192x192", type: "image/png" },
+      { src: "/apple-icon", sizes: "180x180", type: "image/png" },
+    ],
+  };
+}

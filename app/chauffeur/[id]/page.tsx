@@ -2,14 +2,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { exigerRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { heurePrevue, lignesBonLivraison, TEMPERATURE_MAX } from "@/lib/livraisons";
+import { horairesTournee, lignesBonLivraison, TEMPERATURE_MAX, dureeLisible } from "@/lib/livraisons";
+import { lienNavigation, lienWaze, lienItineraire } from "@/lib/geo";
+import { lireParametres } from "@/lib/parametres";
 import { demarrerTournee, signalerArrivee, validerLivraison, terminerTournee } from "@/lib/actions-livraisons";
-import { formatDate, FUSEAU } from "@/lib/dates";
+import { formatDate, dateDansPhrase, FUSEAU } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
 const hm = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: FUSEAU }).format(d) : "");
-const itineraire = (adresse: string) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(adresse)}`;
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ arret?: string; erreur?: string; livre?: string; terminee?: string }> }) {
   const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
@@ -26,6 +27,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const livres = tj.arrets.filter((a) => a.livreLe).length;
   const contenus = new Map<number, Awaited<ReturnType<typeof lignesBonLivraison>>>();
   for (const a of tj.arrets) if (a.id === ouvert) contenus.set(a.id, await lignesBonLivraison(tj.date, a.etablissementId));
+  const [h, prm] = await Promise.all([horairesTournee(tj.heureDepart, tj.arrets.map((a) => a.etablissement), tj.tournee), lireParametres()]);
+  const pos = (e: { latitude: number | null; longitude: number | null }) => (e.latitude !== null && e.longitude !== null ? { lat: e.latitude, lon: e.longitude } : null);
+  const cuisine = pos(prm);
+  const restants = tj.arrets.filter((a) => !a.livreLe).map((a) => pos(a.etablissement)).filter((p): p is { lat: number; lon: number } => !!p);
+  const parcours = lienItineraire(cuisine, restants);
 
   return (
     <>
@@ -35,6 +41,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="ch-muted">{formatDate(tj.date)} · départ {tj.heureDepart} · {tj.vehicule ? `${tj.vehicule.nom} (${tj.vehicule.immatriculation})` : "véhicule non affecté"}</div>
         <div className="ch-barre"><span style={{ width: `${tj.arrets.length ? (livres / tj.arrets.length) * 100 : 0}%` }} /></div>
         <div className="ch-muted">{livres} / {tj.arrets.length} livré(s){tj.tempDepart !== null && ` · caisson au départ ${tj.tempDepart.toLocaleString("fr-FR")} °C`}</div>
+        <div className="ch-muted">Retour prévu vers {h.retour} · {dureeLisible(h.duree)}{h.km !== null && ` · ${Math.round(h.km)} km`}</div>
+        {parcours && tj.statut !== "TERMINEE" && <a className="ch-bouton second" href={parcours} target="_blank" rel="noopener noreferrer">Itinéraire complet dans Google Maps{restants.length > 9 ? " (9 premiers arrêts)" : ""}</a>}
       </div>
 
       {sp.erreur && <div className="ch-message erreur">{sp.erreur}</div>}
@@ -59,13 +67,19 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <li key={a.id} id={`arret-${a.id}`} className={`ch-carte ch-arret${livre ? " livre" : ""}${estOuvert ? " ouvert" : ""}`}>
               <div className="ch-ligne">
                 <span className="ch-rang">{livre ? "✓" : i + 1}</span>
-                <div className="ch-arret-nom"><strong>{a.etablissement.nom}</strong><span className="ch-muted">{livre ? `Livré à ${hm(a.livreLe)}` : `Prévu vers ${heurePrevue(tj.heureDepart, i, tj.tournee.dureeTrajet, tj.tournee.dureeArret)}`}</span></div>
+                <div className="ch-arret-nom"><strong>{a.etablissement.nom}</strong><span className="ch-muted">{livre ? `Livré à ${hm(a.livreLe)}` : `Prévu vers ${h.heures[i]}${a.etablissement.livrerAvant ? ` (avant ${a.etablissement.livrerAvant})` : ""}`}</span></div>
                 {!estOuvert && tj.statut !== "PREVUE" && <Link href={`?arret=${a.id}#arret-${a.id}`} className="ch-lien">{livre ? "Corriger" : "Ouvrir"}</Link>}
               </div>
               {livre && !estOuvert && <div className={`ch-releve${alerte ? " alerte" : ""}`}>{a.temperature?.toLocaleString("fr-FR")} °C · reçu par {a.receptionnaire}{a.reserves && <> · réserve : {a.reserves}</>}</div>}
               {(estOuvert || tj.statut === "PREVUE") && (
                 <div className="ch-details">
-                  {a.etablissement.adresse && <a className="ch-bouton second" href={itineraire(a.etablissement.adresse)} target="_blank" rel="noopener noreferrer">Itinéraire · {a.etablissement.adresse}</a>}
+                  {(a.etablissement.adresse || pos(a.etablissement)) && (
+                    <div className="ch-navigation">
+                      <a className="ch-bouton second" href={lienNavigation(pos(a.etablissement), a.etablissement.adresse)} target="_blank" rel="noopener noreferrer">Google Maps</a>
+                      <a className="ch-bouton second" href={lienWaze(pos(a.etablissement), a.etablissement.adresse)} target="_blank" rel="noopener noreferrer">Waze</a>
+                    </div>
+                  )}
+                  {a.etablissement.adresse && <p className="ch-muted">{a.etablissement.adresse}</p>}
                   {a.etablissement.consignesLivraison && <p className="ch-consignes"><strong>Consignes :</strong> {a.etablissement.consignesLivraison}</p>}
                   {a.etablissement.contact && <p className="ch-muted">Contact : {a.etablissement.contact}</p>}
                 </div>
@@ -75,7 +89,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   <details className="ch-contenu-bon">
                     <summary>Contenu à livrer</summary>
                     {(contenus.get(a.id) ?? []).map((c) => (
-                      <div key={c.repas}><strong>{c.repas === "MIDI" ? "Déjeuner" : "Dîner"}</strong>
+                      <div key={`${c.date.toISOString()}-${c.repas}`}><strong>{c.repas === "MIDI" ? "Déjeuner" : "Dîner"} du {dateDansPhrase(c.date)}</strong>
                         <ul>{c.lignes.map((l, k) => <li key={k}>{l.quantite} × {l.plat} <span className="ch-muted">({l.convive}{l.texture !== "Normale" ? `, ${l.texture}` : ""})</span></li>)}</ul>
                       </div>
                     ))}

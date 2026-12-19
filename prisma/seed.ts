@@ -70,8 +70,8 @@ async function main() {
   const compteChauffeur = await db.utilisateur.create({ data: { nom: "Karim Benali", email: "chauffeur@demo.fr", role: "CHAUFFEUR", motDePasse: await hacherMotDePasse("demo-chauffeur-2026") } });
   const karim = await db.chauffeur.create({ data: { nom: "Karim Benali", telephone: "06 00 00 00 01", permis: "C", vehiculeId: camion1.id, utilisateurId: compteChauffeur.id } });
   const sophie = await db.chauffeur.create({ data: { nom: "Sophie Martin", telephone: "06 00 00 00 02", permis: "B", vehiculeId: camion2.id } });
-  const t1 = await db.tournee.create({ data: { nom: "Tournée Nord", couleur: "#2563eb", heureDepart: "07:00", dureeArret: 12, dureeTrajet: 15, chauffeurId: karim.id, vehiculeId: camion1.id } });
-  const t2 = await db.tournee.create({ data: { nom: "Tournée Sud", couleur: "#e07a3f", heureDepart: "07:30", dureeArret: 10, dureeTrajet: 20, chauffeurId: sophie.id, vehiculeId: camion2.id } });
+  const t1 = await db.tournee.create({ data: { nom: "Tournée Nord", couleur: "#2563eb", heureDepart: "14:00", dureeArret: 12, dureeTrajet: 15, chauffeurId: karim.id, vehiculeId: camion1.id } });
+  const t2 = await db.tournee.create({ data: { nom: "Tournée Sud", couleur: "#e07a3f", heureDepart: "14:00", dureeArret: 10, dureeTrajet: 20, chauffeurId: sophie.id, vehiculeId: camion2.id } });
   const tournees: Record<string, number> = { "Tournée 1": t1.id, "Tournée 2": t2.id };
   const rangs: Record<string, number> = {};
 
@@ -79,12 +79,17 @@ async function main() {
     db.etablissement.create({ data: {
       nom, lienAcces: randomBytes(24).toString("base64url"), type, tourneeId: tournees[tournee], ordreTournee: (rangs[tournee] = (rangs[tournee] ?? 0) + 1),
       joursAvance, heureLimite, coefficient, adresse: ADRESSES[nom] ?? null, consignesLivraison: CONSIGNES[nom] ?? null,
+      latitude: POSITIONS[nom]?.[0] ?? null, longitude: POSITIONS[nom]?.[1] ?? null, livrerAvant: nom === "Crèche Les Lutins" ? "17:30" : null,
       convives: { create: convives.map((typeConviveId) => ({ typeConviveId })) },
       services: { create: services.map(([jour, repas]) => ({ jour, repas })) },
     } });
   const ADRESSES: Record<string, string> = {
-    "EHPAD Les Tilleuls": "4 allée des Tilleuls", "École Jules Ferry": "12 rue des Écoles", "Collège Victor Hugo": "30 avenue Victor Hugo",
-    "Entreprise Martin": "8 rue de l'Industrie", "Crèche Les Lutins": "2 impasse des Lilas",
+    "EHPAD Les Tilleuls": "4 allée des Tilleuls, 69400 Villefranche-sur-Saône", "École Jules Ferry": "12 rue des Écoles, 69400 Limas", "Collège Victor Hugo": "30 avenue Victor Hugo, 01600 Trévoux",
+    "Entreprise Martin": "8 rue de l'Industrie, 69250 Neuville-sur-Saône", "Crèche Les Lutins": "2 impasse des Lilas, 69400 Gleizé",
+  };
+  const POSITIONS: Record<string, [number, number]> = {
+    "EHPAD Les Tilleuls": [45.9890, 4.7180], "École Jules Ferry": [45.9750, 4.7050], "Collège Victor Hugo": [45.9400, 4.7750],
+    "Entreprise Martin": [45.8760, 4.8410], "Crèche Les Lutins": [45.9880, 4.6960],
   };
   const CONSIGNES: Record<string, string> = {
     "EHPAD Les Tilleuls": "Entrée de service à l'arrière, sonner à la cuisine. Réception à partir de 7 h.",
@@ -97,6 +102,33 @@ async function main() {
   const college = await E("Collège Victor Hugo", "Collège", "Tournée 1", 2, "10:00", 1, [elem.id, adu.id], semaine("MIDI", 5));
   const entreprise = await E("Entreprise Martin", "Entreprise", "Tournée 2", 1, "16:00", 1, [adu.id], semaine("MIDI", 5));
   const creche = await E("Crèche Les Lutins", "Crèche", "Tournée 2", 2, "10:00", 1, [mat.id], semaine("MIDI", 5));
+  // Clients supplémentaires (secteur Beaujolais – Val de Saône) pour la démonstration de l'assistant de tournées
+  const AUTRES: [string, string, string, number, number][] = [
+    ["Restaurant scolaire de Belleville", "École", "Rue du Collège, 69220 Belleville-en-Beaujolais", 46.1090, 4.7490],
+    ["EHPAD Le Val d'Azergues", "EHPAD", "Route de Lyon, 69380 Lozanne", 45.8560, 4.6820],
+    ["École de Chazay", "École", "Place de l'Église, 69380 Chazay-d'Azergues", 45.8750, 4.7120],
+    ["Collège Jean Moulin", "Collège", "Avenue du Stade, 69170 Tarare", 45.8960, 4.4330],
+    ["Crèche Les Petits Pas", "Crèche", "Rue Pasteur, 01480 Jassans-Riottier", 45.9810, 4.7610],
+    ["Foyer logement Les Vignes", "EHPAD", "Rue des Vignes, 69430 Beaujeu", 46.1550, 4.5860],
+    ["École du Bois-d'Oingt", "École", "Rue du Lavoir, 69620 Le Bois-d'Oingt", 45.9180, 4.5840],
+    ["Mairie de Saint-Georges (cantine)", "École", "Place de la Mairie, 69830 Saint-Georges-de-Reneins", 46.0600, 4.7240],
+    ["Centre de loisirs de L'Arbresle", "Centre de loisirs", "Rue Gabriel Péri, 69210 L'Arbresle", 45.8350, 4.6160],
+    ["École de Civrieux", "École", "Chemin des Écoliers, 69380 Civrieux-d'Azergues", 45.8530, 4.7150],
+    ["Restaurant d'entreprise Fontaines", "Entreprise", "Rue de la Gare, 69270 Fontaines-sur-Saône", 45.8350, 4.8460],
+    ["École de Genay", "École", "Rue Centrale, 01600 Genay", 45.9000, 4.8400],
+    ["Cantine de Lamure", "École", "Grande Rue, 69870 Lamure-sur-Azergues", 46.0600, 4.4930],
+    ["École de Chamelet", "École", "Le Bourg, 69620 Chamelet", 45.9790, 4.5090],
+    ["EHPAD d'Arnas", "EHPAD", "Rue du Château, 69400 Arnas", 46.0230, 4.7080],
+  ];
+  const autres = [];
+  for (const [k, [nom, type, adresse, lat, lon]] of AUTRES.entries()) {
+    autres.push(await db.etablissement.create({ data: {
+      nom, type, adresse, latitude: lat, longitude: lon, lienAcces: randomBytes(24).toString("base64url"), tourneeId: k % 2 ? t1.id : t2.id,
+      ordreTournee: (rangs[k % 2 ? "Tournée 1" : "Tournée 2"] = (rangs[k % 2 ? "Tournée 1" : "Tournée 2"] ?? 0) + 1), dureeArret: type === "Collège" ? 15 : 10,
+      convives: { create: [{ typeConviveId: type === "EHPAD" ? pa.id : type === "Entreprise" ? adu.id : elem.id }] },
+      services: { create: Array.from({ length: 5 }, (_, i) => ({ jour: i + 1, repas: "MIDI" as Repas })) },
+    } }));
+  }
 
   // Menus des 14 prochains jours, publiés
   const debut = versDate(aujourdhuiISO());
@@ -128,12 +160,18 @@ async function main() {
     await commander(ehpad.id, [["Plat", pa.id, 60], ["Plat", pa.id, 15, "Mixée"], ["Garniture", pa.id, 75], ["Dessert", pa.id, 75], ["Fromage / laitage", pa.id, 75], ["Plat", adu.id, 8]]);
     if (jourSemaine(date) <= 5) await commander(college.id, [["Entrée", elem.id, 380], ["Plat", elem.id, 340], ["PlatV", elem.id, 40], ["Garniture", elem.id, 380], ["Dessert", elem.id, 380], ["Plat", adu.id, 25]]);
     if (jourSemaine(date) <= 5) await commander(creche.id, [["Plat", mat.id, 30, "Hachée"], ["Garniture", mat.id, 30], ["Dessert", mat.id, 30]]);
+    if (jourSemaine(date) <= 5) for (const a of autres) {
+      const cv = a.type === "EHPAD" ? pa.id : a.type === "Entreprise" ? adu.id : elem.id, n = 30 + (a.id * 37) % 120;
+      await commander(a.id, [["Plat", cv, n], ["Garniture", cv, n], ["Dessert", cv, n]]);
+    }
     if (jourSemaine(date) <= 5) await commander(entreprise.id, [["Entrée", adu.id, 45], ["Plat", adu.id, 35], ["PlatV", adu.id, 10], ["Garniture", adu.id, 45], ["Dessert", adu.id, 45]]);
   }
   await db.parametres.upsert({
     where: { id: 1 }, update: {},
-    create: { id: 1, nomCuisine: "Cuisine centrale (démo)", adresse: "Adresse à compléter", numeroAgrement: "FR 00.000.000 CE", mentionEtiquette: "Remettre en température à cœur à 63 °C minimum" },
-  });
+    create: { id: 1, nomCuisine: "Cuisine centrale (démo)", adresse: "ZA des Bruyères, 69480 Anse", latitude: 45.9370, longitude: 4.7200, numeroAgrement: "FR 00.000.000 CE", mentionEtiquette: "Remettre en température à cœur à 63 °C minimum" },
+  });  // Position de la cuisine (démo) si elle n'est pas encore renseignée
+  await db.parametres.updateMany({ where: { id: 1, latitude: null, OR: [{ adresse: null }, { adresse: "Adresse à compléter" }] }, data: { adresse: "ZA des Bruyères, 69480 Anse", latitude: 45.9370, longitude: 4.7200 } });
+
 
   // Comptes de démonstration (à changer avant toute mise en ligne)
   await db.utilisateur.create({ data: { nom: "Administrateur démo", email: "admin@demo.fr", role: "ADMIN", motDePasse: await hacherMotDePasse("demo-admin-2026") } });

@@ -12,7 +12,7 @@ export type CarteArret = {
 };
 export type ColonneTournee = {
   id: number; nom: string; couleur: string; statut: "PREVUE" | "EN_COURS" | "TERMINEE";
-  heureDepart: string; retourPrevu: string; chauffeurId: number | null; vehiculeId: number | null;
+  heureDepart: string; retourPrevu: string; duree?: string; depasse?: boolean; km?: number | null; chauffeurId: number | null; vehiculeId: number | null;
   livres: number; portions: number; arrets: CarteArret[];
 };
 
@@ -109,7 +109,7 @@ export default function PlanLivraison({ dateISO, tournees, aAffecter, chauffeurs
             <header>
               <div>
                 <h4>{t.nom} <span className={`badge ${CLASSE[t.statut]}`}>{LIBELLE[t.statut]}</span></h4>
-                <span className="muted">{t.heureDepart} → {t.retourPrevu} · {t.arrets.length} arrêt(s) · {t.portions.toLocaleString("fr-FR")} portions</span>
+                <span className="muted">{t.heureDepart} → {t.retourPrevu}{t.duree && t.arrets.length > 0 && <> · <span className={t.depasse ? "texte-alerte" : ""}>{t.duree}</span></>}{t.km ? ` · ${t.km} km` : ""} · {t.arrets.length} arrêt(s) · {t.portions.toLocaleString("fr-FR")} portions</span>
               </div>
             </header>
             {t.arrets.length > 0 && <div className="progression" title={`${t.livres} / ${t.arrets.length} livrés`}><span style={{ width: `${pct}%` }} /></div>}

@@ -1,0 +1,95 @@
+import Link from "next/link";
+import { exigerRole } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { proposerTournees } from "@/lib/assistant-tournees";
+import { dureeLisible, joursConsommes } from "@/lib/livraisons";
+import { appliquerProposition, geolocaliserAdresses } from "@/lib/actions-livraisons";
+import { aujourdhuiISO, versDate, formatDate, dateDansPhrase } from "@/lib/dates";
+import CarteTournees from "@/components/CarteTournees";
+
+export const dynamic = "force-dynamic";
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ mode?: string; date?: string; depart?: string; geo?: string; echecs?: string; erreur?: string }> }) {
+  const u = await exigerRole("ADMIN", "CUISINE");
+  const sp = await searchParams;
+  const mode = sp.mode === "types" && u.role === "ADMIN" ? "types" : "jour";
+  const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : aujourdhuiISO();
+  const date = versDate(dateISO);
+  const premiere = await db.tournee.findFirst({ where: { actif: true }, orderBy: { heureDepart: "asc" } });
+  const depart = /^\d{2}:\d{2}$/.test(sp.depart ?? "") ? sp.depart! : premiere?.heureDepart ?? "14:00";
+  const [p, conso, vehicules] = await Promise.all([proposerTournees(mode, date, depart), joursConsommes(date), db.vehicule.count({ where: { actif: true } })]);
+  const total = p.propositions.reduce((s, t) => ({ duree: s.duree + t.duree, km: s.km + t.km }), { duree: 0, km: 0 });
+  const b = "/livraisons/assistant";
+  const q = (m: string) => `${b}?mode=${m}&date=${dateISO}&depart=${depart}`;
+  const nbArrets = p.propositions.reduce((s, t) => s + t.etapes.length, 0);
+  return (
+    <>
+      <div className="entete-page">
+        <div>
+          <h2>Assistant de tournées</h2>
+          <p className="sous">L&apos;assistant calcule les meilleures tournées à partir des adresses : le moins de temps de route possible, {dureeLisible(p.dureeMax)} maximum du départ de la cuisine au retour, heures limites de livraison respectées. Vous vérifiez, vous appliquez, puis vous ajustez si besoin dans le plan de livraison.</p>
+        </div>
+        <Link className="bouton second" href={`/livraisons?date=${dateISO}`}>Plan de livraison</Link>
+      </div>
+      <div className="onglets">
+        <Link href={q("jour")} className={mode === "jour" ? "actif" : ""}>Livraisons d&apos;un jour</Link>
+        {u.role === "ADMIN" && <Link href={q("types")} className={mode === "types" ? "actif" : ""}>Tournées types (tous les clients)</Link>}
+      </div>
+      <form className="ligne carte">
+        <input type="hidden" name="mode" value={mode} />
+        {mode === "jour" && <label className="champ">Jour de livraison<input type="date" name="date" defaultValue={dateISO} /></label>}
+        <label className="champ">Départ de la cuisine<input type="time" name="depart" defaultValue={depart} /></label>
+        <button className="second">Recalculer</button>
+        {mode === "jour" && <span className="muted">{conso.length ? `Livraison du ${dateDansPhrase(date)} : repas du ${conso.map((d) => dateDansPhrase(d)).join(", du ")}.` : "Pas de livraison ce jour-là (voir les jours de livraison dans Paramètres)."}</span>}
+      </form>
+      {sp.erreur && <div className="erreur">{sp.erreur}</div>}
+      {sp.geo && <div className="ok">{sp.geo} adresse(s) géolocalisée(s).{sp.echecs && ` Introuvables : ${sp.echecs} (vérifiez l'adresse ou saisissez la position GPS sur la fiche).`}</div>}
+      {!p.cuisine && <div className="alerte">La position de la cuisine est inconnue. Renseignez son adresse dans <Link href="/admin/parametres">Paramètres</Link>{u.role === "ADMIN" && " ou lancez la géolocalisation ci-dessous"}.</div>}
+      {p.sansPosition.length > 0 && (
+        <div className="alerte">
+          <strong>{p.sansPosition.length} établissement(s) sans position GPS</strong> (non pris en compte) : {p.sansPosition.slice(0, 12).map((e, i) => <span key={e.id}>{i ? ", " : ""}<Link href={`/admin/etablissements/${e.id}`}>{e.nom}</Link>{!e.adresse && " (sans adresse)"}</span>)}{p.sansPosition.length > 12 && "…"}
+          {u.role === "ADMIN" && <form action={geolocaliserAdresses} style={{ marginTop: 8 }}><input type="hidden" name="retour" value={q(mode)} /><button className="second">Géolocaliser les adresses</button></form>}
+        </div>
+      )}
+      {p.bloques.length > 0 && <div className="alerte">Tournées déjà parties, laissées telles quelles : {p.bloques.join(", ")}.</div>}
+      {!p.cuisine && u.role === "ADMIN" && !p.sansPosition.length && <form action={geolocaliserAdresses}><input type="hidden" name="retour" value={q(mode)} /><button className="second">Géolocaliser les adresses</button></form>}
+
+      {p.propositions.length > 0 && p.cuisine ? (
+        <>
+          <div className="kpis">
+            <div><strong>{p.propositions.length}</strong><span>tournée(s) pour {nbArrets} arrêt(s)</span></div>
+            <div><strong>{dureeLisible(total.duree)}</strong><span>de route et de livraison au total</span></div>
+            <div><strong>{Math.round(total.km)} km</strong><span>{p.source === "OSRM" ? "itinéraires routiers" : "estimation (vol d'oiseau × 1,3)"}</span></div>
+            {p.avant && <div className={p.avant.duree > total.duree ? "kpi-bon" : ""}><strong>{p.avant.duree > total.duree ? `− ${dureeLisible(p.avant.duree - total.duree)}` : "="}</strong><span>par rapport à l&apos;organisation actuelle ({p.avant.nb} tournée(s), {dureeLisible(p.avant.duree)}, {Math.round(p.avant.km)} km)</span></div>}
+          </div>
+          {p.propositions.length > vehicules && <div className="alerte">Il faut {p.propositions.length} tournées dans la limite de {dureeLisible(p.dureeMax)}, mais vous n&apos;avez que {vehicules} véhicule(s) actif(s) : une tournée pourra repartir après son retour, ou ajoutez un véhicule.</div>}
+          {p.propositions.some((t) => !t.faisable) && <div className="alerte">Certains établissements sont trop loin pour tenir dans {dureeLisible(p.dureeMax)} ou leur heure limite : ils sont regroupés à part, à vérifier.</div>}
+          <CarteTournees cuisine={p.cuisine} tournees={p.propositions.map((t) => ({ nom: t.nom, couleur: t.couleur, etapes: t.etapes.map((e) => ({ lat: e.lat, lon: e.lon, nom: e.nom })) }))} />
+          <div className="propositions">
+            {p.propositions.map((t) => (
+              <section key={t.nom} className="carte proposition" style={{ "--couleur": t.couleur } as React.CSSProperties}>
+                <div className="proposition-tete">
+                  <strong>{t.nom}</strong>
+                  {!t.tourneeId && <span className="badge bleu">nouvelle</span>}
+                  {!t.faisable && <span className="badge rouge">hors limites</span>}
+                </div>
+                <div className="duree-barre" title={`${dureeLisible(t.duree)} sur ${dureeLisible(p.dureeMax)}`}><span style={{ width: `${Math.min(100, (t.duree / p.dureeMax) * 100)}%` }} className={t.duree > p.dureeMax ? "depasse" : ""} /></div>
+                <div className="muted resume">{depart} → retour {t.retour} · {dureeLisible(t.duree)} · {Math.round(t.km)} km · {t.etapes.length} arrêt(s)</div>
+                <ol className="etapes">
+                  {t.etapes.map((e) => (
+                    <li key={e.etablissementId}><span className="heure">{e.arrivee}</span> {e.nom}{e.limite && <span className={`muted${e.arrivee > e.limite ? " texte-alerte" : ""}`}> (avant {e.limite})</span>}</li>
+                  ))}
+                </ol>
+              </section>
+            ))}
+          </div>
+          <form action={appliquerProposition} className="barre-actions">
+            <input type="hidden" name="mode" value={mode} /><input type="hidden" name="date" value={dateISO} /><input type="hidden" name="heureDepart" value={depart} />
+            <span className="muted">{mode === "jour" ? "Remplace l'ordre et la répartition des arrêts non livrés de ce jour. Vous pourrez encore tout déplacer à la main." : "Met à jour les tournées types (établissements et ordre de passage) et leur heure de départ. Les plans des jours déjà préparés ne changent pas."}</span>
+            <button>{mode === "jour" ? "Appliquer au plan de livraison" : "Appliquer aux tournées types"}</button>
+          </form>
+        </>
+      ) : p.cuisine && <div className="carte">{mode === "jour" ? "Aucun établissement à livrer ce jour-là (ou tous sans position GPS)." : "Aucun établissement actif avec une position GPS."}</div>}
+    </>
+  );
+}

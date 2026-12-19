@@ -122,6 +122,10 @@ model Etablissement {
   tournee       Tournee? @relation(fields: [tourneeId], references: [id], onDelete: SetNull)
   ordreTournee  Int      @default(0)
   consignesLivraison String? // code d'accès, horaires, quai, contact sur place
+  latitude      Float?   // position (géocodée depuis l'adresse ou saisie)
+  longitude     Float?
+  dureeArret    Int      @default(10)      // minutes de déchargement sur place
+  livrerAvant   String?  // HH:MM : heure limite de livraison (facultative)
   actif         Boolean  @default(true)
   arrets        ArretLivraison[]
   services      ServiceEtablissement[]
@@ -263,6 +267,13 @@ model Parametres {
   numeroAgrement   String? // ex. FR 75.056.001 CE
   conservation     String  @default("À conserver entre 0 et 3 °C")
   mentionEtiquette String? // mention libre en bas d'étiquette
+  latitude         Float?  // position de la cuisine (départ et retour des tournées)
+  longitude        Float?
+  dureeMaxTournee  Int     @default(420) // minutes, du départ de la cuisine au retour
+  joursLivraison   Int[]   @default([0, 1, 2, 3, 4, 5, 6]) // jours de la semaine où l'on livre (0 = dimanche) ; livraison la veille de la consommation
+  vitesseMoyenne   Int     @default(45)  // km/h, pour l'estimation des trajets
+  routage          String  @default("ESTIMATION") // ESTIMATION (sans Internet) ou OSRM (itinéraires routiers)
+  adressePublique  String? // adresse de l'application vue depuis les téléphones (ex. http://192.168.1.20:3000)
 }
 
 // Adresses e-mail autorisées à utiliser le lien d'accès d'un établissement (une adresse peut avoir plusieurs sites)
@@ -308,6 +319,7 @@ model Chauffeur {
   vehiculeId    Int?
   vehicule      Vehicule?    @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
   utilisateurId Int?         @unique // compte de connexion (rôle CHAUFFEUR)
+  jetonAcces    String?      @unique // QR code de connexion sur téléphone
   utilisateur   Utilisateur? @relation(fields: [utilisateurId], references: [id], onDelete: SetNull)
   tournees      Tournee[]
   jours         TourneeJour[]

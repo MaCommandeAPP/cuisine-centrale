@@ -23,7 +23,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
           <LienMenu href="/production/historique" icone="historique">Plans enregistrés</LienMenu>
         </GroupeMenu>
         <GroupeMenu id="livraisons" titre="Livraisons" ouvertParDefaut chemins={["/livraisons", "/admin/tournees", "/admin/chauffeurs", "/admin/vehicules"]}>
-          <LienMenu href="/livraisons" icone="livraison">Plan de livraison</LienMenu>
+          <LienMenu href="/livraisons" icone="livraison" exact>Plan de livraison</LienMenu>
+          <LienMenu href="/livraisons/assistant" icone="analyse">Assistant de tournées</LienMenu>
           {admin && <LienMenu href="/admin/tournees" icone="tournees">Tournées</LienMenu>}
           {admin && <LienMenu href="/admin/chauffeurs" icone="chauffeurs">Chauffeurs</LienMenu>}
           {admin && <LienMenu href="/admin/vehicules" icone="livraison">Véhicules</LienMenu>}

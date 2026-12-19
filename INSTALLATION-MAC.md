@@ -136,10 +136,16 @@ Pour essayer avec les données d'exemple : le Terminal affiche les liens des 3 �
 
 #### Livraisons et chauffeurs
 
-1. **Administration > Véhicules** puis **Chauffeurs** : créez la flotte et les chauffeurs. Donnez une adresse e-mail et un mot de passe à un chauffeur pour qu'il ait son espace sur téléphone.
-2. **Administration > Tournées** : créez les tournées types (heure de départ, chauffeur et véhicule habituels) et placez les établissements dans l'ordre de passage, par glisser-déposer.
-3. **Plan de livraison** (menu Livraisons) : chaque jour, le plan est prêt tout seul à partir des commandes. Vous pouvez glisser un établissement vers une autre tournée, changer l'ordre, le chauffeur ou le véhicule, puis imprimer les feuilles de route et les bons de livraison.
-4. Le chauffeur ouvre http://adresse-du-site/connexion sur son téléphone avec ses identifiants. Il démarre sa tournée (température du camion), valide chaque livraison (température des produits, nom de la personne qui réceptionne, réserves). La cuisine suit l'avancement en direct.
+On livre la veille de la consommation : le plan de livraison du lundi apporte les repas du mardi (les plats sont fabriqués le lundi).
+
+1. **Réglages > Paramètres** : vérifiez l'adresse de la cuisine (sa position GPS est calculée automatiquement), la durée maximale d'une tournée (7 h par défaut, du départ au retour), les jours de livraison et, si vous le souhaitez, « Itinéraires routiers réels » pour des temps de trajet calculés sur la route (nécessite Internet).
+2. **Administration > Véhicules** puis **Chauffeurs** : créez la flotte et les chauffeurs.
+3. Sur chaque fiche établissement, l'adresse complète (avec code postal et ville) suffit : la position GPS est calculée à l'enregistrement. Indiquez si besoin une heure limite de livraison (« Livrer avant ») et le temps de déchargement.
+4. **Livraisons > Assistant de tournées** : l'assistant propose les meilleures tournées (le moins de route possible, 7 h maximum, heures limites respectées), avec une carte et le gain par rapport à l'organisation actuelle. Onglet « Tournées types » pour réorganiser toutes les tournées, onglet « Livraisons d'un jour » pour optimiser une date. Cliquez « Appliquer », puis ajustez à la main si besoin.
+5. **Plan de livraison** : vous pouvez toujours glisser un établissement vers une autre tournée ou changer l'ordre. La durée de chaque tournée s'affiche et une alerte signale une tournée de plus de 7 h ou une heure limite dépassée. Imprimez ensuite les feuilles de route et les bons de livraison.
+6. **Téléphone du chauffeur** : dans **Chauffeurs**, cliquez « QR code téléphone », puis « Créer son QR code » et imprimez-le. Le chauffeur le scanne avec l'appareil photo de son téléphone : il arrive sur ses tournées sans mot de passe, avec les boutons Google Maps et Waze pour chaque arrêt. Il peut ajouter la page à l'écran d'accueil (Partager > « Sur l'écran d'accueil ») pour l'ouvrir comme une application. S'il perd son téléphone, « Générer un nouveau QR code » déconnecte l'ancien.
+
+Le téléphone doit pouvoir joindre le Mac : même Wi-Fi que le Mac, et autorisez les connexions entrantes pour « node » si macOS le demande. Le QR code utilise automatiquement l'adresse du Mac sur le Wi-Fi (par exemple http://192.168.1.20:3000). Pour une utilisation depuis l'extérieur (4G), l'application devra être hébergée sur un serveur : renseignez alors son adresse dans Paramètres.
 
 Pour essayer sur le Mac : connectez-vous avec chauffeur@demo.fr dans une fenêtre de navigation privée, ou ouvrez « Espace chauffeur » depuis le menu de la cuisine.
 

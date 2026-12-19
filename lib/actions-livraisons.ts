@@ -5,6 +5,9 @@ import { redirect } from "next/navigation";
 import { db } from "./db";
 import { exigerRole, hacherMotDePasse, motDePasseValide, type UtilisateurConnecte } from "./auth";
 import { versDate } from "./dates";
+import { randomBytes } from "node:crypto";
+import { geocoder } from "./geo";
+import { proposerTournees, COULEURS_TOURNEES } from "./assistant-tournees";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string) => txt(f, k) || null;
@@ -56,8 +59,8 @@ export async function enregistrerChauffeur(f: FormData) {
         if (!mdp) err(retour, "Indiquez un mot de passe provisoire pour créer l'accès du chauffeur.");
         utilisateurId = (await db.utilisateur.create({ data: { email, nom: data.nom, role: "CHAUFFEUR", motDePasse: await hacherMotDePasse(mdp) } })).id;
       }
-    } else if (utilisateurId) {
-      // Adresse retirée : le compte est désactivé
+    } else if (utilisateurId && (!existant?.utilisateur?.email.endsWith("@qr.local") || !data.actif)) {
+      // Adresse retirée (ou chauffeur désactivé) : le compte est désactivé. Un compte créé par QR code reste actif.
       await db.utilisateur.update({ where: { id: utilisateurId }, data: { actif: false } });
       await db.session.deleteMany({ where: { utilisateurId } });
     }
@@ -225,3 +228,87 @@ export async function terminerTournee(f: FormData) {
   rafraichir();
   redirect(`/chauffeur/${id}?terminee=1`);
 }
+
+// ---------- Assistant de tournées ----------
+// Géolocalise la cuisine et les établissements qui ont une adresse mais pas encore de position
+export async function geolocaliserAdresses(f: FormData) {
+  await exigerRole("ADMIN");
+  const retour = txt(f, "retour") || "/livraisons/assistant";
+  const prm = await db.parametres.findUnique({ where: { id: 1 } });
+  let ok = 0, echecs: string[] = [];
+  if (prm?.adresse && prm.latitude === null) {
+    const g = await geocoder(prm.adresse);
+    if (g) { await db.parametres.update({ where: { id: 1 }, data: { latitude: g.lat, longitude: g.lon } }); ok++; } else echecs.push("la cuisine");
+  }
+  const etabs = await db.etablissement.findMany({ where: { actif: true, adresse: { not: null }, OR: [{ latitude: null }, { longitude: null }] } });
+  for (const e of etabs) {
+    const g = await geocoder(e.adresse!);
+    if (g) { await db.etablissement.update({ where: { id: e.id }, data: { latitude: g.lat, longitude: g.lon } }); ok++; } else echecs.push(e.nom);
+  }
+  echecs = echecs.slice(0, 8);
+  revalidatePath("/livraisons", "layout");
+  redirect(`${retour}${retour.includes("?") ? "&" : "?"}geo=${ok}${echecs.length ? `&echecs=${encodeURIComponent(echecs.join(", "))}` : ""}`);
+}
+
+// Applique la proposition de l'assistant : au plan du jour (mode jour) ou aux tournées types (mode types)
+export async function appliquerProposition(f: FormData) {
+  await exigerRole("ADMIN", "CUISINE");
+  const mode = txt(f, "mode") === "types" ? "types" : "jour";
+  const dateISO = txt(f, "date");
+  const date = versDate(dateISO);
+  const depart = heure(txt(f, "heureDepart"), "14:00");
+  const retour = `/livraisons/assistant?mode=${mode}&date=${dateISO}&depart=${depart}`;
+  if (mode === "types") await exigerRole("ADMIN");
+  const p = await proposerTournees(mode, date, depart);
+  if (!p.propositions.length) err(retour, "Aucune proposition à appliquer.");
+  let couleur = p.tournees.length;
+  const utilisees = new Set<number>();
+  await db.$transaction(async (tx) => {
+    for (const prop of p.propositions) {
+      let tourneeId = prop.tourneeId;
+      if (!tourneeId) {
+        const nom = (await tx.tournee.findUnique({ where: { nom: prop.nom } })) ? `${prop.nom} (${randomBytes(2).toString("hex")})` : prop.nom;
+        tourneeId = (await tx.tournee.create({ data: { nom, couleur: COULEURS_TOURNEES[couleur++ % COULEURS_TOURNEES.length], heureDepart: depart } })).id;
+      }
+      utilisees.add(tourneeId);
+      const ids = prop.etapes.map((e) => e.etablissementId);
+      if (mode === "types") {
+        await tx.tournee.update({ where: { id: tourneeId }, data: { heureDepart: depart } });
+        for (const [i, id] of ids.entries()) await tx.etablissement.update({ where: { id }, data: { tourneeId, ordreTournee: i + 1 } });
+      } else {
+        const tj = await tx.tourneeJour.upsert({ where: { date_tourneeId: { date, tourneeId } }, update: { heureDepart: depart }, create: { date, tourneeId, heureDepart: depart } });
+        await tx.arretLivraison.deleteMany({ where: { etablissementId: { in: ids }, livreLe: null, tourneeJour: { date, statut: "PREVUE" } } });
+        await tx.arretLivraison.createMany({ data: ids.map((etablissementId, i) => ({ tourneeJourId: tj.id, etablissementId, ordre: (i + 1) * 10 })) });
+      }
+    }
+    // Tournées types devenues vides : on les garde (véhicule, chauffeur) mais sans établissement
+    if (mode === "types") {
+      const places = p.propositions.flatMap((x) => x.etapes.map((e) => e.etablissementId));
+      await tx.etablissement.updateMany({ where: { tourneeId: { notIn: [...utilisees] }, id: { in: places } }, data: { tourneeId: null } });
+    }
+  });
+  rafraichir();
+  revalidatePath("/admin/tournees");
+  redirect(mode === "types" ? "/admin/tournees?ok=1" : `/livraisons?date=${dateISO}&optimise=1`);
+}
+
+// ---------- Connexion des chauffeurs par QR code ----------
+export async function genererQrChauffeur(f: FormData) {
+  await exigerRole("ADMIN");
+  const id = ent(f, "id") ?? 0;
+  const c = await db.chauffeur.update({ where: { id }, data: { jetonAcces: randomBytes(24).toString("base64url") } });
+  // Nouveau QR code (téléphone perdu, changement de chauffeur) : les sessions ouvertes sont fermées
+  if (c.utilisateurId) await db.session.deleteMany({ where: { utilisateurId: c.utilisateurId } });
+  revalidatePath("/admin/chauffeurs", "layout");
+  redirect(`/admin/chauffeurs/${id}/qr`);
+}
+
+export async function supprimerQrChauffeur(f: FormData) {
+  await exigerRole("ADMIN");
+  const id = ent(f, "id") ?? 0;
+  const c = await db.chauffeur.update({ where: { id }, data: { jetonAcces: null } });
+  if (c.utilisateurId) await db.session.deleteMany({ where: { utilisateurId: c.utilisateurId } });
+  revalidatePath("/admin/chauffeurs", "layout");
+  redirect(`/admin/chauffeurs/${id}/qr`);
+}
+

@@ -25,6 +25,8 @@ export function formatDate(d: Date): string {
   const t = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(d);
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+// Même date, sans majuscule, pour l'insérer dans une phrase (« repas du mardi 22 décembre »)
+export const dateDansPhrase = (d: Date) => { const t = formatDate(d); return t.charAt(0).toLowerCase() + t.slice(1); };
 export function formatDateHeure(d: Date): string {
   return new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: FUSEAU }).format(d);
 }

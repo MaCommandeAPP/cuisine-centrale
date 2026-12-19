@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { versDate, ajouterJours } from "./dates";
+import { matriceTrajets, type Point } from "./geo";
 
 // Statuts de commande qui donnent lieu à une livraison
 export const STATUTS_A_LIVRER = ["ENVOYEE", "VERROUILLEE", "EN_PRODUCTION", "PREPAREE", "EN_LIVRAISON", "LIVREE", "FACTUREE"] as const;
@@ -18,10 +19,23 @@ export function heurePrevue(depart: string, index: number, dureeTrajet: number, 
   return heureAjoutee(depart, dureeTrajet * (index + 1) + dureeArret * index);
 }
 
-// Établissements à livrer à une date : au moins une commande reçue avec des portions
-async function etablissementsALivrer(date: Date) {
+// Livraison la veille de la consommation (J-1) : la tournée du lundi soir apporte les repas du mardi.
+// Si l'on ne livre pas tous les jours, une livraison couvre aussi les jours de consommation jusqu'à la livraison suivante
+// (ex. livraisons du lundi au vendredi : le vendredi apporte samedi, dimanche et lundi).
+export async function joursConsommes(dateLivraison: Date): Promise<Date[]> {
+  const prm = await db.parametres.findUnique({ where: { id: 1 }, select: { joursLivraison: true } });
+  const jours = prm?.joursLivraison?.length ? prm.joursLivraison : [0, 1, 2, 3, 4, 5, 6];
+  if (!jours.includes(dateLivraison.getUTCDay())) return [];
+  const l = [ajouterJours(dateLivraison, 1)];
+  for (let k = 1; k < 7 && !jours.includes(ajouterJours(dateLivraison, k).getUTCDay()); k++) l.push(ajouterJours(dateLivraison, k + 1));
+  return l;
+}
+
+// Établissements à livrer à une date de livraison : au moins une commande reçue avec des portions pour les jours couverts
+export async function etablissementsALivrer(date: Date) {
+  const dates = await joursConsommes(date);
   const cmds = await db.commande.findMany({
-    where: { date, statut: { in: [...STATUTS_A_LIVRER] }, lignes: { some: { quantite: { gt: 0 } } } },
+    where: { date: { in: dates }, statut: { in: [...STATUTS_A_LIVRER] }, lignes: { some: { quantite: { gt: 0 } } } },
     select: { etablissementId: true },
   });
   return new Set(cmds.map((c) => c.etablissementId));
@@ -53,18 +67,41 @@ export async function preparerLivraisons(date: Date) {
   }
 }
 
+const minutesDe = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
+export const dureeLisible = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, "0")}`;
+
+// Horaires d'une tournée : avec les positions GPS (cuisine et arrêts), temps de trajet calculés ; sinon estimation fixe de la tournée type
+export async function horairesTournee(depart: string, arrets: { latitude: number | null; longitude: number | null; dureeArret: number }[], repli: { dureeTrajet: number; dureeArret: number }) {
+  const prm = await db.parametres.findUnique({ where: { id: 1 } });
+  const cuisine: Point | null = prm?.latitude != null && prm?.longitude != null ? { lat: prm.latitude, lon: prm.longitude } : null;
+  const geo = cuisine && arrets.every((a) => a.latitude !== null && a.longitude !== null);
+  if (!arrets.length) return { heures: [] as string[], retour: depart, duree: 0, km: null as number | null, calcule: !!geo };
+  if (geo) {
+    const m = await matriceTrajets([cuisine!, ...arrets.map((a) => ({ lat: a.latitude!, lon: a.longitude! }))], prm!.routage, prm!.vitesseMoyenne);
+    let t = 0, km = 0, prec = 0;
+    const heures: string[] = [];
+    arrets.forEach((a, i) => { t += m.minutes[prec][i + 1]; km += m.km[prec][i + 1]; heures.push(heureAjoutee(depart, t)); t += a.dureeArret; prec = i + 1; });
+    t += m.minutes[prec][0]; km += m.km[prec][0];
+    return { heures, retour: heureAjoutee(depart, t), duree: t, km, calcule: true };
+  }
+  const heures = arrets.map((_, i) => heurePrevue(depart, i, repli.dureeTrajet, repli.dureeArret));
+  const duree = repli.dureeTrajet * (arrets.length + 1) + repli.dureeArret * arrets.length;
+  return { heures, retour: heureAjoutee(depart, duree), duree, km: null, calcule: false };
+}
+
 export type PortionsArret = { midi: number; soir: number; total: number };
 
 // Plan complet d'une date : tournées du jour, arrêts ordonnés avec portions et horaires, établissements à affecter
 export async function planLivraisons(date: Date) {
   await preparerLivraisons(date);
+  const consommation = await joursConsommes(date);
   const [jours, commandes, chauffeurs, vehicules] = await Promise.all([
     db.tourneeJour.findMany({
       where: { date, tournee: { actif: true } },
       include: { tournee: true, chauffeur: true, vehicule: true, arrets: { include: { etablissement: true }, orderBy: [{ ordre: "asc" }, { id: "asc" }] } },
       orderBy: { tournee: { nom: "asc" } },
     }),
-    db.commande.findMany({ where: { date, statut: { in: [...STATUTS_A_LIVRER] } }, include: { lignes: true, etablissement: true } }),
+    db.commande.findMany({ where: { date: { in: consommation }, statut: { in: [...STATUTS_A_LIVRER] } }, include: { lignes: true, etablissement: true } }),
     db.chauffeur.findMany({ where: { actif: true }, orderBy: { nom: "asc" } }),
     db.vehicule.findMany({ where: { actif: true }, orderBy: { nom: "asc" } }),
   ]);
@@ -82,21 +119,24 @@ export async function planLivraisons(date: Date) {
     .filter((c) => (portions.get(c.etablissementId)?.total ?? 0) > 0 && !places.has(c.etablissementId) && !vus.has(c.etablissementId) && vus.add(c.etablissementId))
     .map((c) => ({ etablissement: c.etablissement, portions: portions.get(c.etablissementId)! }));
 
-  const tournees = jours.map((j) => {
+  const prm = await db.parametres.findUnique({ where: { id: 1 } });
+  const dureeMax = prm?.dureeMaxTournee ?? 420;
+  const tournees = await Promise.all(jours.map(async (j) => {
+    const h = await horairesTournee(j.heureDepart, j.arrets.map((a) => a.etablissement), j.tournee);
     const arrets = j.arrets.map((a, i) => ({
       ...a,
       portions: portions.get(a.etablissementId) ?? { midi: 0, soir: 0, total: 0 },
-      heurePrevue: heurePrevue(j.heureDepart, i, j.tournee.dureeTrajet, j.tournee.dureeArret),
+      heurePrevue: h.heures[i],
+      enRetard: !!a.etablissement.livrerAvant && minutesDe(h.heures[i]) > minutesDe(a.etablissement.livrerAvant),
       alerteTemperature: a.temperature !== null && a.temperature > TEMPERATURE_MAX,
     }));
-    const fin = arrets.length ? heureAjoutee(arrets[arrets.length - 1].heurePrevue, j.tournee.dureeArret + j.tournee.dureeTrajet) : j.heureDepart;
     return {
-      ...j, arrets, retourPrevu: fin,
+      ...j, arrets, retourPrevu: h.retour, dureePrevue: h.duree, kmPrevus: h.km, horairesCalcules: h.calcule, depasse: h.duree > dureeMax,
       livres: arrets.filter((a) => a.livreLe).length,
       portions: arrets.reduce((s, a) => s + a.portions.total, 0),
       reserves: arrets.filter((a) => a.reserves || a.alerteTemperature).length,
     };
-  });
+  }));
 
   // Conflits : même chauffeur ou même véhicule sur deux tournées dont les créneaux se chevauchent
   const conflits: string[] = [];
@@ -109,22 +149,25 @@ export async function planLivraisons(date: Date) {
     if (a.vehiculeId && a.vehiculeId === b.vehiculeId) conflits.push(`Le véhicule ${a.vehicule?.nom} est affecté à « ${a.tournee.nom} » et « ${b.tournee.nom} » sur des horaires qui se chevauchent.`);
   }
   for (const t of actives) {
+    if (t.depasse) conflits.push(`« ${t.tournee.nom} » dure ${dureeLisible(t.dureePrevue)}, au-delà du maximum de ${dureeLisible(dureeMax)} : utilisez l'assistant de tournées ou déplacez des arrêts.`);
+    for (const a of t.arrets) if (a.enRetard) conflits.push(`${a.etablissement.nom} serait livré à ${a.heurePrevue}, après son heure limite (${a.etablissement.livrerAvant}).`);
     if (!t.chauffeurId) conflits.push(`« ${t.tournee.nom} » n'a pas de chauffeur.`);
     if (!t.vehiculeId) conflits.push(`« ${t.tournee.nom} » n'a pas de véhicule.`);
   }
-  return { tournees, aAffecter, chauffeurs, vehicules, conflits };
+  return { tournees, aAffecter, chauffeurs, vehicules, conflits, consommation, dureeMax };
 }
 
-// Lignes du bon de livraison d'un établissement pour une date (midi et soir)
+// Lignes du bon de livraison d'un établissement pour une date de livraison (repas du ou des jours suivants, midi et soir).
+// Les plats sont fabriqués le jour de la livraison.
 export async function lignesBonLivraison(date: Date, etablissementId: number) {
   const cmds = await db.commande.findMany({
-    where: { date, etablissementId, statut: { in: [...STATUTS_A_LIVRER] } },
+    where: { date: { in: await joursConsommes(date) }, etablissementId, statut: { in: [...STATUTS_A_LIVRER] } },
     include: { lignes: { where: { quantite: { gt: 0 } }, include: { recette: true, typeConvive: true } } },
-    orderBy: { repas: "asc" },
+    orderBy: [{ date: "asc" }, { repas: "asc" }],
   });
-  const fab = ajouterJours(date, -1);
+  const fab = date;
   return cmds.map((c) => ({
-    repas: c.repas,
+    repas: c.repas, date: c.date,
     lignes: c.lignes
       .sort((a, b) => a.recette.composante.localeCompare(b.recette.composante) || a.recette.nom.localeCompare(b.recette.nom))
       .map((l) => ({

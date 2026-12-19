@@ -65,6 +65,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <label className="champ">E-mail<input name="email" type="email" defaultValue={e?.email ?? ""} /></label>
         </div>
         <div className="ligne">
+          <label className="champ">Livrer avant<input name="livrerAvant" type="time" defaultValue={e?.livrerAvant ?? ""} /></label>
+          <label className="champ">Déchargement (min)<input name="dureeArret" type="number" min="1" max="120" defaultValue={e?.dureeArret ?? 10} className="petit" /></label>
+          <label className="champ">Latitude<input name="latitude" inputMode="decimal" defaultValue={e?.latitude?.toString() ?? ""} placeholder="calculée" className="moyen" /></label>
+          <label className="champ">Longitude<input name="longitude" inputMode="decimal" defaultValue={e?.longitude?.toString() ?? ""} placeholder="calculée" className="moyen" /></label>
+          <span className="muted" style={{ alignSelf: "end" }}>{e?.latitude != null ? "Position GPS connue." : "La position est calculée depuis l'adresse à l'enregistrement."}</span>
+        </div>
+        <div className="ligne">
           <label className="champ large">Consignes de livraison<input name="consignesLivraison" defaultValue={e?.consignesLivraison ?? ""} placeholder="Code portail, horaires de réception, quai, personne à appeler…" /></label>
         </div>
 

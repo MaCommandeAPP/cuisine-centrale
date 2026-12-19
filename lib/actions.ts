@@ -6,11 +6,13 @@ import { redirect } from "next/navigation";
 import { db } from "./db";
 import { exigerRole, exigerAccesEtablissement } from "./auth";
 import { nouveauJeton } from "./acces";
+import { geocoder } from "./geo";
 import { versDate, heureLimiteCommande } from "./dates";
 import type { Repas, StatutCommande } from "@prisma/client";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string) => txt(f, k) || null;
+const coord = (f: FormData, k: string, max: number) => { const n = Number(String(f.get(k) ?? "").trim().replace(",", ".")); return String(f.get(k) ?? "").trim() && Number.isFinite(n) && Math.abs(n) <= max ? n : null; };
 const num = (f: FormData, k: string, def = 0) => {
   const v = parseFloat(txt(f, k).replace(",", "."));
   return Number.isFinite(v) ? v : def;
@@ -132,8 +134,17 @@ export async function enregistrerEtablissement(f: FormData) {
     nom: txt(f, "nom"), type: txt(f, "type") || "Autre", adresse: opt(f, "adresse"), contact: opt(f, "contact"), email: opt(f, "email"),
     heureLimite: txt(f, "heureLimite") || "10:00", joursAvance: num(f, "joursAvance", 2), coefficient: num(f, "coefficient", 1),
     nbChoixMax: num(f, "nbChoixMax", 2), tourneeId: num(f, "tourneeId") || null, consignesLivraison: opt(f, "consignesLivraison"), actif: f.get("actif") === "on" || !id,
-    ordreTournee: 0,
+    ordreTournee: 0, livrerAvant: /^\d{2}:\d{2}$/.test(txt(f, "livrerAvant")) ? txt(f, "livrerAvant") : null, dureeArret: Math.min(120, Math.max(1, num(f, "dureeArret", 10) || 10)),
+    latitude: coord(f, "latitude", 90), longitude: coord(f, "longitude", 180),
   };
+  // Position GPS : saisie à la main, sinon calculée depuis l'adresse (nouvelle adresse ou position inconnue)
+  const ancien = id ? await db.etablissement.findUnique({ where: { id }, select: { adresse: true, latitude: true, longitude: true } }) : null;
+  const adresseChangee = !ancien || ancien.adresse !== data.adresse;
+  const saisieManuelle = data.latitude !== null && data.longitude !== null && (!ancien || data.latitude !== ancien.latitude || data.longitude !== ancien.longitude);
+  if (data.adresse && !saisieManuelle && (adresseChangee || data.latitude === null || data.longitude === null)) {
+    const g = await geocoder(data.adresse);
+    if (g) { data.latitude = g.lat; data.longitude = g.lon; } else if (adresseChangee) { data.latitude = null; data.longitude = null; }
+  }
   // Changement de tournée : l'établissement passe en fin de tournée
   const avant = id ? await db.etablissement.findUnique({ where: { id }, select: { tourneeId: true, ordreTournee: true } }) : null;
   if (avant && avant.tourneeId === data.tourneeId) data.ordreTournee = avant.ordreTournee;
@@ -301,7 +312,20 @@ export async function enregistrerParametres(f: FormData) {
     nomCuisine: txt(f, "nomCuisine") || "Cuisine centrale", adresse: opt(f, "adresse"), telephone: opt(f, "telephone"),
     numeroAgrement: opt(f, "numeroAgrement"), conservation: txt(f, "conservation") || "À conserver entre 0 et 3 °C",
     mentionEtiquette: opt(f, "mentionEtiquette"),
+    latitude: coord(f, "latitude", 90), longitude: coord(f, "longitude", 180),
+    dureeMaxTournee: Math.min(900, Math.max(60, Math.round(Number(txt(f, "dureeMaxHeures").replace(",", ".")) * 60) || 420)),
+    vitesseMoyenne: Math.min(110, Math.max(15, num(f, "vitesseMoyenne", 45) || 45)),
+    routage: txt(f, "routage") === "OSRM" ? "OSRM" : "ESTIMATION",
+    adressePublique: opt(f, "adressePublique"),
+    joursLivraison: f.getAll("joursLivraison").map(Number).filter((j) => j >= 0 && j <= 6),
   };
+  if (!data.joursLivraison.length) data.joursLivraison = [0, 1, 2, 3, 4, 5, 6];
+  const avant = await db.parametres.findUnique({ where: { id: 1 } });
+  const saisie = data.latitude !== null && data.longitude !== null && (data.latitude !== avant?.latitude || data.longitude !== avant?.longitude);
+  if (data.adresse && !saisie && (avant?.adresse !== data.adresse || data.latitude === null)) {
+    const g = await geocoder(data.adresse);
+    if (g) { data.latitude = g.lat; data.longitude = g.lon; }
+  }
   await db.parametres.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
   redirect("/admin/parametres?ok=1");
 }

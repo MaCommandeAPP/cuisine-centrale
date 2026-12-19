@@ -1,7 +1,7 @@
 import { exigerRole } from "@/lib/auth";
 import { planLivraisons, lignesBonLivraison, TEMPERATURE_MAX } from "@/lib/livraisons";
 import { lireParametres } from "@/lib/parametres";
-import { versDate, aujourdhuiISO, formatDate } from "@/lib/dates";
+import { versDate, aujourdhuiISO, formatDate, dateDansPhrase } from "@/lib/dates";
 import BoutonImprimer from "@/components/BoutonImprimer";
 
 export const dynamic = "force-dynamic";
@@ -78,8 +78,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
                   <div><span className="muted">Livraison</span><strong>{formatDate(date)}</strong><div>{t.tournee.nom} · arrêt {t.arrets.indexOf(a) + 1} · {a.heurePrevue}</div></div>
                 </div>
                 {b.map((c) => (
-                  <table key={c.repas} className="bl-lignes">
-                    <thead><tr><th colSpan={7}>{c.repas === "MIDI" ? "Déjeuner" : "Dîner"}</th></tr>
+                  <table key={`${c.date.toISOString()}-${c.repas}`} className="bl-lignes">
+                    <thead><tr><th colSpan={7}>{c.repas === "MIDI" ? "Déjeuner" : "Dîner"} du {dateDansPhrase(c.date)}</th></tr>
                       <tr><th>Composante</th><th>Plat</th><th>Convive</th><th>Texture</th><th className="n">Portions</th><th>Lot</th><th>DLC</th></tr></thead>
                     <tbody>{c.lignes.sort((x, y) => COMPOSANTES.indexOf(x.composante) - COMPOSANTES.indexOf(y.composante)).map((l, k) => (
                       <tr key={k}><td>{l.composante}</td><td>{l.plat}</td><td>{l.convive}</td><td>{l.texture}</td><td className="n">{l.quantite}</td><td>{l.lot}</td><td>{fmt.format(l.dlc)}</td></tr>

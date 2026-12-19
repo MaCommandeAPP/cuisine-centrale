@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { exigerRole } from "@/lib/auth";
 import { verrouillerCommandesEchues } from "@/lib/production";
-import { planLivraisons } from "@/lib/livraisons";
-import { aujourdhuiISO, versDate, versISO, ajouterJours, formatDate, FUSEAU } from "@/lib/dates";
+import { planLivraisons, dureeLisible } from "@/lib/livraisons";
+import { aujourdhuiISO, versDate, versISO, ajouterJours, formatDate, dateDansPhrase, FUSEAU } from "@/lib/dates";
 import PlanLivraison, { type ColonneTournee, type CarteArret } from "@/components/PlanLivraison";
 import Actualisation from "@/components/Actualisation";
 
@@ -10,16 +10,16 @@ export const dynamic = "force-dynamic";
 
 const hm = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: FUSEAU }).format(d) : null);
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string; optimise?: string }> }) {
   const u = await exigerRole("ADMIN", "CUISINE");
   await verrouillerCommandesEchues();
-  const { date: q } = await searchParams;
+  const { date: q, optimise } = await searchParams;
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(q ?? "") ? q! : aujourdhuiISO();
   const date = versDate(dateISO);
   const plan = await planLivraisons(date);
 
   const colonnes: ColonneTournee[] = plan.tournees.map((t) => ({
-    id: t.id, nom: t.tournee.nom, couleur: t.tournee.couleur, statut: t.statut, heureDepart: t.heureDepart, retourPrevu: t.retourPrevu,
+    id: t.id, nom: t.tournee.nom, couleur: t.tournee.couleur, statut: t.statut, heureDepart: t.heureDepart, retourPrevu: t.retourPrevu, duree: dureeLisible(t.dureePrevue), depasse: t.depasse, km: t.kmPrevus !== null ? Math.round(t.kmPrevus) : null,
     chauffeurId: t.chauffeurId, vehiculeId: t.vehiculeId, livres: t.livres, portions: t.portions,
     arrets: t.arrets.map((a) => ({
       etablissementId: a.etablissementId, nom: a.etablissement.nom, type: a.etablissement.type, adresse: a.etablissement.adresse,
@@ -37,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       <div className="entete-page">
         <div>
           <h2>Plan de livraison</h2>
-          <p className="sous">Glissez les établissements d'une tournée à l'autre ou changez l'ordre de passage. Les horaires se recalculent seuls.</p>
+          <p className="sous">Livraison la veille de la consommation{plan.consommation.length ? ` : ce plan apporte les repas du ${plan.consommation.map((d) => dateDansPhrase(d)).join(", du ")}` : " : pas de livraison ce jour-là"}. Glissez les établissements d'une tournée à l'autre ou changez l'ordre de passage : les horaires se recalculent seuls.</p>
         </div>
         <Actualisation secondes={20} />
       </div>
@@ -48,6 +48,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
         <strong>{formatDate(date)}</strong>
         <span style={{ flex: 1 }} />
         {nbArrets > 0 && <Link className="bouton" href={`/livraisons/imprimer?date=${dateISO}`} target="_blank">Imprimer toutes les feuilles de route</Link>}
+        <Link className="bouton" href={`/livraisons/assistant?date=${dateISO}`}>Assistant de tournées</Link>
         {u.role === "ADMIN" && <Link className="bouton second" href="/admin/tournees">Tournées types</Link>}
       </div>
       <div className="kpis">
@@ -57,6 +58,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
         <div className={reserves ? "kpi-alerte" : ""}><strong>{reserves}</strong><span>réserve(s) ou alerte(s) température</span></div>
         <div className={libres.length ? "kpi-alerte" : ""}><strong>{libres.length}</strong><span>à affecter</span></div>
       </div>
+      {optimise && <div className="ok">Tournées optimisées appliquées. Vous pouvez encore déplacer les arrêts à la main.</div>}
       {plan.conflits.length > 0 && nbArrets > 0 && <div className="alerte"><strong>À vérifier :</strong><ul>{plan.conflits.map((c) => <li key={c}>{c}</li>)}</ul></div>}
       {!colonnes.length ? (
         <div className="carte">Aucune tournée type n'est créée. {u.role === "ADMIN" ? <Link href="/admin/tournees">Créer les tournées</Link> : "Demandez à l'administrateur de les créer."}</div>

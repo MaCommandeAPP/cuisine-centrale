@@ -19,6 +19,8 @@ export type Solution = {
   surcout: number; // minutes de route en plus au total (négatif = gain)
   ordres: { tourneeJourId: number; etablissementIds: number[] }[];
   departs: { tourneeJourId: number; heure: string }[];
+  vehicules?: { tourneeJourId: number; vehiculeId: number }[];
+  tourneeJourIds?: number[]; // tournées concernées
 };
 
 const minutesDe = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
@@ -35,13 +37,13 @@ export async function solutionsTournees(date: Date, plan?: Plan) {
     else if (t.arrets.some((a) => a.etablissement.latitude === null || a.etablissement.longitude === null))
       bloquees.push(`« ${t.tournee.nom} » a des établissements sans position GPS (${t.arrets.filter((a) => a.etablissement.latitude === null || a.etablissement.longitude === null).map((a) => a.etablissement.nom).join(", ")}) : lancez « Géolocaliser les adresses » dans l'assistant de tournées ou saisissez la position sur la fiche.`);
   }
-  if (prm?.latitude == null || prm?.longitude == null) return { problemes: [] as string[], solutions: [] as Solution[], sansGps: true, bloquees: [...bloquees, "La position de la cuisine est inconnue : renseignez son adresse dans Paramètres."] };
+  if (prm?.latitude == null || prm?.longitude == null) return { problemes: [] as string[], solutions: [] as Solution[], sansGps: true, libres: [] as string[], bloquees: [...bloquees, "La position de la cuisine est inconnue : renseignez son adresse dans Paramètres."] };
   const cuisine: Point = { lat: prm.latitude, lon: prm.longitude };
   const dureeMax = plan.dureeMax;
   // Tournées modifiables : pas encore parties, avec des arrêts tous géolocalisés
   const modifiables = plan.tournees.filter((t) => t.statut === "PREVUE" && t.arrets.every((a) => a.etablissement.latitude !== null && a.etablissement.longitude !== null && !a.livreLe));
   const arrets = modifiables.flatMap((t) => t.arrets);
-  if (!arrets.length) return { problemes: [] as string[], solutions: [] as Solution[], sansGps: false, bloquees };
+  if (!arrets.length) return { problemes: [] as string[], solutions: [] as Solution[], sansGps: false, bloquees, libres: [] as string[] };
   const points = [cuisine, ...arrets.map((a) => ({ lat: a.etablissement.latitude!, lon: a.etablissement.longitude! }))];
   const matrices = new Map<boolean, Matrice>();
   const matrice = async (sansPeage: boolean) => {
@@ -157,9 +159,27 @@ export async function solutionsTournees(date: Date, plan?: Plan) {
       }
     }
   }
+  // Camion trop petit : un véhicule libre ce jour-là et assez grand
+  const ppc = prm.portionsParConteneur ?? 50;
+  const occupes = new Set(plan.tournees.filter((x) => x.arrets.length && x.vehiculeId).map((x) => x.vehiculeId!));
+  const flotte = await db.vehicule.findMany({ where: { actif: true, capacite: { not: null } }, orderBy: { capacite: "asc" } });
+  for (const t of enDifficulte) {
+    const e = evals.get(t.id)!.ev(seqDe(t));
+    if (!t.capacitePortions || e.charge <= t.capacitePortions) continue;
+    const v = flotte.find((x) => !occupes.has(x.id) && x.id !== t.vehiculeId && x.capacite! * ppc >= e.charge);
+    if (v) solutions.push({
+      titre: `Prendre le véhicule ${v.nom} (${v.immatriculation}) pour « ${t.tournee.nom} »`,
+      detail: `Capacité d'environ ${(v.capacite! * ppc).toLocaleString("fr-FR")} portions pour ${e.charge.toLocaleString("fr-FR")} à transporter${e.duree > dureeMax || e.retard ? " (la durée reste à régler)" : ""}. Aucun arrêt ne change de tournée.`,
+      resout: e.duree <= dureeMax && e.retard === 0, surcout: 0, ordres: [], departs: [], vehicules: [{ tourneeJourId: t.id, vehiculeId: v.id }], tourneeJourIds: [t.id],
+    });
+    else if (!solutions.some((x) => x.resout && x.ordres.some((o) => o.tourneeJourId === t.id)))
+      solutions.push({ titre: `Aucun camion libre assez grand pour « ${t.tournee.nom} »`, detail: `${e.charge.toLocaleString("fr-FR")} portions pour ${t.capacitePortions.toLocaleString("fr-FR")} de capacité : déplacez des arrêts vers une autre tournée, ou ajoutez un camion dans Administration > Véhicules puis créez une tournée de plus avec l'assistant.`, resout: false, surcout: 0, ordres: [], departs: [], tourneeJourIds: [t.id] });
+  }
   // Les solutions qui règlent le problème d'abord, puis celles qui coûtent le moins de route
+  for (const x of solutions) if (!x.tourneeJourIds?.length) x.tourneeJourIds = [...new Set([...x.ordres.map((o) => o.tourneeJourId), ...x.departs.map((d) => d.tourneeJourId)])];
   solutions.sort((a, b) => Number(b.resout) - Number(a.resout) || a.surcout - b.surcout);
-  return { problemes, solutions: solutions.slice(0, 6), sansGps: false, bloquees };
+  const libres = flotte.filter((v) => !occupes.has(v.id)).map((v) => `${v.nom} (${(v.capacite! * ppc).toLocaleString("fr-FR")} portions)`);
+  return { problemes, solutions: solutions.slice(0, 6), sansGps: false, bloquees, libres };
 }
 
 // Application d'une solution : nouvel ordre et nouvelle répartition des arrêts, heure de départ
@@ -172,5 +192,6 @@ export async function appliquerSolutionTournees(date: Date, s: Solution) {
         await tx.arretLivraison.updateMany({ where: { etablissementId, livreLe: null, tourneeJour: { date, statut: "PREVUE" } }, data: { tourneeJourId: tj.id, ordre: (i + 1) * 10 } });
     }
     for (const d of s.departs) await tx.tourneeJour.update({ where: { id: d.tourneeJourId }, data: { heureDepart: d.heure } });
+    for (const v of s.vehicules ?? []) await tx.tourneeJour.update({ where: { id: v.tourneeJourId }, data: { vehiculeId: v.vehiculeId } });
   });
 }

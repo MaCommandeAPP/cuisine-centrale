@@ -34,11 +34,27 @@ const echantillon = (l: Pt[], max: number) => (l.length <= max ? l : l.filter((_
 const echapper = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const euros = (n: number) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} €`;
 
+// Serveurs Overpass (OpenStreetMap) : le principal limite les requêtes simultanées, d'où une file d'attente et des serveurs de secours
+const SERVEURS_OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+let fileOverpass: Promise<unknown> = Promise.resolve();
 async function overpass(lignes: Pt[][], filtre: string) {
-  const parts = lignes.map((l) => `nwr[${filtre}](around:${DISTANCE_MAX_KM * 1000},${echantillon(l, 120).map((p) => `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`).join(",")});`).join("");
-  const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(`[out:json][timeout:25];(${parts});out center tags;`), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
-  if (!r.ok) throw new Error(String(r.status));
-  const j = (await r.json()) as { elements: { lat?: number; lon?: number; center?: Pt; tags?: Record<string, string> }[] };
+  const parts = lignes.map((l) => `nwr[${filtre}](around:${DISTANCE_MAX_KM * 1000},${echantillon(l, 80).map((p) => `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`).join(",")});`).join("");
+  const corps = "data=" + encodeURIComponent(`[out:json][timeout:40];(${parts});out center tags;`);
+  const appel = async () => {
+    let derniere: unknown = null;
+    for (const [n, url] of [...SERVEURS_OVERPASS, SERVEURS_OVERPASS[0]].entries()) {
+      try {
+        if (n) await new Promise((r) => setTimeout(r, 1500));
+        const r = await fetch(url, { method: "POST", body: corps, headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+        if (!r.ok) throw new Error(String(r.status));
+        return (await r.json()) as { elements: { lat?: number; lon?: number; center?: Pt; tags?: Record<string, string> }[] };
+      } catch (e) { derniere = e; }
+    }
+    throw derniere;
+  };
+  const suite = fileOverpass.then(appel, appel);
+  fileOverpass = suite.catch(() => null);
+  const j = await suite;
   return j.elements.map((e) => ({ lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon, tags: e.tags ?? {} })).filter((e): e is Pt & { tags: Record<string, string> } => e.lat !== undefined && e.lon !== undefined);
 }
 

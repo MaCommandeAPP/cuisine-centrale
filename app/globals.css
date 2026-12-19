@@ -701,9 +701,9 @@ fieldset.coches legend { font-size:13px; font-weight:600; padding:0 4px; }
 /* Solutions proposées */
 .solutions h3 { margin-top:0; }
 .solutions ol { list-style:none; padding:0; margin:12px 0 0; display:grid; gap:10px; }
-.solutions li { display:flex; align-items:center; gap:16px; padding:12px 14px; border:1px solid #e2e8f0; border-radius:12px; background:#fff; }
-.solutions li > div { flex:1; }
-.solutions li .badge { margin-left:8px; }
-.solutions li.partielle { background:#fffbeb; }
+.solutions ol li { display:flex; align-items:center; gap:16px; padding:12px 14px; border:1px solid #e2e8f0; border-radius:12px; background:#fff; }
+.solutions ol li > div { flex:1; }
+.solutions ol li .badge { margin-left:8px; }
+.solutions ol li.partielle { background:#fffbeb; }
 .lien-solutions { margin-left:8px; font-weight:600; }
 .solutions { scroll-margin-top:16px; }

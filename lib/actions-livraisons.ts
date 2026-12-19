@@ -244,14 +244,15 @@ export async function terminerTournee(f: FormData) {
 export async function appliquerSolution(f: FormData) {
   await exigerRole("ADMIN", "CUISINE");
   const dateISO = txt(f, "date");
-  const retour = `/livraisons?date=${dateISO}`;
+  const demande = txt(f, "retour");
+  const retour = demande.startsWith("/livraisons") ? demande : `/livraisons?date=${dateISO}`;
   const date = versDate(dateISO);
   const { solutions } = await solutionsTournees(date);
   const s = solutions[ent(f, "index") ?? -1];
   if (!s || s.titre !== txt(f, "titre")) err(retour, "Le plan a changé entre-temps : vérifiez les nouvelles solutions proposées.");
   try { await appliquerSolutionTournees(date, s!); } catch { err(retour, "Une tournée concernée est déjà partie : solution non appliquée."); }
   rafraichir();
-  redirect(`${retour}&solution=1`);
+  redirect(`${retour}${retour.includes("?") ? "&" : "?"}solution=1`);
 }
 
 // ---------- Problèmes sur la route ----------

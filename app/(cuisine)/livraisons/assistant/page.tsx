@@ -6,10 +6,12 @@ import { dureeLisible, joursConsommes } from "@/lib/livraisons";
 import { appliquerProposition, geolocaliserAdresses } from "@/lib/actions-livraisons";
 import { aujourdhuiISO, versDate, formatDate, dateDansPhrase } from "@/lib/dates";
 import CarteRoutiere from "@/components/CarteRoutiere";
+import BlocSolutions from "@/components/BlocSolutions";
+import { planLivraisons } from "@/lib/livraisons";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ mode?: string; date?: string; depart?: string; peage?: string; tournee?: string; geo?: string; echecs?: string; erreur?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ mode?: string; date?: string; depart?: string; peage?: string; tournee?: string; solution?: string; geo?: string; echecs?: string; erreur?: string }> }) {
   const u = await exigerRole("ADMIN", "CUISINE");
   const sp = await searchParams;
   const mode = sp.mode === "types" && u.role === "ADMIN" ? "types" : "jour";
@@ -28,6 +30,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   const autre = await proposerTournees(mode, date, depart, !sansPeage, tourneeId); // comparaison avec / sans péage
   const [conso, flotte] = await Promise.all([joursConsommes(date), db.vehicule.findMany({ where: { actif: true }, select: { energie: true } })]);
   const vehicules = flotte.length;
+  // Raisons pour lesquelles une proposition sort des limites
+  const capa = "capacitePortions" in p ? p.capacitePortions : null;
+  const raisons = (t: (typeof p.propositions)[number]) => [
+    t.duree > p.dureeMax && `plus de ${dureeLisible(p.dureeMax)}`,
+    t.etapes.some((e) => e.limite && e.arrivee > e.limite) && "heure limite dépassée",
+    capa && t.portions !== null && t.portions > capa && `trop chargée (${Math.round((t.portions / capa) * 100)} % du plus grand camion)`,
+  ].filter(Boolean) as string[];
+  const horsLimites = p.propositions.filter((t) => !t.faisable);
+  const planJour = mode === "jour" && horsLimites.length ? await planLivraisons(date) : null;
+  const tjChoisie = planJour && tourneeId ? planJour.tournees.find((t) => t.tourneeId === tourneeId)?.id ?? null : null;
   const totalAutre = autre.propositions.reduce((s, t) => ({ duree: s.duree + t.duree, km: s.km + t.km }), { duree: 0, km: 0 });
   const total = p.propositions.reduce((s, t) => ({ duree: s.duree + t.duree, km: s.km + t.km }), { duree: 0, km: 0 });
   const b = "/livraisons/assistant";
@@ -80,7 +92,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
             {p.avant && <div className={p.avant.duree > total.duree ? "kpi-bon" : ""}><strong>{p.avant.duree > total.duree ? `− ${dureeLisible(p.avant.duree - total.duree)}` : "="}</strong><span>par rapport à l&apos;organisation actuelle ({p.avant.nb} tournée(s), {dureeLisible(p.avant.duree)}, {Math.round(p.avant.km)} km)</span></div>}
           </div>
           {p.propositions.length > vehicules && <div className="alerte">Il faut {p.propositions.length} tournées dans la limite de {dureeLisible(p.dureeMax)}, mais vous n&apos;avez que {vehicules} véhicule(s) actif(s) : une tournée pourra repartir après son retour, ou ajoutez un véhicule.</div>}
-          {p.propositions.some((t) => !t.faisable) && <div className="alerte">Certains établissements sont trop loin pour tenir dans {dureeLisible(p.dureeMax)} ou leur heure limite : ils sont regroupés à part, à vérifier.</div>}
+          {sp.solution && <div className="ok">Solution appliquée au plan de livraison. Recalculez si besoin.</div>}
+          {horsLimites.length > 0 && <div className="alerte"><strong>Hors limites :</strong> {horsLimites.map((t) => `« ${t.nom} » : ${raisons(t).join(", ") || "à vérifier"}`).join(" ; ")}.{planJour && <> <a href="#solutions" className="lien-solutions">Voir les solutions proposées ↓</a></>}{mode === "types" && " Réduisez la durée maximale, ajoutez un véhicule ou déplacez ces établissements à la main."}</div>}
           <CarteRoutiere cuisine={p.cuisine} stationsParDefaut bornesParDefaut={flotte.some((v) => v.energie === "ELECTRIQUE")}
             tournees={p.propositions.map((t) => ({ nom: t.nom, couleur: t.couleur, sansPeage, etapes: t.etapes.map((e) => ({ lat: e.lat, lon: e.lon, nom: e.nom, info: `Arrivée prévue ${e.arrivee}` })) }))} />
           <div className="propositions">
@@ -89,7 +102,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
                 <div className="proposition-tete">
                   <strong>{t.nom}</strong>
                   {!t.tourneeId && <span className="badge bleu">nouvelle</span>}
-                  {!t.faisable && <span className="badge rouge">hors limites</span>}
+                  {!t.faisable && <span className="badge rouge">{raisons(t)[0] ?? "hors limites"}</span>}
                 </div>
                 <div className="duree-barre" title={`${dureeLisible(t.duree)} sur ${dureeLisible(p.dureeMax)}`}><span style={{ width: `${Math.min(100, (t.duree / p.dureeMax) * 100)}%` }} className={t.duree > p.dureeMax ? "depasse" : ""} /></div>
                 <div className="muted resume">{depart} → retour {t.retour} · {dureeLisible(t.duree)} · {Math.round(t.km)} km · {t.etapes.length} arrêt(s){t.portions !== null && <> · {t.portions.toLocaleString("fr-FR")} portions{"capacitePortions" in p && p.capacitePortions ? ` (${Math.round((t.portions / p.capacitePortions) * 100)} % du plus grand camion)` : ""}</>}</div>
@@ -101,6 +114,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
               </section>
             ))}
           </div>
+          {planJour && <BlocSolutions date={date} dateISO={dateISO} plan={planJour} tourneeJourId={tjChoisie} retour={q(mode)} intro={tourneeId ? "Changer l'ordre de passage ne suffit pas. À partir du plan actuel, l'assistant a testé les autres possibilités" : "À partir du plan actuel, l'assistant a testé les réorganisations possibles"} />}
           <form action={appliquerProposition} className="barre-actions">
             <input type="hidden" name="mode" value={mode} /><input type="hidden" name="date" value={dateISO} /><input type="hidden" name="heureDepart" value={depart} /><input type="hidden" name="peage" value={sansPeage ? "sans" : "avec"} /><input type="hidden" name="tournee" value={tourneeId ?? ""} />
             <span className="muted">{mode === "jour" ? `Remplace l'ordre et la répartition des arrêts non livrés de ce jour${sansPeage ? ", itinéraires sans péage" : ""}. Vous pourrez encore tout déplacer à la main.` : "Met à jour les tournées types (établissements et ordre de passage) et leur heure de départ. Les plans des jours déjà préparés ne changent pas."}</span>

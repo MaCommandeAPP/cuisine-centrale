@@ -79,12 +79,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       {optimise && <div className="ok">Tournées optimisées appliquées. Vous pouvez encore déplacer les arrêts à la main.</div>}
       {erreur && <div className="erreur">{erreur}</div>}
       {solution && <div className="ok">Solution appliquée : les horaires sont recalculés. Vous pouvez encore tout ajuster à la main.</div>}
-      {plan.conflits.length > 0 && nbArrets > 0 && <div className="alerte"><strong>À vérifier :</strong><ul>{plan.conflits.map((c) => <li key={c}>{c}</li>)}</ul></div>}
-      {conseils && conseils.problemes.length > 0 && (
-        <section className="carte solutions">
+      {plan.conflits.length > 0 && nbArrets > 0 && <div className="alerte"><strong>À vérifier :</strong>{conseils && (conseils.problemes.length > 0 || conseils.bloquees.length > 0) && <> <a href="#solutions" className="lien-solutions">Voir les solutions proposées ↓</a></>}<ul>{plan.conflits.map((c) => <li key={c}>{c}</li>)}</ul></div>}
+      {conseils && (conseils.problemes.length > 0 || conseils.bloquees.length > 0) && (
+        <section className="carte solutions" id="solutions">
           <h3>Comment rentrer dans les temps</h3>
           <p className="muted">L&apos;assistant a testé les réorganisations possibles (ordre de passage, déplacement d&apos;arrêts vers une autre tournée, heure de départ) en respectant la durée maximale, les horaires de réception et la capacité des camions. Les solutions qui règlent tout sont en premier.</p>
-          {conseils.solutions.length ? (
+          {conseils.bloquees.length > 0 && <ul className="texte-alerte">{conseils.bloquees.map((b) => <li key={b}>{b}</li>)}</ul>}
+          {conseils.problemes.length === 0 ? null : conseils.solutions.length ? (
             <ol>
               {conseils.solutions.map((s, i) => (
                 <li key={s.titre} className={s.resout ? "" : "partielle"}>
@@ -101,7 +102,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
               ))}
             </ol>
           ) : <p>Aucun déplacement d&apos;arrêt ne suffit avec les tournées actuelles.</p>}
-          {!conseils.solutions.some((s) => s.resout) && <p><strong>Il faut une tournée de plus :</strong> lancez l&apos;<Link href={`/livraisons/assistant?date=${dateISO}`}>assistant de tournées</Link> sur toutes les tournées, il créera la tournée manquante (prévoyez un véhicule et un chauffeur).</p>}
+          {conseils.problemes.length > 0 && !conseils.solutions.some((s) => s.resout) && <p><strong>Il faut une tournée de plus :</strong> lancez l&apos;<Link href={`/livraisons/assistant?date=${dateISO}`}>assistant de tournées</Link> sur toutes les tournées, il créera la tournée manquante (prévoyez un véhicule et un chauffeur).</p>}
+          {conseils.problemes.length > 0 && <p className="muted">Vous pouvez aussi laisser l&apos;<Link href={`/livraisons/assistant?date=${dateISO}`}>assistant de tournées</Link> réorganiser toutes les tournées d&apos;un coup.</p>}
         </section>
       )}
       {cuisine && surCarte.length > 0 && (

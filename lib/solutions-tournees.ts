@@ -26,13 +26,22 @@ const minutesDe = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number)
 export async function solutionsTournees(date: Date, plan?: Plan) {
   plan ??= await planLivraisons(date);
   const prm = await db.parametres.findUnique({ where: { id: 1 } });
-  if (prm?.latitude == null || prm?.longitude == null) return { problemes: [] as string[], solutions: [] as Solution[], sansGps: true };
+  // Tournées en difficulté que l'assistant ne peut pas réorganiser, avec la raison
+  const bloquees: string[] = [];
+  for (const t of plan.tournees) {
+    const enDiff = t.depasse || t.arrets.some((a) => a.enRetard) || (t.capacitePortions !== null && t.portions > t.capacitePortions);
+    if (!enDiff) continue;
+    if (t.statut !== "PREVUE") bloquees.push(`« ${t.tournee.nom} » est déjà partie : seuls les arrêts restants peuvent être déplacés à la main.`);
+    else if (t.arrets.some((a) => a.etablissement.latitude === null || a.etablissement.longitude === null))
+      bloquees.push(`« ${t.tournee.nom} » a des établissements sans position GPS (${t.arrets.filter((a) => a.etablissement.latitude === null || a.etablissement.longitude === null).map((a) => a.etablissement.nom).join(", ")}) : lancez « Géolocaliser les adresses » dans l'assistant de tournées ou saisissez la position sur la fiche.`);
+  }
+  if (prm?.latitude == null || prm?.longitude == null) return { problemes: [] as string[], solutions: [] as Solution[], sansGps: true, bloquees: [...bloquees, "La position de la cuisine est inconnue : renseignez son adresse dans Paramètres."] };
   const cuisine: Point = { lat: prm.latitude, lon: prm.longitude };
   const dureeMax = plan.dureeMax;
   // Tournées modifiables : pas encore parties, avec des arrêts tous géolocalisés
   const modifiables = plan.tournees.filter((t) => t.statut === "PREVUE" && t.arrets.every((a) => a.etablissement.latitude !== null && a.etablissement.longitude !== null && !a.livreLe));
   const arrets = modifiables.flatMap((t) => t.arrets);
-  if (!arrets.length) return { problemes: [], solutions: [], sansGps: false };
+  if (!arrets.length) return { problemes: [] as string[], solutions: [] as Solution[], sansGps: false, bloquees };
   const points = [cuisine, ...arrets.map((a) => ({ lat: a.etablissement.latitude!, lon: a.etablissement.longitude! }))];
   const matrices = new Map<boolean, Matrice>();
   const matrice = async (sansPeage: boolean) => {
@@ -126,7 +135,7 @@ export async function solutionsTournees(date: Date, plan?: Plan) {
       if (faits.length) {
         const touchees = [...new Set(faits.map((f) => f.vers.id))];
         solutions.push({
-          titre: `${ok(fin) ? "" : "Amélioration partielle : "}déplacer ${faits.map((f) => `${nomEtab.get(arrets[f.c - 1].etablissementId)} vers « ${f.vers.tournee.nom} »`).join(", ")}`,
+          titre: `${ok(fin) ? "Déplacer" : "Amélioration partielle : déplacer"} ${faits.map((f) => `${nomEtab.get(arrets[f.c - 1].etablissementId)} vers « ${f.vers.tournee.nom} »`).join(", ")}`,
           detail: `« ${t.tournee.nom} » : ${dureeLisible(avant.duree)} → ${dureeLisible(fin.duree)}${ok(fin) ? "" : ` (encore : ${raisons(fin, t)})`}.`,
           resout: ok(fin), surcout: faits.reduce((s, f) => s + f.surcout, 0),
           ordres: [{ tourneeJourId: t.id, etablissementIds: idsDe(seqT) }, ...touchees.map((id) => ({ tourneeJourId: id, etablissementIds: idsDe(autres.get(id)!) }))], departs: [],
@@ -148,7 +157,7 @@ export async function solutionsTournees(date: Date, plan?: Plan) {
   }
   // Les solutions qui règlent le problème d'abord, puis celles qui coûtent le moins de route
   solutions.sort((a, b) => Number(b.resout) - Number(a.resout) || a.surcout - b.surcout);
-  return { problemes, solutions: solutions.slice(0, 6), sansGps: false };
+  return { problemes, solutions: solutions.slice(0, 6), sansGps: false, bloquees };
 }
 
 // Application d'une solution : nouvel ordre et nouvelle répartition des arrêts, heure de départ

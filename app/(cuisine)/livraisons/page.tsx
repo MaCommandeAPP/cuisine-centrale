@@ -30,7 +30,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     etapes: t.arrets.filter((a) => a.etablissement.latitude !== null && a.etablissement.longitude !== null)
       .map((a) => ({ lat: a.etablissement.latitude!, lon: a.etablissement.longitude!, nom: a.etablissement.nom, livre: !!a.livreLe, info: `Prévu vers ${a.heurePrevue} · ${a.portions.total} portions${a.livreLe ? " · livré" : ""}` })),
   })).filter((t) => t.etapes.length);
-  const conseils = plan.conflits.length ? await solutionsTournees(date, plan) : null;
+  // Solutions : calculées dès qu'une tournée est signalée ; une erreur de calcul ne doit pas masquer le bloc
+  const enDifficulte = plan.tournees.some((t) => t.arrets.length && (t.depasse || t.arrets.some((a) => a.enRetard) || (t.capacitePortions !== null && t.portions > t.capacitePortions)));
+  let conseils: Awaited<ReturnType<typeof solutionsTournees>> | null = null;
+  if (enDifficulte) {
+    try { conseils = await solutionsTournees(date, plan); }
+    catch (e) { console.error("Solutions de tournées :", e); conseils = { problemes: [], solutions: [], sansGps: false, bloquees: ["Le calcul automatique des solutions a échoué : utilisez l'assistant de tournées."] }; }
+    if (!conseils.problemes.length && !conseils.bloquees.length) conseils.bloquees.push("Aucune solution automatique trouvée pour ces tournées : utilisez l'assistant de tournées ou déplacez des arrêts à la main.");
+  }
   const avecIncident = new Set((await db.incidentTournee.findMany({ where: { resoluLe: null, tourneeJour: { date } }, select: { tourneeJourId: true } })).map((i) => i.tourneeJourId));
   const camions = plan.tournees.filter((t) => t.statut === "EN_COURS" && t.positionLat !== null && t.positionLon !== null && t.positionLe)
     .map((t) => ({ nom: t.tournee.nom, couleur: t.tournee.couleur, lat: t.positionLat!, lon: t.positionLon!, depuis: hm(t.positionLe)!, alerte: avecIncident.has(t.id) }));

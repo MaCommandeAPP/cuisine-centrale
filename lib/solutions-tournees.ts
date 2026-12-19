@@ -77,8 +77,10 @@ export async function solutionsTournees(date: Date, plan?: Plan) {
 
   const evals = new Map<number, Awaited<ReturnType<typeof evaluateur>>>();
   for (const t of modifiables) evals.set(t.id, await evaluateur(t));
-  const enDifficulte = modifiables.filter((t) => t.arrets.length && !ok(evals.get(t.id)!.ev(seqDe(t))));
-  const problemes = enDifficulte.map((t) => `« ${t.tournee.nom} » : ${raisons(evals.get(t.id)!.ev(seqDe(t)), t)}`);
+  // Le plan fait foi pour repérer les tournées en difficulté (mêmes signaux que « À vérifier »)
+  const signalee = (t: T) => t.depasse || t.arrets.some((a) => a.enRetard) || (t.capacitePortions !== null && t.portions > t.capacitePortions);
+  const enDifficulte = modifiables.filter((t) => t.arrets.length && (signalee(t) || !ok(evals.get(t.id)!.ev(seqDe(t)))));
+  const problemes = enDifficulte.map((t) => `« ${t.tournee.nom} » : ${raisons(evals.get(t.id)!.ev(seqDe(t)), t) || "à vérifier"}`);
   const solutions: Solution[] = [];
 
   for (const t of enDifficulte) {

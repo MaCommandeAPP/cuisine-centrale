@@ -8,6 +8,8 @@ import Actualisation from "@/components/Actualisation";
 import CarteRoutiere from "@/components/CarteRoutiere";
 import AlertesIncidents from "@/components/AlertesIncidents";
 import { db } from "@/lib/db";
+import { solutionsTournees } from "@/lib/solutions-tournees";
+import { appliquerSolution } from "@/lib/actions-livraisons";
 import { lireParametres } from "@/lib/parametres";
 import { fenetreLisible } from "@/lib/assistant-tournees";
 
@@ -15,10 +17,10 @@ export const dynamic = "force-dynamic";
 
 const hm = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: FUSEAU }).format(d) : null);
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string; optimise?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string; optimise?: string; solution?: string; erreur?: string }> }) {
   const u = await exigerRole("ADMIN", "CUISINE");
   await verrouillerCommandesEchues();
-  const { date: q, optimise } = await searchParams;
+  const { date: q, optimise, solution, erreur } = await searchParams;
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(q ?? "") ? q! : aujourdhuiISO();
   const date = versDate(dateISO);
   const [plan, prm] = await Promise.all([planLivraisons(date), lireParametres()]);
@@ -28,6 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     etapes: t.arrets.filter((a) => a.etablissement.latitude !== null && a.etablissement.longitude !== null)
       .map((a) => ({ lat: a.etablissement.latitude!, lon: a.etablissement.longitude!, nom: a.etablissement.nom, livre: !!a.livreLe, info: `Prévu vers ${a.heurePrevue} · ${a.portions.total} portions${a.livreLe ? " · livré" : ""}` })),
   })).filter((t) => t.etapes.length);
+  const conseils = plan.conflits.length ? await solutionsTournees(date, plan) : null;
   const avecIncident = new Set((await db.incidentTournee.findMany({ where: { resoluLe: null, tourneeJour: { date } }, select: { tourneeJourId: true } })).map((i) => i.tourneeJourId));
   const camions = plan.tournees.filter((t) => t.statut === "EN_COURS" && t.positionLat !== null && t.positionLon !== null && t.positionLe)
     .map((t) => ({ nom: t.tournee.nom, couleur: t.tournee.couleur, lat: t.positionLat!, lon: t.positionLon!, depuis: hm(t.positionLe)!, alerte: avecIncident.has(t.id) }));
@@ -74,7 +77,33 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       </div>
       <AlertesIncidents date={date} retour={`/livraisons?date=${dateISO}`} />
       {optimise && <div className="ok">Tournées optimisées appliquées. Vous pouvez encore déplacer les arrêts à la main.</div>}
+      {erreur && <div className="erreur">{erreur}</div>}
+      {solution && <div className="ok">Solution appliquée : les horaires sont recalculés. Vous pouvez encore tout ajuster à la main.</div>}
       {plan.conflits.length > 0 && nbArrets > 0 && <div className="alerte"><strong>À vérifier :</strong><ul>{plan.conflits.map((c) => <li key={c}>{c}</li>)}</ul></div>}
+      {conseils && conseils.problemes.length > 0 && (
+        <section className="carte solutions">
+          <h3>Comment rentrer dans les temps</h3>
+          <p className="muted">L&apos;assistant a testé les réorganisations possibles (ordre de passage, déplacement d&apos;arrêts vers une autre tournée, heure de départ) en respectant la durée maximale, les horaires de réception et la capacité des camions. Les solutions qui règlent tout sont en premier.</p>
+          {conseils.solutions.length ? (
+            <ol>
+              {conseils.solutions.map((s, i) => (
+                <li key={s.titre} className={s.resout ? "" : "partielle"}>
+                  <div>
+                    <strong>{s.titre}</strong>
+                    {s.resout ? <span className="badge vert">règle le problème</span> : <span className="badge orange">amélioration partielle</span>}
+                    <div className="muted">{s.detail}</div>
+                  </div>
+                  <form action={appliquerSolution}>
+                    <input type="hidden" name="date" value={dateISO} /><input type="hidden" name="index" value={i} /><input type="hidden" name="titre" value={s.titre} />
+                    <button className={i === 0 ? "" : "second"}>Appliquer</button>
+                  </form>
+                </li>
+              ))}
+            </ol>
+          ) : <p>Aucun déplacement d&apos;arrêt ne suffit avec les tournées actuelles.</p>}
+          {!conseils.solutions.some((s) => s.resout) && <p><strong>Il faut une tournée de plus :</strong> lancez l&apos;<Link href={`/livraisons/assistant?date=${dateISO}`}>assistant de tournées</Link> sur toutes les tournées, il créera la tournée manquante (prévoyez un véhicule et un chauffeur).</p>}
+        </section>
+      )}
       {cuisine && surCarte.length > 0 && (
         <details className="carte bloc-carte" open>
           <summary><strong>Carte des tournées</strong> <span className="muted">· itinéraires, stations-service et bornes de recharge</span></summary>

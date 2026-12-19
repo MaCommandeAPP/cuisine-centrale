@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { geocoder } from "./geo";
 import { proposerTournees, COULEURS_TOURNEES } from "./assistant-tournees";
 import { estimerRetard, mesurerImpactReel, TYPES_INCIDENT } from "./incidents";
+import { solutionsTournees, appliquerSolutionTournees } from "./solutions-tournees";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string) => txt(f, k) || null;
@@ -237,6 +238,20 @@ export async function terminerTournee(f: FormData) {
   await db.incidentTournee.updateMany({ where: { tourneeJourId: id, resoluLe: null }, data: { resoluLe: new Date() } });
   rafraichir();
   redirect(`/chauffeur/${id}?terminee=1`);
+}
+
+// ---------- Solutions proposées pour les tournées qui ne tiennent pas ----------
+export async function appliquerSolution(f: FormData) {
+  await exigerRole("ADMIN", "CUISINE");
+  const dateISO = txt(f, "date");
+  const retour = `/livraisons?date=${dateISO}`;
+  const date = versDate(dateISO);
+  const { solutions } = await solutionsTournees(date);
+  const s = solutions[ent(f, "index") ?? -1];
+  if (!s || s.titre !== txt(f, "titre")) err(retour, "Le plan a changé entre-temps : vérifiez les nouvelles solutions proposées.");
+  try { await appliquerSolutionTournees(date, s!); } catch { err(retour, "Une tournée concernée est déjà partie : solution non appliquée."); }
+  rafraichir();
+  redirect(`${retour}&solution=1`);
 }
 
 // ---------- Problèmes sur la route ----------

@@ -13,7 +13,7 @@ const nombre = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits:
 
 export default async function Page({ params, searchParams }: { params: Promise<{ site: string; id: string }>; searchParams: Promise<{ erreur?: string; ok?: string; emise?: string; generee?: string }> }) {
   const { site: sid, id } = await params;
-  const { site } = await exigerSiteGestion(Number(sid) || 0);
+  const { site } = await exigerSiteGestion(Number(sid) || 0, "factures");
   const sp = await searchParams;
   const f = await db.facture.findFirst({ where: { id: Number(id) || 0, siteId: site.id }, include: { lignes: { orderBy: { ordre: "asc" } } } });
   if (!f) notFound();

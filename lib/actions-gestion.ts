@@ -1,6 +1,7 @@
 "use server";
 
 import { randomInt } from "node:crypto";
+import { TOUS_MODULES } from "./modules";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
@@ -63,10 +64,12 @@ export async function creerSiteGestion(_: ResultatCode, f: FormData): Promise<Re
   if (!convives.length) return { erreur: "Cochez au moins un type de convive : ce seront les colonnes de la saisie des effectifs." };
   if (!services.length) return { erreur: "Cochez au moins un service (petit-déjeuner, déjeuner…)." };
   const type = txt(f, "type") || "Autre";
+  const modules = f.getAll("modules").map(String).filter((m) => TOUS_MODULES.includes(m));
+  const accesCuisineCentrale = type === "Cuisine centrale" || f.get("accesCuisineCentrale") === "on";
+  if (!modules.length && !accesCuisineCentrale) return { erreur: "Cochez au moins un module : c'est ce que le code de gestion ouvrira." };
   await db.siteGestion.create({
     data: {
-      code, nom, type, responsable: opt(f, "responsable"), convives, services,
-      accesCuisineCentrale: type === "Cuisine centrale" || f.get("accesCuisineCentrale") === "on",
+      code, nom, type, responsable: opt(f, "responsable"), convives, services, modules, accesCuisineCentrale,
       utilisateur: { create: { email: `${code.toLowerCase()}@code-gestion`, nom, role: "GESTION", motDePasse: await hacherMotDePasse(motDePasse) } },
     },
   });
@@ -110,6 +113,7 @@ export async function enregistrerReglagesSite(f: FormData) {
       // Identité, convives et accès à la cuisine centrale : choisis par l'administrateur
       ...(u.role === "ADMIN" && txt(f, "nom") ? {
         nom: txt(f, "nom"), type, accesCuisineCentrale: type === "Cuisine centrale" || f.get("accesCuisineCentrale") === "on",
+        modules: f.getAll("modules").map(String).filter((m) => TOUS_MODULES.includes(m)),
         ...(convives.length ? { convives } : {}),
       } : {}),
     },

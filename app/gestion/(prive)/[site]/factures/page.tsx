@@ -10,7 +10,7 @@ const fmt = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC" });
 
 export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ annee?: string; mois?: string; erreur?: string; ok?: string }> }) {
   const { site: id } = await params;
-  const { site } = await exigerSiteGestion(Number(id) || 0);
+  const { site } = await exigerSiteGestion(Number(id) || 0, "factures");
   const sp = await searchParams;
   const annee = Number(sp.annee) || Number(moisCourant().slice(0, 4));
   const factures = await db.facture.findMany({

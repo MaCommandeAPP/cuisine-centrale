@@ -9,7 +9,7 @@ const fmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit",
 
 export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ mois?: string; ok?: string; erreur?: string }> }) {
   const { site: id } = await params;
-  const { site } = await exigerSiteGestion(Number(id) || 0);
+  const { site } = await exigerSiteGestion(Number(id) || 0, "ventes");
   const sp = await searchParams;
   const mois = moisValide(sp.mois);
   const [{ ventes: categories, tva }, ventes] = await Promise.all([

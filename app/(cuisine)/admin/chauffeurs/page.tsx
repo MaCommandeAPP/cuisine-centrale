@@ -7,7 +7,7 @@ import { formatDateHeure } from "@/lib/dates";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string; ok?: string }> }) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const sp = await searchParams;
   const [chauffeurs, vehicules] = await Promise.all([
     db.chauffeur.findMany({ orderBy: [{ actif: "desc" }, { nom: "asc" }], include: { utilisateur: true, vehicule: true, _count: { select: { tournees: true } } } }),

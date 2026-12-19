@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { exigerSiteGestion, analyseSite, serieMensuelle, alertes, rappelFactureRepas, decadesAEnvoyer, moisValide, euros, pct, libelleMois, OBJECTIFS_EGALIM } from "@/lib/gestion";
 import SelecteurMois from "@/components/gestion/SelecteurMois";
@@ -8,10 +9,13 @@ export const dynamic = "force-dynamic";
 
 const e2 = (n: number | null) => (n === null ? "—" : euros(n, 2));
 
-export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ mois?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ mois?: string; module?: string }> }) {
   const { site: id } = await params;
-  const { site } = await exigerSiteGestion(Number(id) || 0);
-  const mois = moisValide((await searchParams).mois);
+  const { u, site } = await exigerSiteGestion(Number(id) || 0);
+  const sp = await searchParams;
+  // Code qui n'ouvre que la cuisine centrale : on y va directement
+  if (u.role === "GESTION" && site.modules.length === 0 && site.accesCuisineCentrale) redirect("/");
+  const mois = moisValide(sp.mois);
   const [a, serie] = await Promise.all([analyseSite(site.id, mois, mois), serieMensuelle(site.id, mois)]);
   const al = alertes(a, site);
   const [rappel, aEnvoyer] = await Promise.all([rappelFactureRepas(site), decadesAEnvoyer(site.id)]);
@@ -27,6 +31,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div><h2>Tableau de bord</h2><p className="sous">{site.nom} · {libelleMois(mois)}</p></div>
         <Link className="bouton second" href={`${b}/rapport?debut=${mois.slice(0, 4)}-01&fin=${mois}`}>Rapport depuis janvier</Link>
       </div>
+      {sp.module === "ferme" && <div className="alerte">Ce module n&apos;est pas ouvert pour votre code de gestion. Adressez-vous à l&apos;administrateur.</div>}
       <SelecteurMois mois={mois} base={b} />
       {aEnvoyer.length > 0 && <div className="alerte"><strong>Factures fournisseurs à envoyer au siège</strong><ul>{aEnvoyer.map((x) => <li key={x.mois + x.decade}><Link href={`${b}/achats?mois=${x.mois}`}>{x.decade === 1 ? "1re" : `${x.decade}e`} décade de {libelleMois(x.mois).toLowerCase()}</Link>{x.aCorriger ? " : renvoyée par le siège pour correction" : ""}</li>)}</ul></div>}
       {rappel && <div className="alerte"><strong>Facture des repas de {libelleMois(rappel.mois).toLowerCase()} à faire</strong> ({euros(rappel.totalHT, 2)} HT d&apos;après les effectifs). <Link href={rappel.brouillon ? `${b}/factures/${rappel.brouillon}` : `${b}/factures?mois=${rappel.mois}`}>{rappel.brouillon ? "Ouvrir le brouillon" : "Préparer la facture"}</Link></div>}

@@ -111,6 +111,12 @@ Ouvrez **http://localhost:3000** dans votre navigateur. Pour arrêter : `Ctrl + 
 
 Les comptes de l'équipe se créent ensuite dans **Administration > Utilisateurs**.
 
+**Organisation de l'application**
+
+- **Page de connexion principale** (http://localhost:3000/connexion) : l'administrateur arrive dans l'**Administration** : établissements clients, codes de gestion et leurs modules, fiches recettes, catalogue produits, fournisseurs, types de convives, utilisateurs, paramètres et mise à jour. Le tableau de bord ouvre en un clic la cuisine centrale ou la gestion de n'importe quel site.
+- **Codes de gestion** (http://localhost:3000/gestion/connexion) : à la création d'un code (Administration › Codes et modules), cochez les modules qu'il ouvre : *Cuisine centrale* (commandes, menus, production, livraisons, tournées, chauffeurs, véhicules) et les modules de gestion (effectifs, achats et stocks, frais généraux, personnel et paie, ventes, facturation, budget et rapport). Un code qui n'ouvre que la cuisine centrale arrive directement dedans. Les modules se modifient à tout moment dans les réglages du site.
+- **Équipe cuisine** (compte e-mail de rôle « Équipe cuisine ») : accès à la cuisine centrale uniquement.
+
 Deux espaces sont disponibles :
 
 | Espace | Adresse | Pour qui |

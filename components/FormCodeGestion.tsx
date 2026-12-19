@@ -3,6 +3,28 @@
 import { useActionState, useState } from "react";
 import { creerSiteGestion, reinitialiserCodeGestion, type ResultatCode } from "@/lib/actions-gestion";
 import BoutonCopier from "./BoutonCopier";
+import { MODULE_CUISINE, MODULES_GESTION } from "@/lib/modules";
+
+/** Modules ouverts par un code de gestion (création et réglages du site) */
+export function ChoixModules({ cuisine, setCuisine, estCuisine, modules, desactive }: {
+  cuisine: boolean; setCuisine?: (v: boolean) => void; estCuisine: boolean; modules: string[]; desactive?: boolean;
+}) {
+  return (
+    <fieldset className="coches modules-code">
+      <legend>Modules ouverts par ce code</legend>
+      <label className="coche module">
+        <input type="checkbox" name="accesCuisineCentrale" {...(setCuisine ? { checked: estCuisine || cuisine, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setCuisine(e.target.checked) } : { defaultChecked: estCuisine || cuisine })} disabled={desactive || estCuisine} />
+        <span><strong>{MODULE_CUISINE.libelle}</strong><small>{MODULE_CUISINE.detail}{estCuisine && " (inclus pour une cuisine centrale)"}</small></span>
+      </label>
+      {MODULES_GESTION.map((m) => (
+        <label key={m.cle} className="coche module">
+          <input type="checkbox" name="modules" value={m.cle} defaultChecked={modules.includes(m.cle)} disabled={desactive} />
+          <span><strong>{m.libelle}</strong><small>{m.detail}</small></span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
 
 // Identifiants affichés une seule fois : le mot de passe est ensuite chiffré et ne peut plus être relu
 function Identifiants({ r }: { r: ResultatCode }) {
@@ -39,10 +61,7 @@ export function FormNouveauCode({ types, convives, services }: { types: string[]
         <legend>Services assurés</legend>
         {services.map((s) => <label key={s} className="coche"><input type="checkbox" name="services" value={s} defaultChecked={s === "Déjeuner"} /> {s}</label>)}
       </fieldset>
-      <label className="coche option-cuisine">
-        <input type="checkbox" name="accesCuisineCentrale" checked={estCuisine || cuisine} disabled={estCuisine} onChange={(e) => setCuisine(e.target.checked)} />
-        Ce site utilise aussi l&apos;application cuisine centrale (commandes, production, livraisons){estCuisine && " : inclus pour une cuisine centrale"}
-      </label>
+      <ChoixModules cuisine={cuisine} setCuisine={setCuisine} estCuisine={estCuisine} modules={MODULES_GESTION.map((m) => m.cle)} />
       <div className="ligne">
         <label className="champ">Code de gestion<input name="code" placeholder="généré si vide" className="moyen" /></label>
         <label className="champ">Mot de passe<input name="motDePasse" placeholder="généré si vide" className="moyen" autoComplete="off" /></label>

@@ -92,12 +92,14 @@ export async function referentielsGestion() {
 }
 
 // ---------- Accès ----------
-export async function exigerSiteGestion(siteId: number): Promise<{ u: UtilisateurConnecte; site: NonNullable<Awaited<ReturnType<typeof db.siteGestion.findUnique>>> }> {
+export async function exigerSiteGestion(siteId: number, module?: string): Promise<{ u: UtilisateurConnecte; site: NonNullable<Awaited<ReturnType<typeof db.siteGestion.findUnique>>> }> {
   if (!(await utilisateurConnecte())) redirect("/gestion/connexion");
   const u = await exigerRole("ADMIN", "GESTION");
   const site = await db.siteGestion.findUnique({ where: { id: siteId } });
   if (!site) redirect("/gestion");
   if (u.role === "GESTION" && (site.utilisateurId !== u.id || !site.actif)) redirect("/gestion");
+  // Module non ouvert par ce code de gestion : retour au tableau de bord du site
+  if (module && !site.modules.includes(module)) redirect(`/gestion/${site.id}?module=ferme`);
   return { u, site };
 }
 

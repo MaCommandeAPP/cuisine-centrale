@@ -10,7 +10,7 @@ const UNITES = ["kg", "L", "pièce", "carton", "colis", "boîte", "sachet"];
 
 export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ mois?: string; ok?: string; erreur?: string; repris?: string }> }) {
   const { site: id } = await params;
-  const { site } = await exigerSiteGestion(Number(id) || 0);
+  const { site } = await exigerSiteGestion(Number(id) || 0, "achats");
   const sp = await searchParams;
   const mois = moisValide(sp.mois);
   const [{ familles }, a, inventaire, proposes] = await Promise.all([

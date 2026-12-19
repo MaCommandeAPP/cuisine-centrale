@@ -8,7 +8,7 @@ import { COMPOSANTES } from "@/lib/constantes";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ semaine?: string }> }) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const { semaine } = await searchParams;
   const lundi = lundiDe(versDate(semaine ?? aujourdhuiISO()));
   const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(lundi, i));

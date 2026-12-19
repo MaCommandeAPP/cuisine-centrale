@@ -10,7 +10,7 @@ const JOURS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
 
 export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ mois?: string; service?: string; ok?: string }> }) {
   const { site: id } = await params;
-  const { site } = await exigerSiteGestion(Number(id) || 0);
+  const { site } = await exigerSiteGestion(Number(id) || 0, "effectifs");
   const sp = await searchParams;
   const mois = moisValide(sp.mois);
   const service = site.services.includes(sp.service ?? "") ? sp.service! : site.services[0] ?? "Déjeuner";

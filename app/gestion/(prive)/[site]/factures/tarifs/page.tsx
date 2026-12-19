@@ -8,7 +8,7 @@ const nombre = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits:
 
 export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ ok?: string; erreur?: string }> }) {
   const { site: id } = await params;
-  const { site } = await exigerSiteGestion(Number(id) || 0);
+  const { site } = await exigerSiteGestion(Number(id) || 0, "factures");
   const sp = await searchParams;
   const [tarifs, tva, saisis] = await Promise.all([
     db.tarifRepas.findMany({ where: { siteId: site.id } }),

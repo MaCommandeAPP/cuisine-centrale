@@ -7,7 +7,7 @@ import FormVehicule from "@/components/FormVehicule";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string; ok?: string }> }) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const sp = await searchParams;
   const [vehicules, prm] = await Promise.all([
     db.vehicule.findMany({ orderBy: [{ actif: "desc" }, { nom: "asc" }], include: { _count: { select: { tournees: true } } } }),

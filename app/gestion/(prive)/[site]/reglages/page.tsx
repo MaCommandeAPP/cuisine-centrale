@@ -1,3 +1,4 @@
+import { ChoixModules } from "@/components/FormCodeGestion";
 import { exigerSiteGestion, SERVICES_GESTION, TYPES_SITE, referentielsGestion } from "@/lib/gestion";
 import { enregistrerReglagesSite } from "@/lib/actions-gestion";
 
@@ -27,7 +28,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <fieldset className="coches"><legend>Convives servis (colonnes des effectifs){!admin && " : réglés par l'administrateur"}</legend>
           {listeConvives.map((c) => <label key={c} className="coche"><input type="checkbox" name="convives" value={c} defaultChecked={site.convives.includes(c)} disabled={!admin} /> {c}</label>)}
         </fieldset>
-        <label className="coche"><input type="checkbox" name="accesCuisineCentrale" defaultChecked={site.accesCuisineCentrale} disabled={!admin || site.type === "Cuisine centrale"} /> Accès à l&apos;application cuisine centrale</label>
+        <ChoixModules cuisine={site.accesCuisineCentrale} estCuisine={site.type === "Cuisine centrale"} modules={site.modules} desactive={!admin} />
+        {!admin && <p className="muted">Les modules ouverts par votre code sont choisis par l&apos;administrateur.</p>}
         <label className="champ">Objectif de coût denrées par repas (€ HT)<input name="coutDenreeCible" inputMode="decimal" defaultValue={site.coutDenreeCible !== null ? String(site.coutDenreeCible).replace(".", ",") : ""} className="moyen" /></label>
         <h3>Facturation</h3>
         <p className="muted">Ces informations figurent sur les factures émises par le site (mentions obligatoires).</p>

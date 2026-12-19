@@ -179,7 +179,7 @@ async function menuDe(f: FormData) {
   return db.menu.upsert({ where: { date_repas: { date, repas } }, create: { date, repas }, update: {} });
 }
 export async function ajouterPlatMenu(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const menu = await menuDe(f);
   const recette = await db.recette.findUnique({ where: { id: num(f, "recetteId") } });
   if (!recette) return;
@@ -190,19 +190,19 @@ export async function ajouterPlatMenu(f: FormData) {
   revalidatePath("/admin/menus");
 }
 export async function retirerPlatMenu(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   await db.platMenu.delete({ where: { id: num(f, "platId") } });
   revalidatePath("/admin/menus");
 }
 export async function publierMenu(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const menu = await menuDe(f);
   await db.menu.update({ where: { id: menu.id }, data: { publie: f.get("publie") === "1" } });
   revalidatePath("/admin/menus");
 }
 // Recopie les menus d'une semaine sur la suivante
 export async function dupliquerSemaine(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const lundi = versDate(txt(f, "lundi"));
   const fin = new Date(lundi.getTime() + 7 * 86400000);
   const menus = await db.menu.findMany({ where: { date: { gte: lundi, lt: fin } }, include: { plats: true } });

@@ -11,7 +11,7 @@ import BoutonImprimer from "@/components/BoutonImprimer";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const { id } = await params;
   const c = await db.chauffeur.findUnique({ where: { id: Number(id) || 0 }, include: { vehicule: true } });
   if (!c) notFound();

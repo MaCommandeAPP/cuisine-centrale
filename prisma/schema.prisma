@@ -442,7 +442,8 @@ model SiteGestion {
   responsable     String?
   services        String[]  @default(["Déjeuner"])
   convives        String[]  @default([]) // colonnes de la saisie des effectifs (types de convives choisis)
-  accesCuisineCentrale Boolean @default(false) // le site utilise aussi l'application cuisine centrale
+  accesCuisineCentrale Boolean @default(false) // module « Cuisine centrale » : commandes, production, menus, livraisons
+  modules         String[]  @default(["effectifs", "achats", "frais", "personnel", "ventes", "factures", "pilotage"]) // modules de gestion ouverts par ce code
   raisonSociale   String?   // émetteur des factures
   siret           String?
   tvaIntra        String?

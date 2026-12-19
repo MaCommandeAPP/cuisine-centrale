@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BadgesModules from "@/components/BadgesModules";
 import { exigerRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { basculerSiteGestion } from "@/lib/actions-gestion";
@@ -23,24 +24,24 @@ export default async function Page() {
       </div>
       <FormNouveauCode types={TYPES_SITE} convives={convives} services={SERVICES_GESTION} />
       <div className="tableau"><table>
-        <thead><tr><th>Code</th><th>Site</th><th>Type</th><th>Convives et services</th><th>Salariés</th><th>Dernière connexion</th><th>Statut</th><th></th></tr></thead>
+        <thead><tr><th>Code</th><th>Site</th><th>Type</th><th>Modules ouverts</th><th>Convives et services</th><th>Salariés</th><th>Dernière connexion</th><th>Statut</th><th></th></tr></thead>
         <tbody>
           {sites.map((s) => (
             <tr key={s.id} className={s.actif ? "" : "inactif"}>
               <td><code>{s.code}</code></td>
-              <td><strong>{s.nom}</strong></td><td>{s.type}{s.accesCuisineCentrale && <div><span className="badge bleu">App cuisine centrale</span></div>}</td><td className="petit">{s.convives.join(", ")}<div className="muted">{s.services.join(", ")}</div></td><td>{s._count.salaries}</td>
+              <td><strong>{s.nom}</strong></td><td>{s.type}</td><td><BadgesModules site={s} /><div className="petit"><Link href={`/gestion/${s.id}/reglages`}>Modifier les modules</Link></div></td><td className="petit">{s.convives.join(", ")}<div className="muted">{s.services.join(", ")}</div></td><td>{s._count.salaries}</td>
               <td className="muted">{s.utilisateur.derniereConnexion ? formatDateHeure(s.utilisateur.derniereConnexion) : "jamais"}</td>
               <td>{s.actif ? <span className="badge vert">Actif</span> : <span className="badge gris">Suspendu</span>}</td>
               <td>
                 <div className="ligne" style={{ margin: 0, flexWrap: "nowrap" }}>
-                  <Link href={`/gestion/${s.id}`} target="_blank">Ouvrir</Link>
+                  <Link href={`/gestion/${s.id}`}>Ouvrir</Link>
                   <FormReinitialiser id={s.id} />
                   <form action={basculerSiteGestion}><input type="hidden" name="id" value={s.id} /><button className="lien-bouton">{s.actif ? "Suspendre" : "Réactiver"}</button></form>
                 </div>
               </td>
             </tr>
           ))}
-          {!sites.length && <tr><td colSpan={8} className="muted">Aucun site en gestion pour l'instant.</td></tr>}
+          {!sites.length && <tr><td colSpan={9} className="muted">Aucun site en gestion pour l'instant.</td></tr>}
         </tbody>
       </table></div>
     </>

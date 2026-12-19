@@ -8,7 +8,7 @@ import ListeOrdonnable from "@/components/ListeOrdonnable";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; erreur?: string }> }) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const { id } = await params;
   const sp = await searchParams;
   const t = await db.tournee.findUnique({ where: { id: Number(id) || 0 }, include: { etablissements: { where: { actif: true }, orderBy: { ordreTournee: "asc" } } } });

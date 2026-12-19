@@ -47,7 +47,7 @@ export async function creerPremierAdmin(f: FormData) {
     data: { email: txt(f, "email").toLowerCase(), nom: txt(f, "nom") || "Administrateur", role: "ADMIN", motDePasse: await hacherMotDePasse(mdp) },
   });
   await ouvrirSession(u.id);
-  redirect("/");
+  redirect("/admin");
 }
 
 export async function changerMotDePasse(f: FormData) {

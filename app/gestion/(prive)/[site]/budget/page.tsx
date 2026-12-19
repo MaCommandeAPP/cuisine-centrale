@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ annee?: string; ok?: string }> }) {
   const { site: id } = await params;
-  const { site } = await exigerSiteGestion(Number(id) || 0);
+  const { site } = await exigerSiteGestion(Number(id) || 0, "pilotage");
   const sp = await searchParams;
   const annee = Number(sp.annee) || Number(moisCourant().slice(0, 4));
   const finReal = `${annee}` === moisCourant().slice(0, 4) ? moisCourant() : `${annee}-12`;

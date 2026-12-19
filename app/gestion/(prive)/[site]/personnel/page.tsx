@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ mois?: string; ok?: string; erreur?: string; modifier?: string }> }) {
   const { site: id } = await params;
-  const { site } = await exigerSiteGestion(Number(id) || 0);
+  const { site } = await exigerSiteGestion(Number(id) || 0, "personnel");
   const sp = await searchParams;
   const mois = moisValide(sp.mois);
   const [{ profils }, salaries, variables] = await Promise.all([

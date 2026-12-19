@@ -730,3 +730,21 @@ fieldset.coches legend { font-size:13px; font-weight:600; padding:0 4px; }
 .journal-maj { max-height:360px; overflow:auto; background:#0f172a; color:#e2e8f0; padding:12px; border-radius:8px; font-size:12px; white-space:pre-wrap; }
 .table-ia .nom-nouveau { display:none; }
 .table-ia td:has(option[value="nouveau"]:checked) .nom-nouveau { display:block; }
+
+/* ---------- Administration ---------- */
+.logo-admin { background:linear-gradient(135deg, #3b2a73, #6d3fc9) !important; }
+.retour-admin { display:block; margin:0 0 10px; padding:8px 12px; border-radius:8px; background:var(--primaire-clair); color:var(--primaire-fonce); font-size:13.5px; font-weight:600; text-decoration:none; }
+.retour-admin:hover { background:var(--primaire-moyen); color:#fff; }
+.cartes-kpi { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px; margin-bottom:18px; }
+.kpi-lien { display:flex; align-items:center; gap:14px; text-decoration:none; color:inherit; margin:0; }
+.kpi-lien svg { width:30px; height:30px; color:var(--primaire); }
+.kpi-valeur { font-size:26px; font-weight:700; line-height:1.1; }
+.grille-sites { display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:14px; margin-bottom:18px; }
+.carte-site { display:flex; flex-direction:column; justify-content:space-between; gap:10px; margin:0; }
+.carte-site .ligne { margin:0; }
+.carte-cuisine { border-color:var(--primaire-moyen); background:linear-gradient(135deg, var(--primaire-clair), #fff); }
+.badges-modules { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+fieldset.modules-code { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:8px; }
+fieldset.modules-code label.module { align-items:flex-start; }
+fieldset.modules-code label.module span { display:flex; flex-direction:column; }
+fieldset.modules-code label.module small { color:var(--texte-2); font-weight:400; font-size:12px; }

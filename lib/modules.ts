@@ -1,0 +1,16 @@
+// Modules ouverts par un code de gestion (cochés par l'administrateur à la création du code)
+export const MODULE_CUISINE = { cle: "cuisine", libelle: "Cuisine centrale", detail: "commandes reçues, plan de production, menus, livraisons, tournées, chauffeurs et véhicules" };
+
+export const MODULES_GESTION = [
+  { cle: "effectifs", libelle: "Effectifs", detail: "saisie des effectifs par type de convive" },
+  { cle: "achats", libelle: "Achats et stocks", detail: "factures fournisseurs, envois au siège, inventaire" },
+  { cle: "frais", libelle: "Frais généraux", detail: "loyers, énergie, entretien…" },
+  { cle: "personnel", libelle: "Personnel et paie", detail: "salariés, masse salariale, charges" },
+  { cle: "ventes", libelle: "Ventes", detail: "recettes encaissées" },
+  { cle: "factures", libelle: "Facturation", detail: "facture mensuelle des effectifs, factures exceptionnelles, MAD" },
+  { cle: "pilotage", libelle: "Budget et rapport", detail: "budget, rapport mensuel, EGalim" },
+] as const;
+
+export type CleModule = (typeof MODULES_GESTION)[number]["cle"];
+export const TOUS_MODULES: string[] = MODULES_GESTION.map((m) => m.cle);
+export const aModule = (site: { modules: string[] }, cle: CleModule) => site.modules.includes(cle);

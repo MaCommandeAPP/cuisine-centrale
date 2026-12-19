@@ -7,7 +7,7 @@ const e2 = (n: number | null) => (n === null ? "—" : euros(n, 2));
 
 export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ debut?: string; fin?: string }> }) {
   const { site: id } = await params;
-  const { site } = await exigerSiteGestion(Number(id) || 0);
+  const { site } = await exigerSiteGestion(Number(id) || 0, "pilotage");
   const sp = await searchParams;
   const fin = moisValide(sp.fin);
   let debut = moisValide(sp.debut ?? `${moisCourant().slice(0, 4)}-01`);

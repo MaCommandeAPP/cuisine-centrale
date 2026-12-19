@@ -7,7 +7,7 @@ import { heurePrevue, heureAjoutee } from "@/lib/livraisons";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string }> }) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const sp = await searchParams;
   const [tournees, sansTournee] = await Promise.all([
     db.tournee.findMany({ orderBy: [{ actif: "desc" }, { nom: "asc" }], include: { chauffeur: true, vehicule: true, etablissements: { where: { actif: true }, orderBy: { ordreTournee: "asc" } } } }),

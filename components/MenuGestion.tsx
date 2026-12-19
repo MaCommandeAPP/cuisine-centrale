@@ -1,0 +1,102 @@
+import Link from "next/link";
+import LienMenu from "@/components/LienMenu";
+import GroupeMenu from "@/components/GroupeMenu";
+import { deconnexion } from "@/lib/actions-auth";
+import type { UtilisateurConnecte } from "@/lib/auth";
+import type { SiteGestion } from "@prisma/client";
+import { db } from "@/lib/db";
+
+// Menu latéral unique d'un code de gestion : tous les modules ouverts par le code
+// (gestion, cuisine centrale, HACCP) sont intégrés ici, sans changer d'application.
+export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte; site: SiteGestion }) {
+  const autres = u.role === "ADMIN" ? await db.siteGestion.findMany({ where: { actif: true }, orderBy: { code: "asc" }, select: { id: true, code: true, nom: true } }) : [];
+  const b = `/gestion/${site.id}`;
+  const m = (cle: string) => site.modules.includes(cle);
+  const cuisine = site.accesCuisineCentrale;
+  // Un site qui a la cuisine centrale tient le HACCP de la cuisine (production, réceptions, livraisons)
+  const espaceHaccp = cuisine ? "cuisine" : String(site.id);
+  const h = `/haccp/${espaceHaccp}`;
+  const [nbMenus, nc] = await Promise.all([
+    db.carteMenu.count({ where: { siteId: site.id } }),
+    m("haccp") ? db.haccpNonConformite.count({ where: { espace: espaceHaccp, statut: "OUVERTE" } }) : 0,
+  ]);
+  return (
+    <nav className="menu gs-menu">
+      <div className="marque"><div className="logo gs-logo">€</div><div><strong>Espace gestion</strong><span>{site.code}</span></div></div>
+      <div className="gs-site"><strong>{site.nom}</strong><span>{site.type}</span></div>
+      {u.role === "ADMIN" && (
+        <details className="gs-changer">
+          <summary>Changer de site</summary>
+          <Link href="/admin">Retour à l&apos;administration</Link>
+          <Link href="/gestion">Vue consolidée (tous les sites)</Link>
+          {autres.filter((a) => a.id !== site.id).map((a) => <Link key={a.id} href={`/gestion/${a.id}`}>{a.code} · {a.nom}</Link>)}
+        </details>
+      )}
+      {site.modules.length > 0 && <LienMenu href={b} icone="analyse" exact>Tableau de bord gestion</LienMenu>}
+      {cuisine && (
+        <>
+          <GroupeMenu id="gs-cuisine" titre="Cuisine centrale" ouvertParDefaut chemins={["/", "/commandes", "/production", "/admin/menus"]}>
+            <LienMenu href="/" icone="accueil" exact>Tableau de bord cuisine</LienMenu>
+            <LienMenu href="/commandes" icone="commandes">Commandes reçues</LienMenu>
+            <LienMenu href="/admin/menus" icone="menus">Menus</LienMenu>
+            <LienMenu href="/production" icone="production">Plan de production</LienMenu>
+            <LienMenu href="/production/historique" icone="historique">Plans enregistrés</LienMenu>
+          </GroupeMenu>
+          <GroupeMenu id="gs-livraisons" titre="Livraisons" chemins={["/livraisons", "/admin/tournees", "/admin/chauffeurs", "/admin/vehicules"]}>
+            <LienMenu href="/livraisons" icone="livraison" exact>Plan de livraison</LienMenu>
+            <LienMenu href="/livraisons/assistant" icone="analyse">Assistant de tournées</LienMenu>
+            <LienMenu href="/admin/tournees" icone="tournees">Tournées</LienMenu>
+            <LienMenu href="/admin/chauffeurs" icone="chauffeurs">Chauffeurs</LienMenu>
+            <LienMenu href="/admin/vehicules" icone="livraison">Véhicules</LienMenu>
+          </GroupeMenu>
+          <GroupeMenu id="gs-referentiels" titre="Fiches et référentiels" chemins={["/admin/recettes", "/admin/produits", "/admin/fournisseurs", "/admin/convives"]}>
+            <LienMenu href="/admin/recettes" icone="recettes">Fiches recettes</LienMenu>
+            <LienMenu href="/admin/produits" icone="produits">Catalogue produits</LienMenu>
+            <LienMenu href="/admin/fournisseurs" icone="fournisseurs">Fournisseurs</LienMenu>
+            <LienMenu href="/admin/convives" icone="convives">Types de convives</LienMenu>
+          </GroupeMenu>
+        </>
+      )}
+      {m("haccp") && (
+        <GroupeMenu id="gs-haccp" titre={`HACCP${nc ? ` (${nc} NC)` : ""}`} chemins={[h]}>
+          <LienMenu href={h} icone="accueil" exact>Tableau de bord HACCP</LienMenu>
+          <LienMenu href={`${h}/receptions`} icone="panier">Réception et lots</LienMenu>
+          <LienMenu href={`${h}/temperatures`} icone="alerte">Températures</LienMenu>
+          <LienMenu href={`${h}/cuissons`} icone="production">Cuissons et refroidissement</LienMenu>
+          <LienMenu href={`${h}/plats-temoins`} icone="menus">Plats témoins</LienMenu>
+          <LienMenu href={`${h}/nettoyage`} icone="historique">Nettoyage et désinfection</LienMenu>
+          <LienMenu href={`${h}/tracabilite`} icone="cle">Traçabilité</LienMenu>
+          <LienMenu href={`${h}/non-conformites`} icone="alerte">Non-conformités{nc ? ` (${nc})` : ""}</LienMenu>
+          <LienMenu href={`${h}/controles`} icone="analyse">Contrôles périodiques</LienMenu>
+          {cuisine && <LienMenu href={`${h}/livraisons`} icone="livraison">Températures de livraison</LienMenu>}
+          <LienMenu href={`${h}/registre`} icone="recettes">Registre imprimable</LienMenu>
+          <LienMenu href={`${h}/parametres`} icone="parametres">Paramétrage HACCP</LienMenu>
+        </GroupeMenu>
+      )}
+      {["effectifs", "achats", "frais", "personnel", "ventes", "factures"].some(m) && (
+        <GroupeMenu id="gs-saisies" titre="Saisies" ouvertParDefaut chemins={["effectifs", "achats", "stocks", "frais", "personnel", "ventes", "factures"].map((x) => `${b}/${x}`)}>
+          {m("effectifs") && <LienMenu href={`${b}/effectifs`} icone="convives">Effectifs</LienMenu>}
+          {m("achats") && <LienMenu href={`${b}/achats`} icone="panier">Achats (factures)</LienMenu>}
+          {m("achats") && <LienMenu href={`${b}/stocks`} icone="produits">Stocks et inventaire</LienMenu>}
+          {m("frais") && <LienMenu href={`${b}/frais`} icone="euro">Frais généraux</LienMenu>}
+          {m("personnel") && <LienMenu href={`${b}/personnel`} icone="utilisateurs">Personnel et paie</LienMenu>}
+          {m("ventes") && <LienMenu href={`${b}/ventes`} icone="commandes">Ventes</LienMenu>}
+          {m("factures") && <LienMenu href={`${b}/factures`} icone="recettes">Factures et MAD</LienMenu>}
+        </GroupeMenu>
+      )}
+      {nbMenus > 0 && !cuisine && <><div className="groupe">Menus</div><LienMenu href={`${b}/menus`} icone="menus">Menus du site</LienMenu></>}
+      <div className="groupe">Pilotage</div>
+      {m("pilotage") && <LienMenu href={`${b}/budget`} icone="budget">Budget</LienMenu>}
+      {m("pilotage") && <LienMenu href={`${b}/rapport`} icone="recettes">Rapport et EGalim</LienMenu>}
+      <LienMenu href={`${b}/reglages`} icone="parametres">Réglages du site</LienMenu>
+      <div className="pied">
+        <div className="nom">{u.role === "ADMIN" ? u.nom : site.responsable ?? site.nom}</div>
+        <div className="role">{u.role === "ADMIN" ? "Administrateur" : `Code ${site.code}`}</div>
+        <div className="actions">
+          {u.role === "ADMIN" && <Link href="/admin">Administration</Link>}
+          <form action={deconnexion}><button className="lien-bouton">Se déconnecter</button></form>
+        </div>
+      </div>
+    </nav>
+  );
+}

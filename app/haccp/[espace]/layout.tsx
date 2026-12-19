@@ -3,6 +3,7 @@ import LienMenu from "@/components/LienMenu";
 import { exigerEspaceHaccp } from "@/lib/haccp";
 import { deconnexion } from "@/lib/actions-auth";
 import { db } from "@/lib/db";
+import MenuGestion from "@/components/MenuGestion";
 
 export const dynamic = "force-dynamic";
 
@@ -13,13 +14,15 @@ export default async function Layout({ children, params }: { children: React.Rea
   const b = `/haccp/${ctx.espace}`;
   const nc = await db.haccpNonConformite.count({ where: { espace: ctx.espace, statut: "OUVERTE" } });
   const site = ctx.u.role === "GESTION" ? await db.siteGestion.findUnique({ where: { utilisateurId: ctx.u.id } }) : null;
+  // Code de gestion : le HACCP s'affiche dans le menu de son espace
+  if (site) return <div className="app gs-app"><MenuGestion u={ctx.u} site={site} /><main>{children}</main></div>;
   return (
     <div className="app">
       <nav className="menu menu-haccp">
         <div className="marque"><div className="logo logo-haccp">H</div><div><strong>HACCP</strong><span>{ctx.nom}</span></div></div>
         {ctx.u.role === "ADMIN" && <Link href="/admin" className="retour-admin">← Administration</Link>}
         {ctx.cuisine && <Link href="/" className="retour-admin">← Cuisine centrale</Link>}
-        {!ctx.cuisine && <Link href={`/gestion/${ctx.siteId}`} className="retour-admin">← Espace gestion du site</Link>}
+        {!ctx.cuisine && <Link href={`/gestion/${ctx.siteId}`} className="retour-admin">← Gestion du site</Link>}
         <LienMenu href={b} icone="accueil" exact>Tableau de bord</LienMenu>
         <div className="groupe">Enregistrements du jour</div>
         <LienMenu href={`${b}/receptions`} icone="panier">Réception et lots</LienMenu>
@@ -35,8 +38,8 @@ export default async function Layout({ children, params }: { children: React.Rea
         <LienMenu href={`${b}/registre`} icone="recettes">Registre imprimable</LienMenu>
         <LienMenu href={`${b}/parametres`} icone="parametres">Paramétrage</LienMenu>
         <div className="pied">
-          <div className="nom">{site ? site.nom : ctx.u.nom}</div>
-          <div className="role">{site ? `Code ${site.code}` : ctx.u.email}</div>
+          <div className="nom">{ctx.u.nom}</div>
+          <div className="role">{ctx.u.email}</div>
           <div className="actions"><form action={deconnexion}><button className="lien-bouton">Se déconnecter</button></form></div>
         </div>
       </nav>

@@ -58,7 +58,7 @@ export default async function Page() {
             <div className="ligne">
               {s.modules.length > 0 && <Link className="bouton" href={`/gestion/${s.id}`}>Ouvrir la gestion</Link>}
               {s.accesCuisineCentrale && <Link className="bouton second" href="/">Cuisine centrale</Link>}
-              {s.modules.includes("haccp") && <Link className="bouton second" href={`/haccp/${s.id}`}>HACCP</Link>}
+              {s.modules.includes("haccp") && <Link className="bouton second" href={s.accesCuisineCentrale ? "/haccp/cuisine" : `/haccp/${s.id}`}>HACCP</Link>}
               <Link className="bouton second" href={`/gestion/${s.id}/reglages`}>Modules</Link>
             </div>
           </div>

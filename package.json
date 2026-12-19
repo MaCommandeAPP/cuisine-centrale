@@ -12,11 +12,13 @@
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
     "predev": "prisma generate",
-    "mise-a-jour": "git pull && npm install && prisma migrate deploy && prisma generate"
+    "mise-a-jour": "node scripts/mise-a-jour.mjs",
+    "demarrer": "node scripts/demarrer.mjs"
   },
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@prisma/client": "^6.19.3",
     "leaflet": "1.9",
     "next": "^15.5.31",
@@ -31,6 +33,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "prisma": "^6.19.3",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3"

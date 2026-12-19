@@ -1,6 +1,8 @@
 import { exigerRole } from "@/lib/auth";
 import { lireParametres } from "@/lib/parametres";
 import { enregistrerParametres } from "@/lib/actions";
+import { iaConfiguree, MODELE_IA } from "@/lib/ia-recettes";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +47,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
         <span className="muted" style={{ marginTop: -8 }}>Utilisée dans les QR codes des chauffeurs. Laissez vide pour utiliser automatiquement l&apos;adresse de cet ordinateur sur le Wi-Fi.</span>
         <div><button>Enregistrer</button></div>
       </form>
+
+      <h3 id="ia">Assistant IA (fiches recettes)</h3>
+      <div className="carte">
+        <p>{iaConfiguree() === "cle" ? <span className="badge vert">Clé API présente</span> : iaConfiguree() === "connexion" ? <span className="badge vert">Connecté avec ant auth login</span> : <span className="badge orange">IA pas encore branchée</span>} Modèle utilisé : Claude Opus 5.5 (<code>{MODELE_IA}</code>), d'Anthropic. <Link href="/admin/recettes/ia">Créer une fiche avec l'IA</Link></p>
+        <p><strong>Solution 1 (sans clé à copier) :</strong> dans le Terminal, <code>ant auth login</code> (outil en ligne de commande d'Anthropic), puis connectez-vous dans la page qui s'ouvre et redémarrez l'application.</p>
+        <p><strong>Solution 2 : une clé API dans .env</strong></p>
+        <ol>
+          <li>Créez un compte sur <a href="https://platform.claude.com" target="_blank" rel="noreferrer">platform.claude.com</a> (compte « Console », distinct d'un abonnement Claude.ai) et ajoutez du crédit (paiement à l'usage, 5 $ suffisent pour commencer).</li>
+          <li>Dans <em>API keys</em>, créez une clé et copiez-la.</li>
+          <li>Ouvrez le fichier <code>.env</code> du dossier de l'application et ajoutez la ligne <code>ANTHROPIC_API_KEY=&quot;sk-ant-…&quot;</code>.</li>
+          <li>Redémarrez l'application (<Link href="/admin/mise-a-jour">Mise à jour</Link> ou Ctrl + C puis <code>npm run demarrer</code>).</li>
+        </ol>
+        <p className="muted petit-texte">Coût : environ 5 à 15 centimes par fiche rédigée (tarif du modèle : 4 $ par million de jetons lus, 20 $ par million de jetons écrits). Le coût réel de chaque rédaction est affiché sur la page de relecture. Gardez la clé secrète : elle reste dans .env, qui n'est jamais envoyé sur GitHub.</p>
+      </div>
     </>
   );
 }

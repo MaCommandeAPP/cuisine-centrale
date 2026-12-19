@@ -25,7 +25,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const repasChoisis = (["MIDI", "SOIR"] as Repas[]).filter((r) => (r === "MIDI" ? choix.midi : choix.soir));
   const menus = await db.menu.findMany({
     where: { date: { gte: lundi, lte: dimanche }, publie: true, repas: { in: repasChoisis } },
-    include: { plats: { include: { recette: { include: { ingredients: { include: { produit: true } } } } }, orderBy: { ordre: "asc" } } },
+    include: { plats: { include: { recette: { include: { ingredients: { include: { produit: true } }, liees: { include: { enfant: { include: { ingredients: { include: { produit: true } } } } } } } } }, orderBy: { ordre: "asc" } } },
   });
   const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(lundi, i));
   const titreSemaine = `du ${lundi.getUTCDate()}${lundi.getUTCMonth() !== dimanche.getUTCMonth() ? " " + MOIS[lundi.getUTCMonth()] : ""} au ${dimanche.getUTCDate()} ${MOIS[dimanche.getUTCMonth()]} ${dimanche.getUTCFullYear()}`;
@@ -81,13 +81,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                           return (
                             <td key={versISO(d)}>
                               {plats.map((p, i) => {
-                                const allerg = [...new Set(p.recette.ingredients.flatMap((x) => x.produit.allergenes))].sort();
+                                const ingr = [...p.recette.ingredients, ...p.recette.liees.flatMap((l) => l.enfant.ingredients)];
+                                const allerg = [...new Set(ingr.flatMap((x) => x.produit.allergenes))].sort();
                                 return (
                                   <div key={p.id} className="fm-plat">
                                     {i > 0 && <div className="fm-ou">ou</div>}
-                                    <div className="fm-nom">{p.recette.nom}{p.recette.regimes.filter((r) => PICTO[r]).map((r) => <span key={r} className="fm-picto" title={r}>{PICTO[r]}</span>)}</div>
+                                    <div className="fm-nom">{p.recette.nom}{p.recette.liees.length > 0 && <span className="fm-sauce">, {p.recette.liees.map((l) => l.enfant.nom.toLowerCase()).join(", ")}</span>}{p.recette.regimes.filter((r) => PICTO[r]).map((r) => <span key={r} className="fm-picto" title={r}>{PICTO[r]}</span>)}</div>
                                     {choix.allergenes && allerg.length > 0 && <div className="fm-allerg">Allergènes : {allerg.join(", ")}</div>}
-                                    {choix.produits && p.recette.ingredients.length > 0 && <div className="fm-produits">{p.recette.ingredients.map((x) => x.produit.nom + (x.produit.labels.length ? ` (${x.produit.labels.join(", ")})` : "")).join(" · ")}</div>}
+                                    {choix.produits && ingr.length > 0 && <div className="fm-produits">{[...new Map(ingr.map((x) => [x.produit.id, x])).values()].map((x) => x.produit.nom + (x.produit.labels.length ? ` (${x.produit.labels.join(", ")})` : "")).join(" · ")}</div>}
                                   </div>
                                 );
                               })}

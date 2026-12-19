@@ -37,7 +37,13 @@ export async function calculerProduction(date: Date, repas: Repas) {
       lignes: {
         include: {
           typeConvive: true,
-          recette: { include: { ingredients: { include: { produit: { include: { fournisseur: true } }, grammages: true } } } },
+          recette: {
+            include: {
+              ingredients: { include: { produit: { include: { fournisseur: true } }, grammages: true } },
+              // Fiches associées (sauce, jus…) : produites avec le plat, dans les mêmes quantités
+              liees: { include: { enfant: { include: { ingredients: { include: { produit: { include: { fournisseur: true } }, grammages: true } } } } } },
+            },
+          },
         },
       },
     },
@@ -53,19 +59,20 @@ export async function calculerProduction(date: Date, repas: Repas) {
 
   for (const c of commandes) {
     for (const l of c.lignes) {
-      const cle = `${l.recetteId}|${l.typeConviveId}|${l.texture}`;
-      const p = portions.get(cle) ?? { recette: l.recette.nom, composante: l.recette.composante, convive: l.typeConvive.nom, texture: l.texture, quantite: 0 };
+     for (const rec of [l.recette, ...l.recette.liees.map((x) => x.enfant)]) {
+      const cle = `${rec.id}|${l.typeConviveId}|${l.texture}`;
+      const p = portions.get(cle) ?? { recette: rec.id === l.recetteId ? rec.nom : `${rec.nom} (avec ${l.recette.nom})`, composante: l.recette.composante, convive: l.typeConvive.nom, texture: l.texture, quantite: 0 };
       p.quantite += l.quantite;
       portions.set(cle, p);
 
-      if (l.recette.ingredients.length === 0) alertes.add(`La recette « ${l.recette.nom} » n'a aucun ingrédient.`);
-      for (const ing of l.recette.ingredients) {
+      if (rec.ingredients.length === 0) alertes.add(`La recette « ${rec.nom} » n'a aucun ingrédient.`);
+      for (const ing of rec.ingredients) {
         const g = ing.grammages.find((x) => x.typeConviveId === l.typeConviveId);
         if (!g) {
-          alertes.add(`Grammage manquant : « ${ing.produit.nom} » dans « ${l.recette.nom} » pour ${l.typeConvive.nom}.`);
+          alertes.add(`Grammage manquant : « ${ing.produit.nom} » dans « ${rec.nom} » pour ${l.typeConvive.nom}.`);
           continue;
         }
-        const qte = l.quantite * g.quantite * c.etablissement.coefficient * (1 + l.recette.tauxPerte / 100);
+        const qte = l.quantite * g.quantite * c.etablissement.coefficient * (1 + rec.tauxPerte / 100);
         const pr = ing.produit;
         const b = besoins.get(pr.id) ?? {
           produitId: pr.id, produit: pr.nom, unite: pr.uniteBase, fournisseur: pr.fournisseur?.nom ?? "Sans fournisseur",
@@ -74,6 +81,7 @@ export async function calculerProduction(date: Date, repas: Repas) {
         b.besoin += qte;
         besoins.set(pr.id, b);
       }
+     }
     }
   }
 
@@ -147,7 +155,7 @@ export async function instantaneProduction(date: Date, repas: Repas): Promise<In
   const plan = await calculerProduction(date, repas);
   const recettes = await db.recette.findMany({
     where: { id: { in: plan.commandes.flatMap((c) => c.lignes.map((l) => l.recetteId)) } },
-    include: { ingredients: { include: { produit: true } } },
+    include: { ingredients: { include: { produit: true } }, liees: { include: { enfant: { include: { ingredients: { include: { produit: true } } } } } } },
   });
   const prm = (await db.parametres.findUnique({ where: { id: 1 } })) ?? { nomCuisine: "Cuisine centrale", adresse: null, telephone: null, numeroAgrement: null, conservation: "À conserver entre 0 et 3 °C", mentionEtiquette: null };
   const fab = new Date(date.getTime() - 86400000);
@@ -169,8 +177,9 @@ export async function instantaneProduction(date: Date, repas: Repas): Promise<In
     etiquettes: plan.commandes.flatMap((c) => c.lignes.map((l) => {
       const r = recettes.find((x) => x.id === l.recetteId)!;
       return {
-        plat: r.nom, etablissement: c.etablissement.nom, convive: l.typeConvive.nom, texture: l.texture, quantite: l.quantite,
-        allergenes: [...new Set(r.ingredients.flatMap((i) => i.produit.allergenes))].sort(), fabrication: jour(-1), dlc: jour(r.dlcJours - 1),
+        plat: r.liees.length ? `${r.nom}, ${r.liees.map((x) => x.enfant.nom.toLowerCase()).join(", ")}` : r.nom, etablissement: c.etablissement.nom, convive: l.typeConvive.nom, texture: l.texture, quantite: l.quantite,
+        allergenes: [...new Set([r, ...r.liees.map((x) => x.enfant)].flatMap((x) => x.ingredients.flatMap((i) => i.produit.allergenes)))].sort(), fabrication: jour(-1),
+        dlc: jour(Math.min(r.dlcJours, ...r.liees.map((x) => x.enfant.dlcJours)) - 1),
         // Numéro de lot : date de fabrication + recette (traçabilité vers la fiche et le plan enregistré)
         lot: `L${fab.toISOString().slice(2, 10).replace(/-/g, "")}-${String(r.id).padStart(3, "0")}`, regimes: r.regimes,
       };

@@ -707,3 +707,26 @@ fieldset.coches legend { font-size:13px; font-weight:600; padding:0 4px; }
 .solutions ol li.partielle { background:#fffbeb; }
 .lien-solutions { margin-left:8px; font-weight:600; }
 .solutions { scroll-margin-top:16px; }
+
+/* ---------- Fiches recettes par IA ---------- */
+.carte-ia { display:flex; align-items:center; justify-content:space-between; gap:16px; background:linear-gradient(135deg, #f6f2ff, #fff); border-color:#ddd0fb; }
+.attente-ia { display:inline-flex; align-items:center; gap:8px; color:var(--texte-2); font-size:13.5px; }
+.rond-attente { width:16px; height:16px; border-radius:50%; border:2px solid var(--bord); border-top-color:var(--primaire); animation: tourne 0.9s linear infinite; flex-shrink:0; }
+@keyframes tourne { to { transform: rotate(360deg); } }
+.table-ia td { vertical-align:top; }
+.table-ia select { max-width:230px; }
+.table-ia .nom-nouveau { display:block; margin:4px 0; width:230px; font-size:13px; }
+.table-ia .badge { margin:2px 4px 0 0; }
+.asso-ia { justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--bord); }
+.asso-ia:last-of-type { border-bottom:none; }
+.asso-ia select { max-width:340px; }
+.petit-texte { font-size:12.5px; }
+.fm-sauce { font-weight:400; }
+
+/* ---------- Mise à jour ---------- */
+.maj-suivi { display:flex; align-items:center; gap:14px; border-color:var(--primaire-moyen); background:var(--primaire-clair); }
+.maj-suivi .rond-attente { width:22px; height:22px; }
+.liste-maj { margin:6px 0 14px; padding-left:20px; } .liste-maj li { margin:3px 0; }
+.journal-maj { max-height:360px; overflow:auto; background:#0f172a; color:#e2e8f0; padding:12px; border-radius:8px; font-size:12px; white-space:pre-wrap; }
+.table-ia .nom-nouveau { display:none; }
+.table-ia td:has(option[value="nouveau"]:checked) .nom-nouveau { display:block; }

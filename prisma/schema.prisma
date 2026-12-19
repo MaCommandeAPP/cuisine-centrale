@@ -82,6 +82,34 @@ model Recette {
   ingredients IngredientRecette[]
   menus       PlatMenu[]
   lignes      LigneCommande[]
+  generePar   String?  // "IA" si la fiche a été rédigée par l'assistant
+  suggestions Json?    // fiches associées proposées par l'IA, pas encore créées : [{nom, composante, raison}]
+  liees       RecetteLiee[] @relation("RecetteParent")   // fiches associées (ex. sauce du plat)
+  utiliseeDans RecetteLiee[] @relation("RecetteEnfant")
+}
+
+// Fiche associée : produite en même temps et dans les mêmes quantités que la fiche principale
+// (ex. « Sauce bourguignonne » associée à « Sauté de bœuf »)
+model RecetteLiee {
+  id        Int     @id @default(autoincrement())
+  parentId  Int
+  parent    Recette @relation("RecetteParent", fields: [parentId], references: [id], onDelete: Cascade)
+  enfantId  Int
+  enfant    Recette @relation("RecetteEnfant", fields: [enfantId], references: [id], onDelete: Cascade)
+
+  @@unique([parentId, enfantId])
+}
+
+// Proposition de fiche rédigée par l'IA, en attente de relecture
+model BrouillonRecetteIA {
+  id         Int      @id @default(autoincrement())
+  intitule   String
+  precisions String?
+  parentId   Int?     // fiche à laquelle associer la nouvelle fiche
+  cibleId    Int?     // fiche existante à remplir (sinon création)
+  donnees    Json
+  coutUsd    Float    @default(0)
+  creeLe     DateTime @default(now())
 }
 
 model IngredientRecette {
@@ -91,6 +119,7 @@ model IngredientRecette {
   produitId  Int
   produit    Produit  @relation(fields: [produitId], references: [id])
   grammages  Grammage[]
+  tauxPerte  Float    @default(0) // perte à l'épluchage / parage, pour information (grammages déjà bruts)
 
   @@unique([recetteId, produitId])
 }

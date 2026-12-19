@@ -49,9 +49,10 @@ export default async function Layout({ children }: { children: React.ReactNode }
               <LienMenu href="/admin/etablissements" icone="etablissements">Établissements</LienMenu>
               <LienMenu href="/client" icone="client" nouvelOnglet>Site de commande</LienMenu>
             </GroupeMenu>
-            <GroupeMenu id="reglages" titre="Réglages" chemins={["/admin/utilisateurs", "/admin/parametres"]}>
+            <GroupeMenu id="reglages" titre="Réglages" chemins={["/admin/utilisateurs", "/admin/parametres", "/admin/mise-a-jour"]}>
               <LienMenu href="/admin/utilisateurs" icone="utilisateurs">Utilisateurs</LienMenu>
               <LienMenu href="/admin/parametres" icone="parametres">Paramètres de la cuisine</LienMenu>
+              <LienMenu href="/admin/mise-a-jour" icone="historique">Mise à jour</LienMenu>
             </GroupeMenu>
           </>
         )}

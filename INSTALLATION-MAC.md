@@ -193,6 +193,8 @@ npm run dev
 | `command not found: node` ou `npm` | Fermez et rouvrez le Terminal ; sinon réinstallez le .pkg de Node.js |
 | `Can't reach database server at localhost:5432` | Ouvrez Postgres.app et cliquez sur **Start** |
 | `Cannot read properties of undefined (reading 'count')` ou `findMany` | Le client de base de données n'est pas à jour : arrêtez l'application, lancez `npm run mise-a-jour`, puis `npm run dev` |
+| `Your local changes would be overwritten by merge` au `git pull` | Un fichier local a été modifié par la compilation : lancez `git checkout -- .` puis `npm run mise-a-jour` (votre fichier `.env` n'est pas touché) |
+| Les nouveautés n'apparaissent pas | Arrêtez l'application (Ctrl + C), lancez `rm -rf .next`, `npm run mise-a-jour`, `npm run dev`, puis rechargez la page avec Cmd + Maj + R |
 | `role "cuisine" already exists` | La base a déjà été créée : passez à l'étape 3 |
 | `EBADENGINE` ou erreur à `npm install` | Vérifiez que `node -v` affiche bien v20 ou plus récent |
 | `password authentication failed` | Le mot de passe du fichier `.env` ne correspond pas à celui de l'étape 2 |

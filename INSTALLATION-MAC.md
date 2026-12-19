@@ -90,10 +90,12 @@ npm run db:seed        # facultatif : charge les données d'exemple (efface le c
 ## 5. Lancer l'application
 
 ```bash
-npm run dev
+npm run demarrer
 ```
 
 Ouvrez **http://localhost:3000** dans votre navigateur. Pour arrêter : `Ctrl + C` dans le Terminal.
+
+`npm run demarrer` fait la même chose que `npm run dev`, et redémarre en plus l'application toute seule quand vous cliquez sur **Admin › Réglages › Mise à jour** (voir étape 6).
 
 ### Se connecter
 
@@ -170,20 +172,31 @@ Les fois suivantes, il suffit de :
 
 ```bash
 cd ~/Documents/cuisine-centrale
-npm run dev
+npm run demarrer
 ```
 
-## 6. Après chaque mise à jour du code
+## 6. Mettre à jour l'application
 
-Arrêtez l'application (`Ctrl + C`), puis :
+**Avec le bouton (recommandé)** : menu **Réglages › Mise à jour**. La page indique les nouveautés disponibles sur GitHub ; cliquez sur **Mettre à jour maintenant**. L'application récupère la nouvelle version, met la base à jour et redémarre seule (1 à 3 minutes), puis la page se recharge. Il faut que l'application ait été lancée avec `npm run demarrer` ; si elle a été lancée avec `npm run dev`, la mise à jour s'installe mais il faut ensuite la relancer une fois à la main.
+
+**À la main** (ou si le bouton n'existe pas encore chez vous) : arrêtez l'application (`Ctrl + C`), puis :
 
 ```bash
 cd ~/Documents/cuisine-centrale
 npm run mise-a-jour
-npm run dev
+npm run demarrer
 ```
 
-`npm run mise-a-jour` enchaîne les quatre étapes nécessaires : récupérer le code (`git pull`), installer les nouvelles dépendances (`npm install`), mettre à jour la base (`npx prisma migrate deploy`) et régénérer le client de base de données (`npx prisma generate`). Si vous voulez repartir des données d'exemple : `npm run db:seed` (cela efface la base).
+`npm run mise-a-jour` met de côté les fichiers modifiés par la compilation (récupérables avec `git stash list`, votre `.env` n'est jamais touché), puis enchaîne les quatre étapes nécessaires : récupérer le code (`git pull`), installer les nouvelles dépendances (`npm install`), mettre à jour la base (`npx prisma migrate deploy`) et régénérer le client de base de données (`npx prisma generate`). Si vous voulez repartir des données d'exemple : `npm run db:seed` (cela efface la base).
+
+## 7. Brancher l'IA pour les fiches recettes
+
+L'assistant **Fiches recettes › Créer avec l'IA** utilise l'API Claude d'Anthropic (modèle Claude Opus 5.5). Il faut un compte sur https://platform.claude.com (compte « Console », payé à l'usage, distinct d'un abonnement Claude.ai) avec un peu de crédit (5 $ suffisent pour démarrer).
+
+- **Solution 1, sans clé à copier** : si l'outil `ant` d'Anthropic est installé, tapez `ant auth login` dans le Terminal et validez dans la page qui s'ouvre, puis redémarrez l'application. Si vous utilisez aussi Claude Code et qu'il vous prévient que sa connexion (`/login`) expire, refaites `/login` dans Claude Code avant de continuer : sinon il pourrait se mettre à utiliser cette connexion et facturer ce compte.
+- **Solution 2, une clé API** : sur platform.claude.com, menu *API keys*, créez une clé, puis ajoutez dans le fichier `.env` la ligne `ANTHROPIC_API_KEY="sk-ant-…"` et redémarrez l'application. La clé reste sur le Mac : `.env` n'est jamais envoyé sur GitHub.
+
+Coût : environ 5 à 15 centimes par fiche rédigée ; le coût exact de chaque rédaction est affiché sur la page de relecture. L'état du branchement est visible dans **Paramètres de la cuisine › Assistant IA**.
 
 ## En cas de problème
 
@@ -192,12 +205,15 @@ npm run dev
 | `command not found: psql` | Refaites l'étape 4 de Postgres.app, puis fermez et rouvrez le Terminal |
 | `command not found: node` ou `npm` | Fermez et rouvrez le Terminal ; sinon réinstallez le .pkg de Node.js |
 | `Can't reach database server at localhost:5432` | Ouvrez Postgres.app et cliquez sur **Start** |
-| `Cannot read properties of undefined (reading 'count')` ou `findMany` | Le client de base de données n'est pas à jour : arrêtez l'application, lancez `npm run mise-a-jour`, puis `npm run dev` |
+| `Cannot read properties of undefined (reading 'count')` ou `findMany` | Le client de base de données n'est pas à jour : arrêtez l'application, lancez `npm run mise-a-jour`, puis `npm run demarrer` |
 | `Your local changes would be overwritten by merge` au `git pull` | Un fichier local a été modifié par la compilation : lancez `git checkout -- .` puis `npm run mise-a-jour` (votre fichier `.env` n'est pas touché) |
-| Les nouveautés n'apparaissent pas | Arrêtez l'application (Ctrl + C), lancez `rm -rf .next`, `npm run mise-a-jour`, `npm run dev`, puis rechargez la page avec Cmd + Maj + R |
+| Les nouveautés n'apparaissent pas | Arrêtez l'application (Ctrl + C), lancez `rm -rf .next`, `npm run mise-a-jour`, `npm run demarrer`, puis rechargez la page avec Cmd + Maj + R |
+| Le bouton Mise à jour indique une erreur | Ouvrez « Détail de la dernière mise à jour » sur la page : le message de l'étape en échec y figure (souvent la connexion à GitHub ou Postgres.app arrêté) |
+| « L'IA n'est pas encore branchée » ou « clé refusée » | Voir l'étape 7 ; après avoir modifié `.env`, redémarrez l'application |
+| « Le compte Anthropic n'a plus de crédit » | Ajoutez du crédit sur platform.claude.com (rubrique Billing) |
 | `role "cuisine" already exists` | La base a déjà été créée : passez à l'étape 3 |
 | `EBADENGINE` ou erreur à `npm install` | Vérifiez que `node -v` affiche bien v20 ou plus récent |
 | `password authentication failed` | Le mot de passe du fichier `.env` ne correspond pas à celui de l'étape 2 |
-| `Port 3000 is in use` | `PORT=3001 npm run dev` puis ouvrez http://localhost:3001 |
+| `Port 3000 is in use` | `PORT=3001 npm run demarrer` puis ouvrez http://localhost:3001 |
 
 Avant toute mise en ligne : supprimez les comptes de démonstration (ou ne lancez pas `npm run db:seed`) et servez l'application en HTTPS.

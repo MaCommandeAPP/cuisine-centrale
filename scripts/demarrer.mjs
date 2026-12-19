@@ -13,20 +13,23 @@ let enfant = null;
 let occupe = false;
 
 function lancer() {
-  enfant = spawn(process.execPath, [nextBin, prod ? "start" : "dev"], {
+  const e = spawn(process.execPath, [nextBin, prod ? "start" : "dev"], {
     cwd: RACINE, stdio: "inherit", detached: process.platform !== "win32",
     env: { ...process.env, CUISINE_SUPERVISEUR: "1" },
   });
-  enfant.on("exit", (code, signal) => {
-    if (!occupe && !arret) { console.log(`\n[demarrer] L'application s'est arrêtée (${signal ?? code}). Relance dans 3 s…`); setTimeout(lancer, 3000); }
+  enfant = e;
+  e.on("exit", (code, signal) => {
+    if (e === enfant && !occupe && !arret) { console.log(`\n[demarrer] L'application s'est arrêtée (${signal ?? code}). Relance dans 3 s…`); setTimeout(lancer, 3000); }
   });
 }
 function stopper() {
+  const e = enfant;
   return new Promise((ok) => {
-    if (!enfant || enfant.exitCode !== null) return ok();
-    enfant.once("exit", () => ok());
-    try { process.kill(process.platform === "win32" ? enfant.pid : -enfant.pid, "SIGTERM"); } catch { enfant.kill("SIGTERM"); }
-    setTimeout(() => { try { process.kill(-enfant.pid, "SIGKILL"); } catch {} ok(); }, 8000);
+    if (!e || e.exitCode !== null || e.signalCode !== null) return ok();
+    const tuer = (sig) => { try { process.kill(process.platform === "win32" ? e.pid : -e.pid, sig); } catch { try { e.kill(sig); } catch {} } };
+    const minuterie = setTimeout(() => { tuer("SIGKILL"); ok(); }, 8000);
+    e.once("exit", () => { clearTimeout(minuterie); ok(); });
+    tuer("SIGTERM");
   });
 }
 

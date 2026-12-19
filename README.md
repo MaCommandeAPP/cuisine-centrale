@@ -2,7 +2,7 @@
 
 Application web avec deux espaces :
 
-- **Cuisine et administration** : types de convives, fournisseurs, catalogue produits, fiches recettes avec grammages par type de convive, établissements (jours et repas servis 7j/7 midi et soir, heure limite, nombre de plats au choix, coefficient de portion), menus, commandes reçues, plan de production.
+- **Cuisine et administration** : types de convives, fournisseurs, catalogue produits, fiches recettes avec grammages par type de convive (rédaction assistée par IA, fiches associées comme la sauce d’un plat), établissements (jours et repas servis 7j/7 midi et soir, heure limite, nombre de plats au choix, coefficient de portion), menus, commandes reçues, plan de production.
 - **Site de commande des établissements** (`/client`) : commande des quantités par plat, type de convive et texture, jusqu'à l'heure limite propre à chaque établissement.
 - **Livraisons** (`/livraisons`, livraison la veille de la consommation) : assistant de tournées qui calcule les meilleures tournées à partir des adresses géolocalisées (7 h maximum du départ au retour, heures limites, capacité des camions, avec ou sans péage, gain affiché), assistant pour toutes les tournées ou une seule, horaires de réception de chaque client (à partir de, avant, fermeture), carte routière OpenStreetMap avec stations-service (prix des carburants) et bornes de recharge le long des trajets, fiche véhicule avec catalogue de modèles (Iveco Daily, Renault Master…), dimensions L × l × H, énergie et autonomie, tournées types, plan de livraison du jour en glisser-déposer (affectation chauffeur et véhicule, horaires recalculés, conflits signalés), feuilles de route et bons de livraison imprimables. Côté chauffeur : carte de la tournée avec sa position en direct, bouton « Signaler un problème » (bouchon, accident, panne…) avec estimation automatique du retard et alerte sur le tableau de bord de la cuisine.
 - **Espace chauffeur** (`/chauffeur`, pensé pour téléphone, installable sur l'écran d'accueil) : connexion par QR code personnel sans mot de passe, navigation Google Maps / Waze par arrêt et itinéraire complet, départ avec relevé de température du caisson, validation de chaque livraison (température produits ≤ 3 °C, réceptionnaire, réserves), suivi en direct côté cuisine.
@@ -52,8 +52,12 @@ npm install
 cp .env.example .env          # puis renseigner DATABASE_URL
 npx prisma migrate deploy     # crée les tables
 npm run db:seed               # facultatif : données d'exemple (efface la base !)
-npm run dev                   # http://localhost:3000
+npm run demarrer              # http://localhost:3000 (comme npm run dev, + redémarrage après « Mise à jour »)
 ```
+
+Mise à jour : bouton **Réglages › Mise à jour** dans l'admin (git pull, npm install, migrations, redémarrage via `npm run demarrer`), ou `npm run mise-a-jour` à la main.
+
+Fiches recettes par IA : `ANTHROPIC_API_KEY` dans `.env` (ou `ant auth login`), modèle `claude-opus-5-5` (repli automatique côté serveur si le modèle décline une demande). Environ 5 à 15 centimes par fiche.
 
 ## Mise en production
 
@@ -62,6 +66,8 @@ npm ci
 npx prisma migrate deploy
 npm run build
 TZ=Europe/Paris npm start     # port 3000 par défaut (PORT=8080 pour changer)
+# ou, avec redémarrage automatique après « Mise à jour » (recompile avant de relancer) :
+TZ=Europe/Paris npm run demarrer -- --prod
 ```
 
 Tâche planifiée de verrouillage (les pages cuisine verrouillent aussi à l'ouverture) :

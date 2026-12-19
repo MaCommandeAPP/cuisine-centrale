@@ -8,6 +8,7 @@ import { exigerRole, exigerAccesEtablissement } from "./auth";
 import { nouveauJeton } from "./acces";
 import { geocoder } from "./geo";
 import { versDate, heureLimiteCommande } from "./dates";
+import { exigerCarte, droitsMenus, carteIdEtablissement } from "./menus";
 import type { Repas, StatutCommande } from "@prisma/client";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -21,7 +22,7 @@ const liste = (f: FormData, k: string) => f.getAll(k).map(String).filter(Boolean
 
 // ---------- Types de convives ----------
 export async function creerConvive(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const nom = txt(f, "nom");
   if (!nom) return;
   const max = await db.typeConvive.aggregate({ _max: { ordre: true } });
@@ -29,7 +30,7 @@ export async function creerConvive(f: FormData) {
   revalidatePath("/admin/convives");
 }
 export async function majConvive(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   await db.typeConvive.update({
     where: { id: num(f, "id") },
     data: { nom: txt(f, "nom"), ordre: num(f, "ordre"), actif: f.get("actif") === "on" },
@@ -39,7 +40,7 @@ export async function majConvive(f: FormData) {
 
 // ---------- Fournisseurs ----------
 export async function enregistrerFournisseur(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const id = num(f, "id");
   const data = { nom: txt(f, "nom"), contact: opt(f, "contact"), email: opt(f, "email"), telephone: opt(f, "telephone"), delaiJours: num(f, "delaiJours", 2) };
   if (!data.nom) return;
@@ -50,7 +51,7 @@ export async function enregistrerFournisseur(f: FormData) {
 
 // ---------- Produits ----------
 export async function enregistrerProduit(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const id = num(f, "id");
   const data = {
     nom: txt(f, "nom"), famille: opt(f, "famille"), fournisseurId: num(f, "fournisseurId") || null,
@@ -68,14 +69,14 @@ export async function enregistrerProduit(f: FormData) {
 
 // ---------- Recettes ----------
 export async function creerRecette(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const nom = txt(f, "nom");
   if (!nom) return;
   const r = await db.recette.create({ data: { nom, composante: txt(f, "composante") || "Plat", textures: ["Normale"] } });
   redirect(`/admin/recettes/${r.id}`);
 }
 export async function majRecette(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const id = num(f, "id");
   await db.recette.update({
     where: { id },
@@ -89,7 +90,7 @@ export async function majRecette(f: FormData) {
   revalidatePath(`/admin/recettes/${id}`);
 }
 export async function ajouterIngredient(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const recetteId = num(f, "recetteId");
   const produitId = num(f, "produitId");
   if (!produitId) return;
@@ -97,14 +98,14 @@ export async function ajouterIngredient(f: FormData) {
   revalidatePath(`/admin/recettes/${recetteId}`);
 }
 export async function retirerIngredient(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const recetteId = num(f, "recetteId");
   await db.ingredientRecette.delete({ where: { id: num(f, "ingredientId") } });
   revalidatePath(`/admin/recettes/${recetteId}`);
 }
 // Grille de grammages : champs nommés g_<ingredientId>_<typeConviveId>
 export async function enregistrerGrammages(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const recetteId = num(f, "recetteId");
   const ops = [];
   for (const [cle, valeur] of f.entries()) {
@@ -138,7 +139,7 @@ export async function enregistrerEtablissement(f: FormData) {
     nbChoixMax: num(f, "nbChoixMax", 2), tourneeId: num(f, "tourneeId") || null, consignesLivraison: opt(f, "consignesLivraison"), actif: f.get("actif") === "on" || !id,
     ordreTournee: 0, livrerAvant: hhmm(f, "livrerAvant"), livrerApres: hhmm(f, "livrerApres"),
     fermeDebut: hhmm(f, "fermeDebut") && hhmm(f, "fermeFin") ? hhmm(f, "fermeDebut") : null, fermeFin: hhmm(f, "fermeDebut") && hhmm(f, "fermeFin") ? hhmm(f, "fermeFin") : null, dureeArret: Math.min(120, Math.max(1, num(f, "dureeArret", 10) || 10)),
-    latitude: coord(f, "latitude", 90), longitude: coord(f, "longitude", 180),
+    latitude: coord(f, "latitude", 90), longitude: coord(f, "longitude", 180), carteId: num(f, "carteId") || null,
   };
   // Position GPS : saisie à la main, sinon calculée depuis l'adresse (nouvelle adresse ou position inconnue)
   const ancien = id ? await db.etablissement.findUnique({ where: { id }, select: { adresse: true, latitude: true, longitude: true } }) : null;
@@ -173,13 +174,20 @@ export async function enregistrerEtablissement(f: FormData) {
 }
 
 // ---------- Menus ----------
+// Plusieurs menus possibles (Menu scolaire, Menu EHPAD…), chacun attribuable à un code de gestion qui peut le modifier
+const retourMenus = (f: FormData) => { const r = txt(f, "retour"); return r.startsWith("/") ? r : "/admin/menus"; };
 async function menuDe(f: FormData) {
+  const carteId = num(f, "carteId");
+  await exigerCarte(carteId);
   const date = versDate(txt(f, "date"));
   const repas = txt(f, "repas") as Repas;
-  return db.menu.upsert({ where: { date_repas: { date, repas } }, create: { date, repas }, update: {} });
+  return db.menu.upsert({ where: { carteId_date_repas: { carteId, date, repas } }, create: { carteId, date, repas }, update: {} });
+}
+function revaliderMenus(f: FormData) {
+  revalidatePath("/admin/menus");
+  revalidatePath(retourMenus(f).split("?")[0]);
 }
 export async function ajouterPlatMenu(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
   const menu = await menuDe(f);
   const recette = await db.recette.findUnique({ where: { id: num(f, "recetteId") } });
   if (!recette) return;
@@ -187,28 +195,30 @@ export async function ajouterPlatMenu(f: FormData) {
     where: { menuId_recetteId: { menuId: menu.id, recetteId: recette.id } },
     create: { menuId: menu.id, recetteId: recette.id, composante: recette.composante }, update: {},
   });
-  revalidatePath("/admin/menus");
+  revaliderMenus(f);
 }
 export async function retirerPlatMenu(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
-  await db.platMenu.delete({ where: { id: num(f, "platId") } });
-  revalidatePath("/admin/menus");
+  const plat = await db.platMenu.findUnique({ where: { id: num(f, "platId") }, include: { menu: true } });
+  if (!plat) return;
+  await exigerCarte(plat.menu.carteId);
+  await db.platMenu.delete({ where: { id: plat.id } });
+  revaliderMenus(f);
 }
 export async function publierMenu(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
   const menu = await menuDe(f);
   await db.menu.update({ where: { id: menu.id }, data: { publie: f.get("publie") === "1" } });
-  revalidatePath("/admin/menus");
+  revaliderMenus(f);
 }
 // Recopie les menus d'une semaine sur la suivante
 export async function dupliquerSemaine(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
+  const carteId = num(f, "carteId");
+  await exigerCarte(carteId);
   const lundi = versDate(txt(f, "lundi"));
   const fin = new Date(lundi.getTime() + 7 * 86400000);
-  const menus = await db.menu.findMany({ where: { date: { gte: lundi, lt: fin } }, include: { plats: true } });
+  const menus = await db.menu.findMany({ where: { carteId, date: { gte: lundi, lt: fin } }, include: { plats: true } });
   for (const m of menus) {
     const date = new Date(m.date.getTime() + 7 * 86400000);
-    const nouveau = await db.menu.upsert({ where: { date_repas: { date, repas: m.repas } }, create: { date, repas: m.repas }, update: {} });
+    const nouveau = await db.menu.upsert({ where: { carteId_date_repas: { carteId, date, repas: m.repas } }, create: { carteId, date, repas: m.repas }, update: {} });
     for (const p of m.plats) {
       await db.platMenu.upsert({
         where: { menuId_recetteId: { menuId: nouveau.id, recetteId: p.recetteId } },
@@ -216,7 +226,30 @@ export async function dupliquerSemaine(f: FormData) {
       });
     }
   }
-  redirect(`/admin/menus?semaine=${new Date(fin).toISOString().slice(0, 10)}`);
+  redirect(`${retourMenus(f).split("?")[0]}?carte=${carteId}&semaine=${new Date(fin).toISOString().slice(0, 10)}`);
+}
+// Création, renommage et attribution d'un menu à un code de gestion (cuisine et administration)
+export async function enregistrerCarte(f: FormData) {
+  const u = await exigerRole("ADMIN", "CUISINE", "GESTION");
+  const d = await droitsMenus(u);
+  if (!d.gerer) return;
+  const id = num(f, "id");
+  const nom = txt(f, "nom");
+  if (!nom) return;
+  const data = { nom, description: opt(f, "description"), siteId: num(f, "siteId") || null, actif: id ? f.get("actif") === "on" : true };
+  const doublon = await db.carteMenu.findFirst({ where: { nom: { equals: nom, mode: "insensitive" }, ...(id ? { id: { not: id } } : {}) } });
+  if (doublon) redirect(`${retourMenus(f).split("?")[0]}?carte=${doublon.id}&erreur=${encodeURIComponent("Un menu porte déjà ce nom.")}`);
+  const c = id ? await db.carteMenu.update({ where: { id }, data }) : await db.carteMenu.create({ data: { ...data, ordre: await db.carteMenu.count() } });
+  revalidatePath("/admin/menus");
+  redirect(`${retourMenus(f).split("?")[0]}?carte=${c.id}`);
+}
+export async function supprimerCarte(f: FormData) {
+  const u = await exigerRole("ADMIN", "CUISINE", "GESTION");
+  if (!(await droitsMenus(u)).gerer) return;
+  const id = num(f, "id");
+  if ((await db.carteMenu.count()) <= 1) return;
+  await db.carteMenu.delete({ where: { id } });
+  redirect(retourMenus(f).split("?")[0]);
 }
 
 // ---------- Commandes ----------
@@ -245,7 +278,7 @@ export async function enregistrerCommande(f: FormData) {
   }
 
   // Contrôle du nombre de plats au choix par composante
-  const menu = await db.menu.findUnique({ where: { date_repas: { date, repas } }, include: { plats: true } });
+  const menu = await db.menu.findUnique({ where: { carteId_date_repas: { carteId: await carteIdEtablissement(etab), date, repas } }, include: { plats: true } });
   const parComposante = new Map<string, Set<number>>();
   for (const l of lignes) {
     const comp = menu?.plats.find((p) => p.recetteId === l.recetteId)?.composante ?? "?";

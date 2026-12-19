@@ -9,6 +9,7 @@ export const MODULES_GESTION = [
   { cle: "ventes", libelle: "Ventes", detail: "recettes encaissées" },
   { cle: "factures", libelle: "Facturation", detail: "facture mensuelle des effectifs, factures exceptionnelles, MAD" },
   { cle: "pilotage", libelle: "Budget et rapport", detail: "budget, rapport mensuel, EGalim" },
+  { cle: "haccp", libelle: "HACCP", detail: "réception et lots, températures, cuissons, plats témoins, nettoyage, traçabilité" },
 ] as const;
 
 export type CleModule = (typeof MODULES_GESTION)[number]["cle"];

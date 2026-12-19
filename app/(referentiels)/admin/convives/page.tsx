@@ -5,7 +5,7 @@ import { creerConvive, majConvive } from "@/lib/actions";
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const convives = await db.typeConvive.findMany({ orderBy: { ordre: "asc" }, include: { _count: { select: { grammages: true, etablissements: true } } } });
   return (
     <>

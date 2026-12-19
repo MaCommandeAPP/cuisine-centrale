@@ -11,6 +11,7 @@ export default async function Layout({ children, params }: { children: React.Rea
   const autres = u.role === "ADMIN" ? await db.siteGestion.findMany({ where: { actif: true }, orderBy: { code: "asc" }, select: { id: true, code: true, nom: true } }) : [];
   const b = `/gestion/${site.id}`;
   const m = (cle: string) => site.modules.includes(cle);
+  const nbMenus = await db.carteMenu.count({ where: { siteId: site.id } });
   return (
     <div className="app gs-app">
       <nav className="menu gs-menu">
@@ -34,6 +35,9 @@ export default async function Layout({ children, params }: { children: React.Rea
         {m("personnel") && <LienMenu href={`${b}/personnel`} icone="utilisateurs">Personnel et paie</LienMenu>}
         {m("ventes") && <LienMenu href={`${b}/ventes`} icone="commandes">Ventes</LienMenu>}
         {m("factures") && <LienMenu href={`${b}/factures`} icone="recettes">Factures et MAD</LienMenu>}
+        {nbMenus > 0 && !site.accesCuisineCentrale && <><div className="groupe">Menus</div><LienMenu href={`${b}/menus`} icone="menus">Menus du site</LienMenu></>}
+        {m("haccp") && <><div className="groupe">Hygiène</div><LienMenu href={`/haccp/${site.id}`} icone="alerte">HACCP</LienMenu></>}
+        {site.accesCuisineCentrale && m("haccp") && <LienMenu href="/haccp/cuisine" icone="alerte">HACCP cuisine centrale</LienMenu>}
         <div className="groupe">Pilotage</div>
         {m("pilotage") && <LienMenu href={`${b}/budget`} icone="budget">Budget</LienMenu>}
         {m("pilotage") && <LienMenu href={`${b}/rapport`} icone="recettes">Rapport et EGalim</LienMenu>}

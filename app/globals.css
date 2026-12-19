@@ -748,3 +748,36 @@ fieldset.modules-code { display:grid; grid-template-columns:repeat(auto-fill, mi
 fieldset.modules-code label.module { align-items:flex-start; }
 fieldset.modules-code label.module span { display:flex; flex-direction:column; }
 fieldset.modules-code label.module small { color:var(--texte-2); font-weight:400; font-size:12px; }
+
+/* ---------- Menus multiples ---------- */
+.onglets-menus { display:flex; flex-wrap:wrap; gap:6px; align-items:flex-start; margin-bottom:12px; }
+.onglet-menu { padding:8px 14px; border:1px solid var(--bord); border-radius:999px; background:var(--blanc); text-decoration:none; color:var(--texte); font-weight:600; font-size:14px; display:inline-flex; gap:6px; align-items:center; }
+.onglet-menu small { font-weight:500; color:var(--texte-2); font-size:11.5px; }
+.onglet-menu.actif { background:var(--primaire); border-color:var(--primaire); color:#fff; } .onglet-menu.actif small { color:#e6fffa; }
+.onglet-menu.inactif { opacity:.6; }
+.nouveau-menu summary { list-style:none; cursor:pointer; padding:8px 14px; border:1px dashed var(--primaire-moyen); border-radius:999px; color:var(--primaire-fonce); font-weight:600; font-size:14px; }
+.nouveau-menu[open] form, .reglages-menu { margin-top:8px; min-width:320px; }
+.entete-menu { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+.entete-menu details summary { list-style:none; }
+
+/* ---------- HACCP ---------- */
+.logo-haccp { background:linear-gradient(135deg, #0e7490, #22c55e) !important; }
+.grille-2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:14px; }
+.grille-2 > .carte { margin:0; }
+.liste-haccp { list-style:none; margin:0 0 12px; padding:0; }
+.liste-haccp li { display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid var(--bord); font-size:14px; }
+.liste-haccp li:last-child { border-bottom:none; }
+.equipements-haccp { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:12px; }
+.equipements-haccp .carte { margin:0; }
+.equipements-haccp .releves { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0 10px; }
+.form-compact { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; }
+.form-compact .champ input, .form-compact .champ select { min-width:0; }
+.table-haccp td, .table-haccp th { font-size:13.5px; }
+tr.nc td { background:#fff4f4; }
+.registre h3 { break-after:avoid; }
+@media print { .menu, .no-print { display:none !important; } main { padding:0 !important; } .registre table { font-size:11px; } }
+.lot-utilise { display:inline-flex; align-items:center; gap:6px; background:var(--fond, #f6f7f8); border:1px solid var(--bord); border-radius:6px; padding:2px 8px; margin:2px 4px 2px 0; font-size:12.5px; }
+.lot-utilise form { display:inline; } .lot-utilise button { padding:0 4px; min-height:0; }
+.nom-libre { font-style:italic; color:var(--texte-2); }
+label.case { display:inline-flex; align-items:center; gap:6px; flex-direction:row; font-weight:normal; }
+.lot-utilise code { white-space:nowrap; }

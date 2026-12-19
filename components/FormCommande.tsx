@@ -1,5 +1,6 @@
 import { exigerAccesEtablissement } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { carteIdEtablissement } from "@/lib/menus";
 import { enregistrerCommande } from "@/lib/actions";
 import { versDate, heureLimiteCommande, formatDateHeure, formatDate, jourSemaine } from "@/lib/dates";
 import { COMPOSANTES, LIBELLE_STATUT } from "@/lib/constantes";
@@ -15,7 +16,7 @@ export default async function FormCommande({ etabId, dateISO, repas, origine, re
     where: { id: etabId },
     include: { services: true, convives: { include: { typeConvive: true }, orderBy: { typeConvive: { ordre: "asc" } } } },
   });
-  const menu = await db.menu.findUnique({ where: { date_repas: { date, repas } }, include: { plats: { include: { recette: { include: { ingredients: { include: { produit: { select: { allergenes: true } } } }, liees: { include: { enfant: { select: { nom: true, ingredients: { include: { produit: { select: { allergenes: true } } } } } } } } } } } } } });
+  const menu = await db.menu.findUnique({ where: { carteId_date_repas: { carteId: await carteIdEtablissement(etab), date, repas } }, include: { plats: { include: { recette: { include: { ingredients: { include: { produit: { select: { allergenes: true } } } }, liees: { include: { enfant: { select: { nom: true, ingredients: { include: { produit: { select: { allergenes: true } } } } } } } } } } } } } });
   const commande = await db.commande.findUnique({ where: { etablissementId_date_repas: { etablissementId: etabId, date, repas } }, include: { lignes: true } });
   const limite = heureLimiteCommande(date, etab.joursAvance, etab.heureLimite);
   const ouverte = new Date() < limite && (!commande || ["BROUILLON", "ENVOYEE"].includes(commande.statut));

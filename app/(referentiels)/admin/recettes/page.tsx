@@ -8,7 +8,7 @@ import { analyseRecette } from "@/lib/production";
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const convives = await db.typeConvive.findMany({ where: { actif: true }, orderBy: { ordre: "asc" } });
   const recettes = await db.recette.findMany({
     orderBy: [{ composante: "asc" }, { nom: "asc" }],

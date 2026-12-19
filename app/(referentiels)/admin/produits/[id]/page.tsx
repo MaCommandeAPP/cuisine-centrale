@@ -6,7 +6,7 @@ import { ALLERGENES, LABELS, UNITES } from "@/lib/constantes";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const { id } = await params;
   const p = id === "nouveau" ? null : await db.produit.findUnique({ where: { id: Number(id) } });
   const fournisseurs = await db.fournisseur.findMany({ orderBy: { nom: "asc" } });

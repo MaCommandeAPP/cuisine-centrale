@@ -1,0 +1,15 @@
+import { cookies } from "next/headers";
+import { exigerRole } from "@/lib/auth";
+import MenuAdmin from "@/components/MenuAdmin";
+import MenuCuisine from "@/components/MenuCuisine";
+
+export const dynamic = "force-dynamic";
+
+// Fiches recettes et référentiels : partagés entre l'administration et le module cuisine centrale.
+// Le menu affiché suit l'espace d'où l'on vient (cookie posé par components/MemoEspace.tsx).
+export default async function Layout({ children }: { children: React.ReactNode }) {
+  const u = await exigerRole("ADMIN", "CUISINE");
+  const espace = (await cookies()).get("espace")?.value;
+  const admin = u.role === "ADMIN" && espace !== "cuisine";
+  return <div className="app">{admin ? <MenuAdmin u={u} /> : <MenuCuisine u={u} />}<main>{children}</main></div>;
+}

@@ -1,3 +1,4 @@
+import { carteIdEtablissement } from "@/lib/menus";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { contexteClient } from "@/lib/client";
@@ -25,7 +26,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const NB = 21;
   const fin = ajouterJours(debut, NB);
   const [menus, commandes] = await Promise.all([
-    db.menu.findMany({ where: { date: { gte: debut, lt: fin }, publie: true } }),
+    db.menu.findMany({ where: { carteId: await carteIdEtablissement(etab), date: { gte: debut, lt: fin }, publie: true } }),
     db.commande.findMany({ where: { etablissementId: etab.id, date: { gte: debut, lt: fin } }, include: { lignes: true } }),
   ]);
   const maintenant = new Date();

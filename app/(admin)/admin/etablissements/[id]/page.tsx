@@ -16,6 +16,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const autresSites = e ? await db.accesEtablissement.groupBy({ by: ["email"], where: { email: { in: e.acces.map((a) => a.email) } }, _count: true }) : [];
   const convives = await db.typeConvive.findMany({ where: { actif: true }, orderBy: { ordre: "asc" } });
   const tournees = await db.tournee.findMany({ where: { actif: true }, orderBy: { nom: "asc" } });
+  const cartes = await db.carteMenu.findMany({ where: { actif: true }, orderBy: [{ ordre: "asc" }, { id: "asc" }] });
   const a = (jour: number, repas: string) => e ? e.services.some((s) => s.jour === jour && s.repas === repas) : jour <= 5 && repas === "MIDI";
   return (
     <>
@@ -95,6 +96,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
         <h3>Règles de commande</h3>
         <div className="ligne">
+          <label className="champ">Menu proposé<select name="carteId" defaultValue={e?.carteId ?? ""}><option value="">{cartes[0] ? `${cartes[0].nom} (par défaut)` : "Menu par défaut"}</option>{cartes.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}</select></label>
           <label className="champ">Commande verrouillée à J-<input name="joursAvance" type="number" min="0" defaultValue={e?.joursAvance ?? 2} className="petit" /></label>
           <label className="champ">à (heure)<input name="heureLimite" type="time" defaultValue={e?.heureLimite ?? "10:00"} /></label>
           <label className="champ">Plats au choix max par composante<input name="nbChoixMax" type="number" min="1" defaultValue={e?.nbChoixMax ?? 2} className="petit" /></label>

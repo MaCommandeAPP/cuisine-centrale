@@ -4,6 +4,7 @@ import { hacherMotDePasse } from "../lib/auth";
 import { initialiserParametresGestion, joursDuMois, libelleMois } from "../lib/gestion";
 import { randomBytes } from "node:crypto";
 import { aujourdhuiISO, versDate, ajouterJours, jourSemaine } from "../lib/dates";
+import { parametresHaccp } from "../lib/haccp";
 
 const db = new PrismaClient();
 
@@ -11,7 +12,10 @@ async function main() {
   await db.$transaction([
     db.siteGestion.deleteMany(), db.profilCharges.deleteMany(), db.tauxTva.deleteMany(), db.categorieGestion.deleteMany(),
     db.arretLivraison.deleteMany(), db.tourneeJour.deleteMany(), db.planProduction.deleteMany(), db.session.deleteMany(), db.utilisateur.deleteMany(), db.jetonConnexion.deleteMany(), db.accesEtablissement.deleteMany(),
-    db.ligneCommande.deleteMany(), db.commande.deleteMany(), db.platMenu.deleteMany(), db.menu.deleteMany(),
+    db.ligneCommande.deleteMany(), db.commande.deleteMany(), db.platMenu.deleteMany(), db.menu.deleteMany(), db.carteMenu.deleteMany(),
+    db.haccpUtilisation.deleteMany(), db.haccpLot.deleteMany(), db.haccpReception.deleteMany(), db.haccpReleve.deleteMany(), db.haccpEquipement.deleteMany(),
+    db.haccpNettoyage.deleteMany(), db.haccpTache.deleteMany(), db.haccpCuisson.deleteMany(), db.haccpPlatTemoin.deleteMany(), db.haccpNonConformite.deleteMany(),
+    db.haccpControle.deleteMany(), db.haccpParametres.deleteMany(),
     db.grammage.deleteMany(), db.ingredientRecette.deleteMany(), db.recette.deleteMany(), db.produit.deleteMany(),
     db.fournisseur.deleteMany(), db.serviceEtablissement.deleteMany(), db.etablissementConvive.deleteMany(),
     db.etablissement.deleteMany(), db.typeConvive.deleteMany(), db.tournee.deleteMany(), db.chauffeur.deleteMany(), db.vehicule.deleteMany(),
@@ -135,20 +139,21 @@ async function main() {
 
   // Menus des 14 prochains jours, publiés
   const debut = versDate(aujourdhuiISO());
+  const carte = await db.carteMenu.create({ data: { nom: "Menu principal", description: "Menu proposé par défaut aux établissements" } });
   const plats = [saladeV, bourguignon, omelette, puree, yaourtR, compote];
   const platsBis = [saladeV, pouletCreme, omelette, penne, yaourtR, compote];
   for (let i = 0; i < 14; i++) {
     const date = ajouterJours(debut, i);
     for (const repas of ["MIDI", "SOIR"] as Repas[]) {
       const liste = (i + (repas === "SOIR" ? 1 : 0)) % 2 ? platsBis : plats;
-      await db.menu.create({ data: { date, repas, publie: true, plats: { create: liste.map((r, k) => ({ recetteId: r.id, composante: r.composante, ordre: k })) } } });
+      await db.menu.create({ data: { carteId: carte.id, date, repas, publie: true, plats: { create: liste.map((r, k) => ({ recetteId: r.id, composante: r.composante, ordre: k })) } } });
     }
   }
 
   // Commandes du jour et des 4 prochains jours
   for (let i = 0; i <= 4; i++) {
     const date = ajouterJours(debut, i);
-    const menu = await db.menu.findUnique({ where: { date_repas: { date, repas: "MIDI" } }, include: { plats: { include: { recette: true } } } });
+    const menu = await db.menu.findUnique({ where: { carteId_date_repas: { carteId: carte.id, date, repas: "MIDI" } }, include: { plats: { include: { recette: true } } } });
     const ids = Object.fromEntries(menu!.plats.map((p) => [p.recette.composante + (p.recette.regimes.includes("Végétarien") && p.recette.composante === "Plat" ? "V" : ""), p.recetteId]));
     const commander = async (etabId: number, lignes: [string, number, number, string?][]) => {
       await db.commande.create({ data: { etablissementId: etabId, date, repas: "MIDI", statut: "ENVOYEE", envoyeeLe: new Date(),
@@ -287,6 +292,33 @@ async function main() {
     await db.ligneInventaire.createMany({ data: produitsInv.map(([produit, famille, unite, quantite, prixUnitaireHT], i) => ({ inventaireId: invNov.id, produit, famille, unite, quantite, prixUnitaireHT, ordre: i + 1 })) });
     await db.inventaire.update({ where: { id: invNov.id }, data: { valeurHT: Math.round(produitsInv.reduce((t, p) => t + p[3] * p[4], 0) * 100) / 100 } });
   }
+
+  // Deuxième menu, attribué au code GES-0002 (restaurant d'entreprise) et modifiable par lui
+  const carteRie = await db.carteMenu.create({ data: { nom: "Menu restaurant d'entreprise", description: "Menu propre au restaurant d'entreprise Martin", siteId: rie.id, ordre: 1 } });
+  const menusPrincipaux = await db.menu.findMany({ where: { carteId: carte.id, repas: "MIDI" }, include: { plats: true }, orderBy: { date: "asc" }, take: 7 });
+  for (const m of menusPrincipaux) await db.menu.create({ data: { carteId: carteRie.id, date: m.date, repas: "MIDI", publie: true, plats: { create: m.plats.map((x) => ({ recetteId: x.recetteId, composante: x.composante, ordre: x.ordre })) } } });
+
+  // HACCP (cuisine centrale) : réceptions d'hier avec leurs lots, pour la traçabilité de la production
+  const hier = ajouterJours(versDate(aujourdhuiISO()), -1);
+  const utilises = await db.produit.findMany({ where: { ingredients: { some: {} } }, include: { fournisseur: true } });
+  const parFournisseur = new Map<string, typeof utilises>();
+  for (const pr of utilises) { const k = pr.fournisseur?.nom ?? "Fournisseur divers"; parFournisseur.set(k, [...(parFournisseur.get(k) ?? []), pr]); }
+  let numLot = 1;
+  for (const [nomF, prods] of parFournisseur) {
+    const quantiteDe = (u: string) => (u === "g" || u === "ml" ? 200000 : 400);
+    await db.haccpReception.create({ data: {
+      espace: "cuisine", le: new Date(hier.getTime() + 7 * 3600000), fournisseurId: prods[0].fournisseurId, fournisseur: nomF, bonLivraison: `BL-${2400 + numLot}`, tCamion: 2.5,
+      points: { "Propreté du camion": true, "Emballages intacts": true, "Étiquetage complet (DLC, lot, origine)": true, "Aspect et odeur des produits": true, "Estampille sanitaire présente": true },
+      conforme: true, auteur: "Équipe cuisine",
+      lots: { create: prods.flatMap((pr) => [0, 1].map((k) => ({
+        espace: "cuisine", produitId: pr.id, produitNom: pr.nom, numeroLot: `L${String(numLot++).padStart(4, "0")}-${k ? "B" : "A"}`,
+        dlc: ajouterJours(hier, k ? 12 : 4), quantite: quantiteDe(pr.uniteBase) / 2, restant: quantiteDe(pr.uniteBase) / 2, unite: pr.uniteBase, temperature: 2.8, origine: pr.origine,
+      }))) },
+    } });
+  }
+  await parametresHaccp("cuisine");
+  for (const e of await db.haccpEquipement.findMany({ where: { espace: "cuisine" } }))
+    await db.haccpReleve.create({ data: { equipementId: e.id, le: new Date(hier.getTime() + 8 * 3600000), valeur: e.tMax !== null ? e.tMax - 1 : 2, conforme: true, auteur: "Équipe cuisine" } });
 
   // Accès clients : adresses autorisées par établissement (direction@demo.fr a accès à deux sites)
   const acces: [string, number][] = [["ecole@demo.fr", ecole.id], ["ehpad@demo.fr", ehpad.id], ["entreprise@demo.fr", entreprise.id], ["direction@demo.fr", ecole.id], ["direction@demo.fr", ehpad.id]];

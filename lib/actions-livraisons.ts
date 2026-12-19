@@ -10,6 +10,7 @@ import { geocoder } from "./geo";
 import { proposerTournees, COULEURS_TOURNEES } from "./assistant-tournees";
 import { estimerRetard, mesurerImpactReel, TYPES_INCIDENT } from "./incidents";
 import { solutionsTournees, appliquerSolutionTournees } from "./solutions-tournees";
+import { parametresHaccp, ouvrirNonConformite } from "./haccp";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string) => txt(f, k) || null;
@@ -185,6 +186,10 @@ export async function demarrerTournee(f: FormData) {
   if (t === null || Number.isNaN(t) || t < -30 || t > 30) err(retour, "Indiquez la température du caisson au départ (en °C).");
   if (tj.statut !== "PREVUE") redirect(retour);
   await db.tourneeJour.update({ where: { id }, data: { statut: "EN_COURS", departLe: new Date(), tempDepart: t } });
+  if (t !== null && !Number.isNaN(t)) {
+    const ph = await parametresHaccp("cuisine");
+    if (t > ph.tLivraisonMax) await ouvrirNonConformite("cuisine", "LIVRAISON", `Caisson à ${t} °C au départ de la tournée (seuil ${ph.tLivraisonMax} °C)`, null, u.nom, `tournee:${id}`);
+  }
   // Les commandes des établissements de la tournée partent en livraison
   await db.commande.updateMany({
     where: { date: tj.date, etablissementId: { in: tj.arrets.map((a) => a.etablissementId) }, statut: { in: ["ENVOYEE", "VERROUILLEE", "EN_PRODUCTION", "PREPAREE"] } },
@@ -221,6 +226,12 @@ export async function validerLivraison(f: FormData) {
     where: { id: arret.id },
     data: { temperature: t, receptionnaire, reserves: opt(f, "reserves"), livreLe: arret.livreLe ?? maintenant, arriveeLe: arret.arriveeLe ?? maintenant },
   });
+  // HACCP : livraison au-dessus du seuil de la liaison froide → non-conformité
+  const ph = await parametresHaccp("cuisine");
+  if (t! > ph.tLivraisonMax) {
+    const etab = await db.etablissement.findUnique({ where: { id: arret.etablissementId } });
+    await ouvrirNonConformite("cuisine", "LIVRAISON", `Livraison à ${t} °C chez ${etab?.nom ?? "un établissement"} (seuil ${ph.tLivraisonMax} °C)`, opt(f, "reserves"), u.nom, `arret:${arret.id}`);
+  }
   await db.commande.updateMany({
     where: { date: tj.date, etablissementId: arret.etablissementId, statut: { in: ["ENVOYEE", "VERROUILLEE", "EN_PRODUCTION", "PREPAREE", "EN_LIVRAISON"] } },
     data: { statut: "LIVREE" },

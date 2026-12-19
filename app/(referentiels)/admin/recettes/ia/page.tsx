@@ -8,7 +8,7 @@ import BoutonEnvoi from "@/components/BoutonEnvoi";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const sp = await searchParams;
   const parent = sp.parentId ? await db.recette.findUnique({ where: { id: Number(sp.parentId) } }) : null;
   const cible = sp.cibleId ? await db.recette.findUnique({ where: { id: Number(sp.cibleId) }, include: { _count: { select: { ingredients: true } } } }) : null;

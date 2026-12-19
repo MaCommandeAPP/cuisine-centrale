@@ -29,6 +29,10 @@ export default async function Page() {
     planLivraisons(aujourdhui),
     db.commande.findMany({ where: { statut: { not: "BROUILLON" } }, orderBy: { majLe: "desc" }, take: 8, include: { etablissement: true, lignes: true } }),
   ]);
+  const [ncHaccp, lotsDlc] = await Promise.all([
+    db.haccpNonConformite.count({ where: { espace: "cuisine", statut: "OUVERTE" } }),
+    db.haccpLot.count({ where: { espace: "cuisine", restant: { gt: 0 }, dlc: { lt: demain } } }),
+  ]);
   const tourneesActives = livraisons.tournees.filter((t) => t.arrets.length);
   const portions = cmdDemain.reduce((s, c) => s + c.lignes.reduce((t, l) => t + l.quantite, 0), 0);
   const manquantes = attendus.filter((a) => !cmdDemain.some((c) => c.etablissementId === a.etablissementId && c.repas === a.repas && c.statut !== "BROUILLON"));
@@ -48,6 +52,10 @@ export default async function Page() {
         <Actualisation />
       </div>
       <AlertesIncidents retour="/" />
+      {(ncHaccp > 0 || lotsDlc > 0) && (
+        <div className="alerte">HACCP : {ncHaccp > 0 && <>{ncHaccp} non-conformité(s) à traiter. </>}{lotsDlc > 0 && <>{lotsDlc} lot(s) en stock à DLC dépassée ou du jour. </>}
+          <Link href="/haccp/cuisine">Ouvrir le tableau de bord HACCP</Link></div>
+      )}
       {sansIngredient > 0 && u.role === "ADMIN" && <div className="alerte">{sansIngredient} fiche(s) recette sans ingrédient. <Link href="/admin/recettes">Les compléter</Link></div>}
       <div className="grille">
         {tuiles.map((x) => (

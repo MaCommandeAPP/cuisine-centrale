@@ -26,76 +26,77 @@ enum StatutCommande {
 
 // Types de convives (maternelle, adulte, personne âgée...), créés librement
 model TypeConvive {
-  id        Int     @id @default(autoincrement())
-  nom       String  @unique
-  ordre     Int     @default(0)
-  actif     Boolean @default(true)
-  grammages Grammage[]
+  id             Int                    @id @default(autoincrement())
+  nom            String                 @unique
+  ordre          Int                    @default(0)
+  actif          Boolean                @default(true)
+  grammages      Grammage[]
   etablissements EtablissementConvive[]
-  lignes    LigneCommande[]
+  lignes         LigneCommande[]
 }
 
 model Fournisseur {
-  id          Int      @id @default(autoincrement())
-  nom         String   @unique
-  contact     String?
-  email       String?
-  telephone   String?
-  delaiJours  Int      @default(2)
-  produits    Produit[]
+  id         Int       @id @default(autoincrement())
+  nom        String    @unique
+  contact    String?
+  email      String?
+  telephone  String?
+  delaiJours Int       @default(2)
+  produits   Produit[]
 }
 
 // Catalogue produits (matières premières)
 model Produit {
-  id              Int      @id @default(autoincrement())
-  nom             String   @unique
+  id              Int                 @id @default(autoincrement())
+  nom             String              @unique
   famille         String?
   fournisseurId   Int?
-  fournisseur     Fournisseur? @relation(fields: [fournisseurId], references: [id])
-  uniteBase       String   @default("g")      // g, ml ou pièce : unité des grammages
-  conditionnement String?                       // ex. "carton 5 kg"
-  qteParCond      Float    @default(1000)      // quantité d'unité de base par conditionnement
-  prixCond        Float    @default(0)         // prix HT d'un conditionnement
+  fournisseur     Fournisseur?        @relation(fields: [fournisseurId], references: [id])
+  uniteBase       String              @default("g") // g, ml ou pièce : unité des grammages
+  conditionnement String? // ex. "carton 5 kg"
+  qteParCond      Float               @default(1000) // quantité d'unité de base par conditionnement
+  prixCond        Float               @default(0) // prix HT d'un conditionnement
   allergenes      String[]
   labels          String[]
   origine         String?
-  stock           Float    @default(0)         // en unité de base
-  actif           Boolean  @default(true)
+  stock           Float               @default(0) // en unité de base
+  actif           Boolean             @default(true)
   ingredients     IngredientRecette[]
+  lots            HaccpLot[]
 }
 
 // Fiche recette (fiche technique)
 model Recette {
-  id          Int      @id @default(autoincrement())
-  nom         String
-  composante  String   // Entrée, Plat, Garniture, Laitage, Dessert...
-  tauxPerte   Float    @default(0)   // en %, appliqué au besoin brut
-  regimes     String[] // végétarien, sans porc...
-  textures    String[] // normal, haché, mixé
-  dlcJours    Int      @default(3)
-  etapes      String?
-  cuisson     String?
-  version     Int      @default(1)
-  actif       Boolean  @default(true)
-  creeLe      DateTime @default(now())
-  majLe       DateTime @updatedAt
-  ingredients IngredientRecette[]
-  menus       PlatMenu[]
-  lignes      LigneCommande[]
-  generePar   String?  // "IA" si la fiche a été rédigée par l'assistant
-  suggestions Json?    // fiches associées proposées par l'IA, pas encore créées : [{nom, composante, raison}]
-  liees       RecetteLiee[] @relation("RecetteParent")   // fiches associées (ex. sauce du plat)
-  utiliseeDans RecetteLiee[] @relation("RecetteEnfant")
+  id           Int                 @id @default(autoincrement())
+  nom          String
+  composante   String // Entrée, Plat, Garniture, Laitage, Dessert...
+  tauxPerte    Float               @default(0) // en %, appliqué au besoin brut
+  regimes      String[] // végétarien, sans porc...
+  textures     String[] // normal, haché, mixé
+  dlcJours     Int                 @default(3)
+  etapes       String?
+  cuisson      String?
+  version      Int                 @default(1)
+  actif        Boolean             @default(true)
+  creeLe       DateTime            @default(now())
+  majLe        DateTime            @updatedAt
+  ingredients  IngredientRecette[]
+  menus        PlatMenu[]
+  lignes       LigneCommande[]
+  generePar    String? // "IA" si la fiche a été rédigée par l'assistant
+  suggestions  Json? // fiches associées proposées par l'IA, pas encore créées : [{nom, composante, raison}]
+  liees        RecetteLiee[]       @relation("RecetteParent") // fiches associées (ex. sauce du plat)
+  utiliseeDans RecetteLiee[]       @relation("RecetteEnfant")
 }
 
 // Fiche associée : produite en même temps et dans les mêmes quantités que la fiche principale
 // (ex. « Sauce bourguignonne » associée à « Sauté de bœuf »)
 model RecetteLiee {
-  id        Int     @id @default(autoincrement())
-  parentId  Int
-  parent    Recette @relation("RecetteParent", fields: [parentId], references: [id], onDelete: Cascade)
-  enfantId  Int
-  enfant    Recette @relation("RecetteEnfant", fields: [enfantId], references: [id], onDelete: Cascade)
+  id       Int     @id @default(autoincrement())
+  parentId Int
+  parent   Recette @relation("RecetteParent", fields: [parentId], references: [id], onDelete: Cascade)
+  enfantId Int
+  enfant   Recette @relation("RecetteEnfant", fields: [enfantId], references: [id], onDelete: Cascade)
 
   @@unique([parentId, enfantId])
 }
@@ -105,66 +106,68 @@ model BrouillonRecetteIA {
   id         Int      @id @default(autoincrement())
   intitule   String
   precisions String?
-  parentId   Int?     // fiche à laquelle associer la nouvelle fiche
-  cibleId    Int?     // fiche existante à remplir (sinon création)
+  parentId   Int? // fiche à laquelle associer la nouvelle fiche
+  cibleId    Int? // fiche existante à remplir (sinon création)
   donnees    Json
   coutUsd    Float    @default(0)
   creeLe     DateTime @default(now())
 }
 
 model IngredientRecette {
-  id         Int      @id @default(autoincrement())
-  recetteId  Int
-  recette    Recette  @relation(fields: [recetteId], references: [id], onDelete: Cascade)
-  produitId  Int
-  produit    Produit  @relation(fields: [produitId], references: [id])
-  grammages  Grammage[]
-  tauxPerte  Float    @default(0) // perte à l'épluchage / parage, pour information (grammages déjà bruts)
+  id        Int        @id @default(autoincrement())
+  recetteId Int
+  recette   Recette    @relation(fields: [recetteId], references: [id], onDelete: Cascade)
+  produitId Int
+  produit   Produit    @relation(fields: [produitId], references: [id])
+  grammages Grammage[]
+  tauxPerte Float      @default(0) // perte à l'épluchage / parage, pour information (grammages déjà bruts)
 
   @@unique([recetteId, produitId])
 }
 
 // Grammage brut par portion pour un ingrédient et un type de convive
 model Grammage {
-  id             Int               @id @default(autoincrement())
-  ingredientId   Int
-  ingredient     IngredientRecette @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
-  typeConviveId  Int
-  typeConvive    TypeConvive       @relation(fields: [typeConviveId], references: [id], onDelete: Cascade)
-  quantite       Float
+  id            Int               @id @default(autoincrement())
+  ingredientId  Int
+  ingredient    IngredientRecette @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  typeConviveId Int
+  typeConvive   TypeConvive       @relation(fields: [typeConviveId], references: [id], onDelete: Cascade)
+  quantite      Float
 
   @@unique([ingredientId, typeConviveId])
 }
 
 model Etablissement {
-  id            Int      @id @default(autoincrement())
-  nom           String   @unique
-  type          String   // École, EHPAD, Crèche, Entreprise...
-  adresse       String?
-  contact       String?
-  email         String?
-  heureLimite   String   @default("10:00") // HH:MM
-  joursAvance   Int      @default(2)       // commande verrouillée J-n à heureLimite
-  coefficient   Float    @default(1)       // ajustement des portions
-  nbChoixMax    Int      @default(2)       // nombre de plats au choix par composante
-  tourneeId     Int?
-  tournee       Tournee? @relation(fields: [tourneeId], references: [id], onDelete: SetNull)
-  ordreTournee  Int      @default(0)
+  id                 Int                    @id @default(autoincrement())
+  nom                String                 @unique
+  type               String // École, EHPAD, Crèche, Entreprise...
+  adresse            String?
+  contact            String?
+  email              String?
+  heureLimite        String                 @default("10:00") // HH:MM
+  joursAvance        Int                    @default(2) // commande verrouillée J-n à heureLimite
+  coefficient        Float                  @default(1) // ajustement des portions
+  nbChoixMax         Int                    @default(2) // nombre de plats au choix par composante
+  tourneeId          Int?
+  tournee            Tournee?               @relation(fields: [tourneeId], references: [id], onDelete: SetNull)
+  ordreTournee       Int                    @default(0)
   consignesLivraison String? // code d'accès, horaires, quai, contact sur place
-  latitude      Float?   // position (géocodée depuis l'adresse ou saisie)
-  longitude     Float?
-  dureeArret    Int      @default(10)      // minutes de déchargement sur place
-  livrerAvant   String?  // HH:MM : heure limite de livraison (facultative)
-  livrerApres   String?  // HH:MM : réception possible à partir de (facultative)
-  fermeDebut    String?  // HH:MM : fermeture de la réception (pause), début
-  fermeFin      String?  // HH:MM : fin de la fermeture
-  actif         Boolean  @default(true)
-  arrets        ArretLivraison[]
-  services      ServiceEtablissement[]
-  convives      EtablissementConvive[]
-  commandes     Commande[]
-  lienAcces     String?  @unique  // jeton du lien d'accès client, généré à la création
-  acces         AccesEtablissement[]
+  latitude           Float? // position (géocodée depuis l'adresse ou saisie)
+  longitude          Float?
+  dureeArret         Int                    @default(10) // minutes de déchargement sur place
+  livrerAvant        String? // HH:MM : heure limite de livraison (facultative)
+  livrerApres        String? // HH:MM : réception possible à partir de (facultative)
+  fermeDebut         String? // HH:MM : fermeture de la réception (pause), début
+  fermeFin           String? // HH:MM : fin de la fermeture
+  actif              Boolean                @default(true)
+  arrets             ArretLivraison[]
+  services           ServiceEtablissement[]
+  convives           EtablissementConvive[]
+  commandes          Commande[]
+  lienAcces          String?                @unique // jeton du lien d'accès client, généré à la création
+  acces              AccesEtablissement[]
+  carteId            Int? // menu proposé à cet établissement (sinon le premier menu)
+  carte              CarteMenu?             @relation(fields: [carteId], references: [id], onDelete: SetNull)
 }
 
 // Jours et repas servis (7j/7, midi et/ou soir)
@@ -172,7 +175,7 @@ model ServiceEtablissement {
   id              Int           @id @default(autoincrement())
   etablissementId Int
   etablissement   Etablissement @relation(fields: [etablissementId], references: [id], onDelete: Cascade)
-  jour            Int           // 1 = lundi ... 7 = dimanche
+  jour            Int // 1 = lundi ... 7 = dimanche
   repas           Repas
 
   @@unique([etablissementId, jour, repas])
@@ -188,41 +191,57 @@ model EtablissementConvive {
 }
 
 // Menu d'un jour et d'un repas : plusieurs plats au choix par composante
-model Menu {
-  id     Int      @id @default(autoincrement())
-  date   DateTime @db.Date
-  repas  Repas
-  publie Boolean  @default(false)
-  plats  PlatMenu[]
+// Un « menu » au sens de l'application : une série de menus (ex. Menu scolaire, Menu EHPAD),
+// attribuable à un code de gestion qui peut alors le modifier
+model CarteMenu {
+  id             Int             @id @default(autoincrement())
+  nom            String          @unique
+  description    String?
+  siteId         Int?
+  site           SiteGestion?    @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  ordre          Int             @default(0)
+  actif          Boolean         @default(true)
+  menus          Menu[]
+  etablissements Etablissement[]
+}
 
-  @@unique([date, repas])
+model Menu {
+  id      Int        @id @default(autoincrement())
+  carteId Int
+  carte   CarteMenu  @relation(fields: [carteId], references: [id], onDelete: Cascade)
+  date    DateTime   @db.Date
+  repas   Repas
+  publie  Boolean    @default(false)
+  plats   PlatMenu[]
+
+  @@unique([carteId, date, repas])
 }
 
 model PlatMenu {
-  id        Int     @id @default(autoincrement())
-  menuId    Int
-  menu      Menu    @relation(fields: [menuId], references: [id], onDelete: Cascade)
-  recetteId Int
-  recette   Recette @relation(fields: [recetteId], references: [id])
+  id         Int     @id @default(autoincrement())
+  menuId     Int
+  menu       Menu    @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  recetteId  Int
+  recette    Recette @relation(fields: [recetteId], references: [id])
   composante String
-  ordre     Int     @default(0)
+  ordre      Int     @default(0)
 
   @@unique([menuId, recetteId])
 }
 
 model Commande {
-  id              Int            @id @default(autoincrement())
-  etablissementId Int
-  etablissement   Etablissement  @relation(fields: [etablissementId], references: [id])
-  date            DateTime       @db.Date
-  repas           Repas
-  statut          StatutCommande @default(BROUILLON)
-  envoyeeLe       DateTime?
-  verrouilleeLe   DateTime?
-  modifApresLimite Boolean       @default(false)
-  lignes          LigneCommande[]
-  creeLe          DateTime       @default(now())
-  majLe           DateTime       @updatedAt
+  id               Int             @id @default(autoincrement())
+  etablissementId  Int
+  etablissement    Etablissement   @relation(fields: [etablissementId], references: [id])
+  date             DateTime        @db.Date
+  repas            Repas
+  statut           StatutCommande  @default(BROUILLON)
+  envoyeeLe        DateTime?
+  verrouilleeLe    DateTime?
+  modifApresLimite Boolean         @default(false)
+  lignes           LigneCommande[]
+  creeLe           DateTime        @default(now())
+  majLe            DateTime        @updatedAt
 
   @@unique([etablissementId, date, repas])
 }
@@ -242,30 +261,30 @@ model LigneCommande {
 }
 
 enum Role {
-  ADMIN          // gestionnaire : tout
-  CUISINE        // équipe cuisine : commandes et production
-  ETABLISSEMENT  // client : commandes de son établissement uniquement
-  CHAUFFEUR      // livreur : ses tournées uniquement (espace téléphone)
-  GESTION        // site en autogestion : sa gestion uniquement (connexion par code de gestion)
+  ADMIN // gestionnaire : tout
+  CUISINE // équipe cuisine : commandes et production
+  ETABLISSEMENT // client : commandes de son établissement uniquement
+  CHAUFFEUR // livreur : ses tournées uniquement (espace téléphone)
+  GESTION // site en autogestion : sa gestion uniquement (connexion par code de gestion)
 }
 
 model Utilisateur {
-  id              Int            @id @default(autoincrement())
-  email           String         @unique
-  nom             String
-  motDePasse      String?        // empreinte scrypt (comptes cuisine) ; vide pour les clients, qui se connectent par lien e-mail
-  role            Role
-  actif           Boolean        @default(true)
+  id                Int              @id @default(autoincrement())
+  email             String           @unique
+  nom               String
+  motDePasse        String? // empreinte scrypt (comptes cuisine) ; vide pour les clients, qui se connectent par lien e-mail
+  role              Role
+  actif             Boolean          @default(true)
   derniereConnexion DateTime?
-  creeLe          DateTime       @default(now())
-  sessions        Session[]
-  plans           PlanProduction[]
-  chauffeur       Chauffeur?
-  siteGestion     SiteGestion?
+  creeLe            DateTime         @default(now())
+  sessions          Session[]
+  plans             PlanProduction[]
+  chauffeur         Chauffeur?
+  siteGestion       SiteGestion?
 }
 
 model Session {
-  id            String      @id          // empreinte SHA-256 du jeton du cookie
+  id            String      @id // empreinte SHA-256 du jeton du cookie
   utilisateurId Int
   utilisateur   Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
   expireLe      DateTime
@@ -281,7 +300,7 @@ model PlanProduction {
   commentaire String?
   totalRepas  Int
   coutAchats  Float
-  donnees     Json         // copie complète du plan calculé
+  donnees     Json // copie complète du plan calculé
   auteurId    Int?
   auteur      Utilisateur? @relation(fields: [auteurId], references: [id], onDelete: SetNull)
   creeLe      DateTime     @default(now())
@@ -292,22 +311,22 @@ model PlanProduction {
 
 // Paramètres de la cuisine centrale (une seule ligne, id = 1)
 model Parametres {
-  id               Int     @id @default(1)
-  nomCuisine       String  @default("Cuisine centrale")
-  adresse          String?
-  telephone        String?
-  numeroAgrement   String? // ex. FR 75.056.001 CE
-  conservation     String  @default("À conserver entre 0 et 3 °C")
-  mentionEtiquette String? // mention libre en bas d'étiquette
-  latitude         Float?  // position de la cuisine (départ et retour des tournées)
-  longitude        Float?
-  portionsParConteneur Int @default(50) // portions transportées par conteneur isotherme (pour le chargement des camions)
-  dureeMaxTournee  Int     @default(420) // minutes, du départ de la cuisine au retour
-  joursLivraison   Int[]   @default([0, 1, 2, 3, 4, 5, 6]) // jours de la semaine où l'on livre (0 = dimanche) ; livraison la veille de la consommation
-  vitesseMoyenne   Int     @default(45)  // km/h, pour l'estimation des trajets
-  routage          String  @default("ESTIMATION") // ESTIMATION (sans Internet) ou OSRM (itinéraires routiers)
-  eviterPeages     Boolean @default(false) // choix par défaut de l'assistant de tournées
-  adressePublique  String? // adresse de l'application vue depuis les téléphones (ex. http://192.168.1.20:3000)
+  id                   Int     @id @default(1)
+  nomCuisine           String  @default("Cuisine centrale")
+  adresse              String?
+  telephone            String?
+  numeroAgrement       String? // ex. FR 75.056.001 CE
+  conservation         String  @default("À conserver entre 0 et 3 °C")
+  mentionEtiquette     String? // mention libre en bas d'étiquette
+  latitude             Float? // position de la cuisine (départ et retour des tournées)
+  longitude            Float?
+  portionsParConteneur Int     @default(50) // portions transportées par conteneur isotherme (pour le chargement des camions)
+  dureeMaxTournee      Int     @default(420) // minutes, du départ de la cuisine au retour
+  joursLivraison       Int[]   @default([0, 1, 2, 3, 4, 5, 6]) // jours de la semaine où l'on livre (0 = dimanche) ; livraison la veille de la consommation
+  vitesseMoyenne       Int     @default(45) // km/h, pour l'estimation des trajets
+  routage              String  @default("ESTIMATION") // ESTIMATION (sans Internet) ou OSRM (itinéraires routiers)
+  eviterPeages         Boolean @default(false) // choix par défaut de l'assistant de tournées
+  adressePublique      String? // adresse de l'application vue depuis les téléphones (ex. http://192.168.1.20:3000)
 }
 
 // Adresses e-mail autorisées à utiliser le lien d'accès d'un établissement (une adresse peut avoir plusieurs sites)
@@ -323,7 +342,7 @@ model AccesEtablissement {
 
 // Lien de connexion à usage unique envoyé par e-mail (valable 15 minutes)
 model JetonConnexion {
-  id              String    @id          // empreinte SHA-256 du jeton
+  id              String    @id // empreinte SHA-256 du jeton
   email           String
   etablissementId Int
   expireLe        DateTime
@@ -333,57 +352,57 @@ model JetonConnexion {
 
 // ---------- Livraisons ----------
 model Vehicule {
-  id              Int       @id @default(autoincrement())
+  id              Int           @id @default(autoincrement())
   nom             String
-  immatriculation String    @unique
-  type            String    @default("Frigorifique") // Frigorifique, Isotherme
-  capacite        Int?      // en conteneurs isothermes (calculée depuis les dimensions, modifiable)
-  marque          String?   // ex. Renault, Iveco
-  modele          String?   // ex. Master, Daily 35S
-  configuration   String?   // ex. L2H2, 12 m³
-  longueurUtile   Float?    // m, dimensions intérieures de la caisse
+  immatriculation String        @unique
+  type            String        @default("Frigorifique") // Frigorifique, Isotherme
+  capacite        Int? // en conteneurs isothermes (calculée depuis les dimensions, modifiable)
+  marque          String? // ex. Renault, Iveco
+  modele          String? // ex. Master, Daily 35S
+  configuration   String? // ex. L2H2, 12 m³
+  longueurUtile   Float? // m, dimensions intérieures de la caisse
   largeurUtile    Float?
   hauteurUtile    Float?
-  chargeUtile     Int?      // kg
-  energie         String    @default("GAZOLE") // GAZOLE, ESSENCE, GNV, ELECTRIQUE
-  autonomieKm     Int?      // véhicules électriques : autonomie réelle en livraison (groupe froid compris)
-  actif           Boolean   @default(true)
+  chargeUtile     Int? // kg
+  energie         String        @default("GAZOLE") // GAZOLE, ESSENCE, GNV, ELECTRIQUE
+  autonomieKm     Int? // véhicules électriques : autonomie réelle en livraison (groupe froid compris)
+  actif           Boolean       @default(true)
   tournees        Tournee[]
   jours           TourneeJour[]
   chauffeurs      Chauffeur[]
 }
 
 model Chauffeur {
-  id            Int          @id @default(autoincrement())
+  id            Int           @id @default(autoincrement())
   nom           String
   telephone     String?
   permis        String?
-  actif         Boolean      @default(true)
+  actif         Boolean       @default(true)
   vehiculeId    Int?
-  vehicule      Vehicule?    @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
-  utilisateurId Int?         @unique // compte de connexion (rôle CHAUFFEUR)
-  jetonAcces    String?      @unique // QR code de connexion sur téléphone
-  utilisateur   Utilisateur? @relation(fields: [utilisateurId], references: [id], onDelete: SetNull)
+  vehicule      Vehicule?     @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
+  utilisateurId Int?          @unique // compte de connexion (rôle CHAUFFEUR)
+  jetonAcces    String?       @unique // QR code de connexion sur téléphone
+  utilisateur   Utilisateur?  @relation(fields: [utilisateurId], references: [id], onDelete: SetNull)
   tournees      Tournee[]
   jours         TourneeJour[]
 }
 
 // Tournée type : ordre de passage et affectations par défaut
 model Tournee {
-  id            Int       @id @default(autoincrement())
-  nom           String    @unique
-  couleur       String    @default("#0f766e")
-  heureDepart   String    @default("07:00") // HH:MM
-  dureeArret    Int       @default(10)      // minutes par arrêt
-  dureeTrajet   Int       @default(15)      // minutes entre deux arrêts (estimation)
-  sansPeage     Boolean   @default(false)   // itinéraire en évitant les autoroutes à péage
-  actif         Boolean   @default(true)
-  vehiculeId    Int?
-  vehicule      Vehicule?  @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
-  chauffeurId   Int?
-  chauffeur     Chauffeur? @relation(fields: [chauffeurId], references: [id], onDelete: SetNull)
+  id             Int             @id @default(autoincrement())
+  nom            String          @unique
+  couleur        String          @default("#0f766e")
+  heureDepart    String          @default("07:00") // HH:MM
+  dureeArret     Int             @default(10) // minutes par arrêt
+  dureeTrajet    Int             @default(15) // minutes entre deux arrêts (estimation)
+  sansPeage      Boolean         @default(false) // itinéraire en évitant les autoroutes à péage
+  actif          Boolean         @default(true)
+  vehiculeId     Int?
+  vehicule       Vehicule?       @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
+  chauffeurId    Int?
+  chauffeur      Chauffeur?      @relation(fields: [chauffeurId], references: [id], onDelete: SetNull)
   etablissements Etablissement[]
-  jours         TourneeJour[]
+  jours          TourneeJour[]
 }
 
 enum StatutTournee {
@@ -394,24 +413,24 @@ enum StatutTournee {
 
 // Tournée d'un jour donné : affectations réelles, relevés et arrêts
 model TourneeJour {
-  id            Int           @id @default(autoincrement())
-  date          DateTime      @db.Date
-  tourneeId     Int
-  tournee       Tournee       @relation(fields: [tourneeId], references: [id], onDelete: Cascade)
-  chauffeurId   Int?
-  chauffeur     Chauffeur?    @relation(fields: [chauffeurId], references: [id], onDelete: SetNull)
-  vehiculeId    Int?
-  vehicule      Vehicule?     @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
-  heureDepart   String
-  statut        StatutTournee @default(PREVUE)
-  departLe      DateTime?
-  retourLe      DateTime?
-  tempDepart    Float?        // température caisson au départ (°C)
-  arrets        ArretLivraison[]
-  incidents     IncidentTournee[]
-  positionLat   Float?        // dernière position du camion envoyée par le téléphone du chauffeur
-  positionLon   Float?
-  positionLe    DateTime?
+  id          Int               @id @default(autoincrement())
+  date        DateTime          @db.Date
+  tourneeId   Int
+  tournee     Tournee           @relation(fields: [tourneeId], references: [id], onDelete: Cascade)
+  chauffeurId Int?
+  chauffeur   Chauffeur?        @relation(fields: [chauffeurId], references: [id], onDelete: SetNull)
+  vehiculeId  Int?
+  vehicule    Vehicule?         @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
+  heureDepart String
+  statut      StatutTournee     @default(PREVUE)
+  departLe    DateTime?
+  retourLe    DateTime?
+  tempDepart  Float? // température caisson au départ (°C)
+  arrets      ArretLivraison[]
+  incidents   IncidentTournee[]
+  positionLat Float? // dernière position du camion envoyée par le téléphone du chauffeur
+  positionLon Float?
+  positionLe  DateTime?
 
   @@unique([date, tourneeId])
 }
@@ -425,57 +444,58 @@ model ArretLivraison {
   ordre           Int           @default(0)
   arriveeLe       DateTime?
   livreLe         DateTime?
-  temperature     Float?        // température des produits à la livraison (°C)
+  temperature     Float? // température des produits à la livraison (°C)
   receptionnaire  String?
-  reserves        String?       // manquant, casse, température...
+  reserves        String? // manquant, casse, température...
 
   @@unique([tourneeJourId, etablissementId])
 }
 
 // ---------- Gestion des établissements en autogestion ----------
 model SiteGestion {
-  id              Int       @id @default(autoincrement())
-  code            String    @unique // code de gestion délivré par l'administrateur
-  nom             String
-  type            String    @default("Restaurant scolaire")
-  adresse         String?
-  responsable     String?
-  services        String[]  @default(["Déjeuner"])
-  convives        String[]  @default([]) // colonnes de la saisie des effectifs (types de convives choisis)
-  accesCuisineCentrale Boolean @default(false) // module « Cuisine centrale » : commandes, production, menus, livraisons
-  modules         String[]  @default(["effectifs", "achats", "frais", "personnel", "ventes", "factures", "pilotage"]) // modules de gestion ouverts par ce code
-  raisonSociale   String?   // émetteur des factures
-  siret           String?
-  tvaIntra        String?
-  iban            String?
-  delaiPaiement   Int       @default(30) // jours
-  clientNom       String?   // client facturé chaque mois à partir des effectifs
-  clientAdresse   String?
-  clientSiret     String?
-  clientTva       String?
-  tarifs          TarifRepas[]
-  coutDenreeCible Float?    // objectif de coût denrées par repas (€ HT)
-  actif           Boolean   @default(true)
-  creeLe          DateTime  @default(now())
-  utilisateurId   Int       @unique // compte de connexion (rôle GESTION)
-  utilisateur     Utilisateur @relation(fields: [utilisateurId], references: [id])
-  salaries        Salarie[]
-  variablesPaie   VariablePaie[]
-  frequentations  Frequentation[]
-  depenses        Depense[]
-  ventes          Vente[]
-  inventaires     Inventaire[]
-  budgets         Budget[]
-  factures        Facture[]
-  envois          EnvoiDecade[]
+  id                   Int             @id @default(autoincrement())
+  code                 String          @unique // code de gestion délivré par l'administrateur
+  nom                  String
+  type                 String          @default("Restaurant scolaire")
+  adresse              String?
+  responsable          String?
+  services             String[]        @default(["Déjeuner"])
+  convives             String[]        @default([]) // colonnes de la saisie des effectifs (types de convives choisis)
+  accesCuisineCentrale Boolean         @default(false) // module « Cuisine centrale » : commandes, production, menus, livraisons
+  modules              String[]        @default(["effectifs", "achats", "frais", "personnel", "ventes", "factures", "pilotage", "haccp"]) // modules de gestion ouverts par ce code
+  raisonSociale        String? // émetteur des factures
+  siret                String?
+  tvaIntra             String?
+  iban                 String?
+  delaiPaiement        Int             @default(30) // jours
+  clientNom            String? // client facturé chaque mois à partir des effectifs
+  clientAdresse        String?
+  clientSiret          String?
+  clientTva            String?
+  tarifs               TarifRepas[]
+  coutDenreeCible      Float? // objectif de coût denrées par repas (€ HT)
+  actif                Boolean         @default(true)
+  creeLe               DateTime        @default(now())
+  utilisateurId        Int             @unique // compte de connexion (rôle GESTION)
+  utilisateur          Utilisateur     @relation(fields: [utilisateurId], references: [id])
+  salaries             Salarie[]
+  variablesPaie        VariablePaie[]
+  frequentations       Frequentation[]
+  depenses             Depense[]
+  ventes               Vente[]
+  inventaires          Inventaire[]
+  budgets              Budget[]
+  factures             Facture[]
+  envois               EnvoiDecade[]
+  cartes               CarteMenu[]
 }
 
 // Profil de taux de charges (non-cadre, cadre, contrat aidé...) détaillé par cotisation
 model ProfilCharges {
-  id          Int      @id @default(autoincrement())
-  nom         String   @unique
+  id          Int               @id @default(autoincrement())
+  nom         String            @unique
   description String?
-  ordre       Int      @default(0)
+  ordre       Int               @default(0)
   lignes      LigneCotisation[]
   salaries    Salarie[]
 }
@@ -509,18 +529,18 @@ model CategorieGestion {
 }
 
 model Salarie {
-  id          Int           @id @default(autoincrement())
+  id          Int            @id @default(autoincrement())
   siteId      Int
-  site        SiteGestion   @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  site        SiteGestion    @relation(fields: [siteId], references: [id], onDelete: Cascade)
   nom         String
   poste       String
-  contrat     String        @default("CDI")
+  contrat     String         @default("CDI")
   profilId    Int
-  profil      ProfilCharges @relation(fields: [profilId], references: [id])
-  etp         Float         @default(1)   // équivalent temps plein (0,5 = mi-temps)
-  salaireBrut Float                       // salaire brut mensuel réel (€)
-  entreeLe    DateTime      @db.Date
-  sortieLe    DateTime?     @db.Date
+  profil      ProfilCharges  @relation(fields: [profilId], references: [id])
+  etp         Float          @default(1) // équivalent temps plein (0,5 = mi-temps)
+  salaireBrut Float // salaire brut mensuel réel (€)
+  entreeLe    DateTime       @db.Date
+  sortieLe    DateTime?      @db.Date
   variables   VariablePaie[]
 }
 
@@ -531,7 +551,7 @@ model VariablePaie {
   site        SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
   salarieId   Int?
   salarie     Salarie?    @relation(fields: [salarieId], references: [id], onDelete: Cascade)
-  mois        String      // AAAA-MM
+  mois        String // AAAA-MM
   libelle     String
   montantBrut Float
 }
@@ -551,21 +571,21 @@ model Frequentation {
 
 // Achats de denrées (nature DENREES) et frais généraux (nature FRAIS)
 model Depense {
-  id          Int         @id @default(autoincrement())
-  siteId      Int
-  site        SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
-  nature      String
-  date        DateTime    @db.Date
-  fournisseur String?
-  categorie   String
-  libelle     String?
-  montantHT   Float
-  tauxTva     Float
-  egalim      String?     // BIO, SIQO, DURABLE, NON (denrées uniquement)
-  numeroFacture String?   // n° de la facture fournisseur
-  envoiId     Int?        // envoi au siège (par décade) qui contient cette facture
-  envoi       EnvoiDecade? @relation(fields: [envoiId], references: [id], onDelete: SetNull)
-  creeLe      DateTime    @default(now())
+  id            Int          @id @default(autoincrement())
+  siteId        Int
+  site          SiteGestion  @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  nature        String
+  date          DateTime     @db.Date
+  fournisseur   String?
+  categorie     String
+  libelle       String?
+  montantHT     Float
+  tauxTva       Float
+  egalim        String? // BIO, SIQO, DURABLE, NON (denrées uniquement)
+  numeroFacture String? // n° de la facture fournisseur
+  envoiId       Int? // envoi au siège (par décade) qui contient cette facture
+  envoi         EnvoiDecade? @relation(fields: [envoiId], references: [id], onDelete: SetNull)
+  creeLe        DateTime     @default(now())
 
   @@index([siteId, date])
 }
@@ -587,12 +607,12 @@ model Vente {
 
 // Valeur du stock de denrées en fin de mois
 model Inventaire {
-  id        Int         @id @default(autoincrement())
-  siteId    Int
-  site      SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
-  mois      String      // AAAA-MM
-  valeurHT  Float       // total des lignes si l'inventaire est détaillé
-  lignes    LigneInventaire[]
+  id       Int               @id @default(autoincrement())
+  siteId   Int
+  site     SiteGestion       @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  mois     String // AAAA-MM
+  valeurHT Float // total des lignes si l'inventaire est détaillé
+  lignes   LigneInventaire[]
 
   @@unique([siteId, mois])
 }
@@ -602,7 +622,7 @@ model Budget {
   siteId  Int
   site    SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
   annee   Int
-  poste   String      // VENTES, DENREES, PERSONNEL, FRAIS
+  poste   String // VENTES, DENREES, PERSONNEL, FRAIS
   montant Float
 
   @@unique([siteId, annee, poste])
@@ -610,26 +630,26 @@ model Budget {
 
 // Factures émises par un site : exceptionnelles, mise à disposition (MAD) de personnel, avoirs
 model Facture {
-  id            Int         @id @default(autoincrement())
-  siteId        Int
-  site          SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
-  type          String      @default("EXCEPTIONNELLE") // REPAS (mensuelle d'après les effectifs), EXCEPTIONNELLE, MAD, AVOIR
-  mois          String?     // AAAA-MM pour une facture mensuelle des repas
-  numero        String?     // attribué à l'émission, chronologique et sans trou
-  statut        String      @default("BROUILLON") // BROUILLON, EMISE, PAYEE, ANNULEE
-  date          DateTime    @db.Date
-  echeance      DateTime?   @db.Date
-  clientNom     String
-  clientAdresse String?
-  clientSiret   String?
-  clientTva     String?
-  objet         String?
-  notes         String?
-  factureOrigineId Int?     // pour un avoir : facture annulée
-  emiseLe       DateTime?
-  payeeLe       DateTime?
-  creeLe        DateTime    @default(now())
-  lignes        LigneFacture[]
+  id               Int            @id @default(autoincrement())
+  siteId           Int
+  site             SiteGestion    @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  type             String         @default("EXCEPTIONNELLE") // REPAS (mensuelle d'après les effectifs), EXCEPTIONNELLE, MAD, AVOIR
+  mois             String? // AAAA-MM pour une facture mensuelle des repas
+  numero           String? // attribué à l'émission, chronologique et sans trou
+  statut           String         @default("BROUILLON") // BROUILLON, EMISE, PAYEE, ANNULEE
+  date             DateTime       @db.Date
+  echeance         DateTime?      @db.Date
+  clientNom        String
+  clientAdresse    String?
+  clientSiret      String?
+  clientTva        String?
+  objet            String?
+  notes            String?
+  factureOrigineId Int? // pour un avoir : facture annulée
+  emiseLe          DateTime?
+  payeeLe          DateTime?
+  creeLe           DateTime       @default(now())
+  lignes           LigneFacture[]
 
   @@unique([siteId, numero])
   @@index([siteId, date])
@@ -644,19 +664,19 @@ model LigneFacture {
   unite       String  @default("unité")
   prixHT      Float
   tauxTva     Float
-  salarieId   Int?    // ligne de mise à disposition : salarié concerné
+  salarieId   Int? // ligne de mise à disposition : salarié concerné
   ordre       Int     @default(0)
 }
 
 // Prix facturé au client par repas, pour un service et un type de convive
 model TarifRepas {
-  id        Int         @id @default(autoincrement())
-  siteId    Int
-  site      SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
-  service   String
-  convive   String
-  prixHT    Float
-  tauxTva   Float       @default(10)
+  id      Int         @id @default(autoincrement())
+  siteId  Int
+  site    SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  service String
+  convive String
+  prixHT  Float
+  tauxTva Float       @default(10)
 
   @@unique([siteId, service, convive])
 }
@@ -666,12 +686,12 @@ model EnvoiDecade {
   id          Int         @id @default(autoincrement())
   siteId      Int
   site        SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
-  mois        String      // AAAA-MM
+  mois        String // AAAA-MM
   decade      Int
   statut      String      @default("ENVOYE") // ENVOYE, CONTROLE, A_CORRIGER
   envoyeLe    DateTime    @default(now())
   controleLe  DateTime?
-  commentaire String?     // remarque du siège (à corriger…)
+  commentaire String? // remarque du siège (à corriger…)
   nbFactures  Int         @default(0)
   totalHT     Float       @default(0)
   totalTTC    Float       @default(0)
@@ -686,7 +706,7 @@ model LigneInventaire {
   inventaireId   Int
   inventaire     Inventaire @relation(fields: [inventaireId], references: [id], onDelete: Cascade)
   produit        String
-  reference      String?    // identifiant du produit dans le module produits (à venir)
+  reference      String? // identifiant du produit dans le module produits (à venir)
   famille        String?
   unite          String     @default("kg")
   quantite       Float      @default(0)
@@ -696,23 +716,207 @@ model LigneInventaire {
 
 // Problème signalé par le chauffeur pendant la tournée (bouchon, accident, panne...)
 model IncidentTournee {
-  id               Int         @id @default(autoincrement())
-  tourneeJourId    Int
-  tourneeJour      TourneeJour @relation(fields: [tourneeJourId], references: [id], onDelete: Cascade)
-  type             String      // BOUCHON, ACCIDENT, PANNE, ROUTE_BARREE, METEO, AUTRE
-  message          String?
-  latitude         Float?
-  longitude        Float?
-  retardDeclare    Int?        // minutes, estimation du chauffeur
-  retardEstime     Int         // minutes, estimation calculée
-  prochainArretId  Int?
-  prochainNom      String?
-  heurePrevue      String?     // HH:MM prévue au prochain arrêt avant l'incident
-  heureEstimee     String?     // HH:MM estimée au prochain arrêt
-  trajetRestant    Int?        // minutes de route estimées jusqu'au prochain arrêt
-  methode          String?     // explication du calcul
-  clientsEnRetard  String[]    @default([])
-  retardReel       Int?        // minutes constatées à l'arrivée au prochain arrêt (apprentissage)
-  creeLe           DateTime    @default(now())
-  resoluLe         DateTime?
+  id              Int         @id @default(autoincrement())
+  tourneeJourId   Int
+  tourneeJour     TourneeJour @relation(fields: [tourneeJourId], references: [id], onDelete: Cascade)
+  type            String // BOUCHON, ACCIDENT, PANNE, ROUTE_BARREE, METEO, AUTRE
+  message         String?
+  latitude        Float?
+  longitude       Float?
+  retardDeclare   Int? // minutes, estimation du chauffeur
+  retardEstime    Int // minutes, estimation calculée
+  prochainArretId Int?
+  prochainNom     String?
+  heurePrevue     String? // HH:MM prévue au prochain arrêt avant l'incident
+  heureEstimee    String? // HH:MM estimée au prochain arrêt
+  trajetRestant   Int? // minutes de route estimées jusqu'au prochain arrêt
+  methode         String? // explication du calcul
+  clientsEnRetard String[]    @default([])
+  retardReel      Int? // minutes constatées à l'arrivée au prochain arrêt (apprentissage)
+  creeLe          DateTime    @default(now())
+  resoluLe        DateTime?
+}
+
+// =====================================================================
+// HACCP / plan de maîtrise sanitaire. « espace » = "cuisine" (cuisine centrale) ou l'id d'un site en gestion.
+// =====================================================================
+model HaccpParametres {
+  espace            String   @id
+  tCuissonMin       Float    @default(63) // température à cœur minimale en fin de cuisson
+  tRefroidDebut     Float    @default(63) // début du refroidissement rapide
+  tRefroidFin       Float    @default(10) // fin du refroidissement rapide
+  dureeRefroidMax   Int      @default(120) // minutes
+  tRemiseMin        Float    @default(63) // remise en température
+  dureeRemiseMax    Int      @default(60)
+  tMaintienChaudMin Float    @default(63)
+  tReceptionFrais   Float    @default(4) // produits frais réfrigérés
+  tReceptionSurgele Float    @default(-18)
+  tLivraisonMax     Float    @default(3) // liaison froide
+  joursPlatTemoin   Int      @default(5)
+  alerteDlcJours    Int      @default(2)
+  tauxHuileMax      Float    @default(24) // % de composés polaires
+  pointsReception   String[] @default(["Propreté du camion", "Emballages intacts", "Étiquetage complet (DLC, lot, origine)", "Aspect et odeur des produits", "Estampille sanitaire présente"])
+  typesControles    String[] @default(["Huile de friture", "Lutte contre les nuisibles", "Analyse microbiologique", "Maintenance du matériel", "Formation hygiène", "Contrôle de l'eau"])
+  zonesNettoyage    String[] @default(["Réception", "Légumerie", "Préparations froides", "Cuisson", "Conditionnement", "Chambres froides", "Plonge", "Vestiaires", "Quai de livraison"])
+}
+
+model HaccpEquipement {
+  id             Int           @id @default(autoincrement())
+  espace         String
+  nom            String
+  type           String // CHAMBRE_POSITIVE, CHAMBRE_NEGATIVE, REFRIGERATEUR, CONGELATEUR, CELLULE, VITRINE, ETUVE, CAMION, AUTRE
+  tMin           Float?
+  tMax           Float?
+  relevesParJour Int           @default(2)
+  actif          Boolean       @default(true)
+  ordre          Int           @default(0)
+  releves        HaccpReleve[]
+}
+
+model HaccpReleve {
+  id           Int             @id @default(autoincrement())
+  equipementId Int
+  equipement   HaccpEquipement @relation(fields: [equipementId], references: [id], onDelete: Cascade)
+  le           DateTime        @default(now())
+  valeur       Float
+  conforme     Boolean
+  action       String?
+  auteur       String
+}
+
+model HaccpReception {
+  id            Int        @id @default(autoincrement())
+  espace        String
+  le            DateTime   @default(now())
+  fournisseurId Int?
+  fournisseur   String
+  bonLivraison  String?
+  tCamion       Float?
+  points        Json // réponses à la liste de contrôle : { "Propreté du camion": true, ... }
+  conforme      Boolean
+  commentaire   String?
+  auteur        String
+  lots          HaccpLot[]
+}
+
+// Lot de produit reçu : base de la traçabilité
+model HaccpLot {
+  id           Int                @id @default(autoincrement())
+  espace       String
+  receptionId  Int?
+  reception    HaccpReception?    @relation(fields: [receptionId], references: [id], onDelete: Cascade)
+  produitId    Int?
+  produit      Produit?           @relation(fields: [produitId], references: [id], onDelete: SetNull)
+  produitNom   String
+  numeroLot    String
+  dlc          DateTime?          @db.Date
+  quantite     Float
+  unite        String             @default("g")
+  restant      Float
+  temperature  Float?
+  conforme     Boolean            @default(true)
+  motif        String?
+  origine      String?
+  creeLe       DateTime           @default(now())
+  utilisations HaccpUtilisation[]
+}
+
+// Lot utilisé pour une production (date, repas, recette)
+model HaccpUtilisation {
+  id         Int      @id @default(autoincrement())
+  lotId      Int
+  lot        HaccpLot @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  date       DateTime @db.Date
+  repas      Repas
+  recetteId  Int?
+  recetteNom String
+  quantite   Float
+  creeLe     DateTime @default(now())
+}
+
+model HaccpCuisson {
+  id         Int      @id @default(autoincrement())
+  espace     String
+  date       DateTime @db.Date
+  repas      Repas?
+  recetteId  Int?
+  recetteNom String
+  etape      String // CUISSON, REFROIDISSEMENT, REMISE, MAINTIEN
+  tDebut     Float?
+  heureDebut String?
+  tFin       Float?
+  heureFin   String?
+  duree      Int?
+  conforme   Boolean
+  action     String?
+  auteur     String
+  le         DateTime @default(now())
+}
+
+model HaccpPlatTemoin {
+  id               Int       @id @default(autoincrement())
+  espace           String
+  date             DateTime  @db.Date
+  repas            Repas
+  recetteId        Int?
+  recetteNom       String
+  preleveLe        DateTime?
+  prelevePar       String?
+  conserverJusquau DateTime  @db.Date
+  detruitLe        DateTime?
+
+  @@unique([espace, date, repas, recetteNom])
+}
+
+model HaccpTache {
+  id           Int              @id @default(autoincrement())
+  espace       String
+  zone         String
+  element      String
+  frequence    String // QUOTIDIENNE, APRES_SERVICE, HEBDOMADAIRE, MENSUELLE
+  produit      String?
+  methode      String?
+  actif        Boolean          @default(true)
+  ordre        Int              @default(0)
+  realisations HaccpNettoyage[]
+}
+
+model HaccpNettoyage {
+  id          Int        @id @default(autoincrement())
+  tacheId     Int
+  tache       HaccpTache @relation(fields: [tacheId], references: [id], onDelete: Cascade)
+  date        DateTime   @db.Date
+  fait        Boolean    @default(true)
+  auteur      String
+  commentaire String?
+  le          DateTime   @default(now())
+
+  @@unique([tacheId, date])
+}
+
+model HaccpNonConformite {
+  id          Int       @id @default(autoincrement())
+  espace      String
+  le          DateTime  @default(now())
+  categorie   String // RECEPTION, TEMPERATURE, CUISSON, NETTOYAGE, LIVRAISON, PLAT_TEMOIN, CONTROLE, AUTRE
+  description String
+  action      String?
+  responsable String?
+  statut      String    @default("OUVERTE")
+  clotureeLe  DateTime?
+  source      String?
+}
+
+model HaccpControle {
+  id          Int       @id @default(autoincrement())
+  espace      String
+  date        DateTime  @db.Date
+  type        String
+  libelle     String?
+  valeur      Float?
+  resultat    String?
+  conforme    Boolean   @default(true)
+  prestataire String?
+  prochain    DateTime? @db.Date
+  auteur      String
 }

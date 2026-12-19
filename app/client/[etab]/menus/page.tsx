@@ -1,3 +1,4 @@
+import { carteIdEtablissement } from "@/lib/menus";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { contexteClient } from "@/lib/client";
@@ -24,7 +25,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const choix = sp.envoye ? { midi: !!sp.midi, soir: !!sp.soir, allergenes: !!sp.allergenes, produits: !!sp.produits } : { midi: serviMidi, soir: serviSoir, allergenes: true, produits: false };
   const repasChoisis = (["MIDI", "SOIR"] as Repas[]).filter((r) => (r === "MIDI" ? choix.midi : choix.soir));
   const menus = await db.menu.findMany({
-    where: { date: { gte: lundi, lte: dimanche }, publie: true, repas: { in: repasChoisis } },
+    where: { carteId: await carteIdEtablissement(etab), date: { gte: lundi, lte: dimanche }, publie: true, repas: { in: repasChoisis } },
     include: { plats: { include: { recette: { include: { ingredients: { include: { produit: true } }, liees: { include: { enfant: { include: { ingredients: { include: { produit: true } } } } } } } } }, orderBy: { ordre: "asc" } } },
   });
   const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(lundi, i));

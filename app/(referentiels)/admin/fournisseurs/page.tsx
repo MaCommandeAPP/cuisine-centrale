@@ -5,7 +5,7 @@ import { enregistrerFournisseur } from "@/lib/actions";
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const fournisseurs = await db.fournisseur.findMany({ orderBy: { nom: "asc" }, include: { _count: { select: { produits: true } } } });
   const champs = (f?: (typeof fournisseurs)[number]) => (
     <>

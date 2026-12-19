@@ -10,7 +10,7 @@ import BoutonEnvoi from "@/components/BoutonEnvoi";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erreur?: string }> }) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const { id } = await params;
   const sp = await searchParams;
   const b = await db.brouillonRecetteIA.findUnique({ where: { id: Number(id) } });

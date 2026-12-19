@@ -851,3 +851,58 @@ input:focus, select:focus, textarea:focus { border-color: var(--primaire); box-s
   main { padding-left: 16px; padding-right: 16px; }
 }
 @media print { .barre-haut, .voile-tiroir, .palette-fond { display: none !important; } body.avec-barre main { padding-top: 0; } }
+
+/* ===== Thème « pro » (par défaut) : esprit logiciel de gestion de restauration =====
+   Menu bleu marine, accent orange, tableaux denses, cartes plus carrées.
+   L'ancien style reste disponible avec le bouton « Style » de la barre du haut (classe theme-classique). */
+body:not(.theme-classique) {
+  --primaire: #24508f; --primaire-fonce: #1a3c6e; --primaire-clair: #e9eff8; --primaire-moyen: #9fb6db;
+  --accent: #ef7d22; --marine: #17243d; --marine-2: #22324f; --marine-texte: #b9c5dc;
+  --fond: #eef1f6; --bord: #dde2ea; --bord-2: #cbd3de; --rayon: 6px;
+  --ombre: 0 1px 2px rgba(23,36,61,.06); --ombre-2: 0 6px 18px rgba(23,36,61,.12);
+  font-size: 14px;
+}
+/* Menu latéral marine (cuisine, administration, gestion, HACCP) */
+body:not(.theme-classique) nav.menu { background: var(--marine); border-right: 0; color: var(--marine-texte); }
+body:not(.theme-classique) nav.menu .marque strong { color: #fff; }
+body:not(.theme-classique) nav.menu .marque span { color: var(--marine-texte); }
+body:not(.theme-classique) nav.menu .marque .logo { background: var(--accent) !important; border-radius: 6px; }
+body:not(.theme-classique) nav.menu .groupe, body:not(.theme-classique) nav.menu .groupe-titre { color: #7f8fb0; }
+body:not(.theme-classique) nav.menu .groupe-titre:hover, body:not(.theme-classique) nav.menu .groupe-menu.contient-actif .groupe-titre { color: #fff; }
+body:not(.theme-classique) nav.menu a.lien { color: var(--marine-texte); border-radius: 4px; }
+body:not(.theme-classique) nav.menu a.lien:hover { background: var(--marine-2); color: #fff; }
+body:not(.theme-classique) nav.menu a.lien.actif, body:not(.theme-classique) .gs-menu a.lien.actif { background: var(--marine-2); color: #fff; }
+body:not(.theme-classique) nav.menu a.lien.actif::before { background: var(--accent) !important; }
+body:not(.theme-classique) nav.menu .pied { border-top-color: var(--marine-2); }
+body:not(.theme-classique) nav.menu .pied .nom { color: #fff; } body:not(.theme-classique) nav.menu .pied .role { color: #7f8fb0; }
+body:not(.theme-classique) nav.menu .pied a, body:not(.theme-classique) nav.menu .lien-bouton { color: var(--marine-texte); }
+body:not(.theme-classique) nav.menu .retour-admin { background: var(--marine-2); color: #fff; border-left: 3px solid var(--accent); border-radius: 4px; }
+body:not(.theme-classique) nav.menu .retour-admin:hover { background: #2c3f63; }
+body:not(.theme-classique) .gs-menu .gs-site { background: var(--marine-2); border-radius: 4px; }
+body:not(.theme-classique) .gs-menu .gs-site strong { color: #fff; } body:not(.theme-classique) .gs-menu .gs-site span { color: var(--marine-texte); }
+body:not(.theme-classique) .gs-changer summary { color: var(--marine-texte); } body:not(.theme-classique) .gs-changer a { color: #fff; }
+/* Barre du haut blanche, comme un bandeau d'application */
+body:not(.theme-classique) .barre-haut { background: #fff; backdrop-filter: none; box-shadow: 0 1px 0 var(--bord), 0 2px 6px rgba(23,36,61,.05); }
+body:not(.theme-classique) .ariane strong { color: var(--primaire-fonce); }
+body:not(.theme-classique) .recherche-rapide { box-shadow: none; background: var(--fond) !important; border-radius: 4px; }
+/* Titres de page avec filet d'accent */
+body:not(.theme-classique) main h2 { font-size: 21px; color: var(--marine); padding-left: 12px; border-left: 4px solid var(--accent); }
+body:not(.theme-classique) main h3 { color: var(--primaire-fonce); font-size: 15px; text-transform: none; }
+/* Cartes, boutons et champs plus carrés */
+body:not(.theme-classique) .carte, body:not(.theme-classique) .tableau, body:not(.theme-classique) .gs-kpi, body:not(.theme-classique) .kpis > div { border-radius: 6px; }
+body:not(.theme-classique) button, body:not(.theme-classique) .bouton, body:not(.theme-classique) input, body:not(.theme-classique) select, body:not(.theme-classique) textarea { border-radius: 4px; }
+body:not(.theme-classique) input:focus, body:not(.theme-classique) select:focus, body:not(.theme-classique) textarea:focus { box-shadow: 0 0 0 3px rgba(36,80,143,.15); }
+/* Tableaux de gestion : en-tête bleu clair, lignes alternées, plus denses */
+body:not(.theme-classique) th { background: #e3e9f3; color: var(--marine); font-size: 11.5px; padding: 8px 10px; border-bottom: 1px solid var(--bord-2); }
+body:not(.theme-classique) td { padding: 7px 10px; }
+body:not(.theme-classique) tbody tr:nth-child(even) td { background: #f7f9fc; }
+body:not(.theme-classique) tbody tr:hover td { background: #edf3fb; }
+body:not(.theme-classique) .carte table th { background: #e3e9f3; }
+body:not(.theme-classique) .badge { border-radius: 4px; }
+/* Indicateurs : chiffre fort, bande colorée */
+body:not(.theme-classique) .gs-kpi strong, body:not(.theme-classique) .kpis strong, body:not(.theme-classique) .stat { color: var(--marine); }
+body:not(.theme-classique) .tuile-icone { background: var(--primaire-clair); color: var(--primaire); border-radius: 6px; }
+body:not(.theme-classique) a.carte:hover { border-color: var(--accent); }
+body:not(.theme-classique) .onglet-menu.actif, body:not(.theme-classique) .onglets a.actif { border-bottom-color: var(--accent); }
+@media (max-width: 960px) { body:not(.theme-classique) nav.menu { box-shadow: 0 0 30px rgba(0,0,0,.3); } }
+@media print { body:not(.theme-classique) main h2 { border-left: 0; padding-left: 0; } body:not(.theme-classique) tbody tr:nth-child(even) td { background: none; } }

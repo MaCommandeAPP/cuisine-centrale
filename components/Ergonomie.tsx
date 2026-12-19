@@ -74,6 +74,7 @@ export default function Ergonomie() {
 
   useEffect(() => {
     if (localStorage.getItem("menu-replie") === "1") document.body.classList.add("menu-replie");
+    if (localStorage.getItem("theme") === "classique") document.body.classList.add("theme-classique");
     const clavier = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPages(lirePages()); setOuvert((o) => !o); }
       else if (e.key === "Escape") { setOuvert(false); document.body.classList.remove("menu-ouvert"); }
@@ -105,6 +106,10 @@ export default function Ergonomie() {
         <nav className="ariane" aria-label="Fil d'Ariane">
           {ariane ? <>{ariane.groupe && <><span>{ariane.groupe}</span><span className="sep">›</span></>}<strong>{ariane.titre}</strong></> : null}
         </nav>
+        <button type="button" className="barre-bouton bouton-style" title="Changer de style (pro / classique)" aria-label="Changer de style"
+          onClick={() => { const c = document.body.classList.toggle("theme-classique"); localStorage.setItem("theme", c ? "classique" : "pro"); }}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 000 18z" fill="currentColor" /></svg>
+        </button>
         <button type="button" className="recherche-rapide" onClick={() => { setPages(lirePages()); setOuvert(true); }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <span>Aller à une page…</span><kbd>Ctrl K</kbd>

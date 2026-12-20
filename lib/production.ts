@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { heureLimiteCommande } from "./dates";
-import type { Repas } from "@prisma/client";
+import type { Prisma, Repas } from "@prisma/client";
 import { COMPOSANTES } from "./constantes";
 
 const rang = (c: string) => { const i = COMPOSANTES.indexOf(c); return i < 0 ? 99 : i; };
@@ -29,9 +29,10 @@ export type LigneBesoin = {
   besoin: number; stock: number; aCommander: number; nbCond: number; conditionnement: string; cout: number;
 };
 
-export async function calculerProduction(date: Date, repas: Repas) {
+// filtre : limite le calcul aux clients visibles par la personne (voir filtreCommandesClients)
+export async function calculerProduction(date: Date, repas: Repas, filtre: Prisma.CommandeWhereInput = {}) {
   const commandes = await db.commande.findMany({
-    where: { date, repas, statut: { not: "BROUILLON" }, lignes: { some: {} } },
+    where: { ...filtre, date, repas, statut: { not: "BROUILLON" }, lignes: { some: {} } },
     include: {
       etablissement: { include: { tournee: true } },
       lignes: {
@@ -49,7 +50,7 @@ export async function calculerProduction(date: Date, repas: Repas) {
     },
     orderBy: [{ etablissement: { tournee: { nom: "asc" } } }, { etablissement: { ordreTournee: "asc" } }, { etablissement: { nom: "asc" } }],
   });
-  const brouillons = await db.commande.count({ where: { date, repas, statut: "BROUILLON" } });
+  const brouillons = await db.commande.count({ where: { ...filtre, date, repas, statut: "BROUILLON" } });
 
   // 1. Portions par recette, type de convive et texture
   const portions = new Map<string, { recette: string; composante: string; convive: string; texture: string; quantite: number }>();
@@ -151,8 +152,8 @@ export type Instantane = {
   cuisine?: { nom: string; adresse: string | null; telephone: string | null; agrement: string | null; conservation: string; mention: string | null };
 };
 
-export async function instantaneProduction(date: Date, repas: Repas): Promise<Instantane> {
-  const plan = await calculerProduction(date, repas);
+export async function instantaneProduction(date: Date, repas: Repas, filtre: Prisma.CommandeWhereInput = {}): Promise<Instantane> {
+  const plan = await calculerProduction(date, repas, filtre);
   const recettes = await db.recette.findMany({
     where: { id: { in: plan.commandes.flatMap((c) => c.lignes.map((l) => l.recetteId)) } },
     include: { ingredients: { include: { produit: true } }, liees: { include: { enfant: { include: { ingredients: { include: { produit: true } } } } } } },

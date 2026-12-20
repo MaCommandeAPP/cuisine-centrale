@@ -405,6 +405,7 @@ model PlanProduction {
   auteurId    Int?
   auteur      Utilisateur? @relation(fields: [auteurId], references: [id], onDelete: SetNull)
   creeLe      DateTime     @default(now())
+  codes       Int[]        @default([]) // codes de gestion des clients compris dans le plan (vide : tous les clients)
 
   @@unique([date, repas, version])
   @@index([date])

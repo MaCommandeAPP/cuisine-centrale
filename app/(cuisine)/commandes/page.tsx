@@ -1,4 +1,5 @@
 import { exigerDroit } from "@/lib/auth";
+import { filtreClients, filtreCommandesClients } from "@/lib/contexte";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { changerStatut } from "@/lib/actions";
@@ -14,12 +15,12 @@ const normaliser = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{D
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
-  await exigerDroit("production");
+  const u = await exigerDroit("production");
   await verrouillerCommandesEchues();
   const { date: q } = await searchParams;
   const date = versDate(q ?? versISO(ajouterJours(versDate(aujourdhuiISO()), 1)));
-  const etabs = await db.etablissement.findMany({ where: { actif: true, services: { some: { jour: jourSemaine(date) } } }, include: { services: true, tournee: true }, orderBy: [{ tournee: { nom: "asc" } }, { ordreTournee: "asc" }, { nom: "asc" }] });
-  const commandes = await db.commande.findMany({ where: { date }, include: { lignes: { include: { recette: true } } } });
+  const etabs = await db.etablissement.findMany({ where: { ...(await filtreClients(u)), actif: true, services: { some: { jour: jourSemaine(date) } } }, include: { services: true, tournee: true }, orderBy: [{ tournee: { nom: "asc" } }, { ordreTournee: "asc" }, { nom: "asc" }] });
+  const commandes = await db.commande.findMany({ where: { ...(await filtreCommandesClients(u)), date }, include: { lignes: { include: { recette: true } } } });
   return (
     <>
       <div className="entete-page">

@@ -1,4 +1,5 @@
 import { exigerDroit } from "@/lib/auth";
+import { codesClients, filtreCommandesClients, filtrePlans } from "@/lib/contexte";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { instantaneProduction, verrouillerCommandesEchues } from "@/lib/production";
@@ -11,15 +12,15 @@ import type { Repas } from "@prisma/client";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string; repas?: string }> }) {
-  await exigerDroit("production");
+  const u = await exigerDroit("production");
   await verrouillerCommandesEchues();
   const sp = await searchParams;
   const dateISO = sp.date ?? versISO(ajouterJours(versDate(aujourdhuiISO()), 1));
   const repas = (sp.repas === "SOIR" ? "SOIR" : "MIDI") as Repas;
   const date = versDate(dateISO);
   const [p, enregistres] = await Promise.all([
-    instantaneProduction(date, repas),
-    db.planProduction.findMany({ where: { date, repas }, orderBy: { version: "desc" }, include: { auteur: true } }),
+    instantaneProduction(date, repas, await filtreCommandesClients(u)),
+    db.planProduction.findMany({ where: { date, repas, ...filtrePlans(await codesClients(u)) }, orderBy: { version: "desc" }, include: { auteur: true } }),
   ]);
 
   return (

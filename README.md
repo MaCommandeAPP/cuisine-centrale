@@ -56,7 +56,7 @@ Relié au module **Fiches et référentiels** (catalogue produits, fournisseurs,
 
 Mots de passe hachés (scrypt), sessions de 14 jours en cookie `httpOnly`, blocage de 15 minutes après 5 essais ratés. Chaque page et chaque action vérifie le rôle côté serveur. Au premier lancement (base vide), la page de connexion crée le compte administrateur.
 
-Les établissements n'ont pas de mot de passe : chaque établissement a un lien d'accès (`/acces/…`, régénérable). L'administrateur y autorise des adresses e-mail. Le client reçoit un lien de connexion à usage unique valable 15 minutes (envoi SMTP via `SMTP_URL` et `MAIL_FROM`). Une adresse peut être autorisée sur plusieurs sites. Les menus s'impriment en PDF depuis « Menus à imprimer », avec allergènes et produits en option.
+Les établissements n'ont pas de mot de passe : chaque établissement a un lien d'accès (`/acces/…`, régénérable). L'administrateur y autorise des adresses e-mail. Le client reçoit un lien de connexion à usage unique valable 15 minutes (envoi SMTP via `SMTP_URL` et `MAIL_FROM`). Une adresse peut être autorisée sur plusieurs sites. Chaque client est rattaché à un **code de gestion** : un compte de l'équipe ne voit et ne crée dans l'onglet Clients que les clients de ses codes attribués (ou de la gestion ouverte) ; sans code attribué, il ne voit aucun client. L'administrateur voit tous les clients et peut rattacher ceux qui n'ont pas encore de code. Les menus s'impriment en PDF depuis « Menus à imprimer », avec allergènes et produits en option.
 
 ## Technologies
 

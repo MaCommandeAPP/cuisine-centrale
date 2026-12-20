@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { db } from "./db";
 import { exigerRole, exigerAccesEtablissement, exigerDroit } from "./auth";
 import { nouveauJeton } from "./acces";
+import { codesClients, exigerClient } from "./contexte";
 import { geocoder } from "./geo";
 import { versDate, heureLimiteCommande } from "./dates";
 import { exigerCarte, droitsMenus, carteIdEtablissement } from "./menus";
@@ -141,8 +142,14 @@ export async function enregistrerGrammages(f: FormData) {
 const hhmm = (f: FormData, k: string) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(txt(f, k)) ? txt(f, k) : null);
 
 export async function enregistrerEtablissement(f: FormData) {
-  await exigerDroit("clients");
+  const u = await exigerDroit("clients");
   const id = num(f, "id");
+  if (id) await exigerClient(u, id);
+  // Code de gestion de rattachement : obligatoirement l'un des codes de la personne (l'administrateur peut n'en mettre aucun)
+  const codes = await codesClients(u);
+  const siteDemande = num(f, "siteId") || null;
+  const siteId = codes === null ? siteDemande : codes.some((c) => c.id === siteDemande) ? siteDemande : codes[0]?.id;
+  if (siteId === undefined) redirect("/admin/etablissements");
   const data = {
     nom: txt(f, "nom"), type: txt(f, "type") || "Autre", adresse: opt(f, "adresse"), contact: opt(f, "contact"), email: opt(f, "email"),
     heureLimite: txt(f, "heureLimite") || "10:00", joursAvance: num(f, "joursAvance", 2), coefficient: num(f, "coefficient", 1),
@@ -150,6 +157,7 @@ export async function enregistrerEtablissement(f: FormData) {
     ordreTournee: 0, livrerAvant: hhmm(f, "livrerAvant"), livrerApres: hhmm(f, "livrerApres"),
     fermeDebut: hhmm(f, "fermeDebut") && hhmm(f, "fermeFin") ? hhmm(f, "fermeDebut") : null, fermeFin: hhmm(f, "fermeDebut") && hhmm(f, "fermeFin") ? hhmm(f, "fermeFin") : null, dureeArret: Math.min(120, Math.max(1, num(f, "dureeArret", 10) || 10)),
     latitude: coord(f, "latitude", 90), longitude: coord(f, "longitude", 180), carteId: num(f, "carteId") || null,
+    siteId,
   };
   // Position GPS : saisie à la main, sinon calculée depuis l'adresse (nouvelle adresse ou position inconnue)
   const ancien = id ? await db.etablissement.findUnique({ where: { id }, select: { adresse: true, latitude: true, longitude: true } }) : null;
@@ -380,8 +388,9 @@ export async function enregistrerParametres(f: FormData) {
 
 // ---------- Accès client d'un établissement ----------
 export async function ajouterAccesEmail(f: FormData) {
-  await exigerDroit("clients");
+  const u = await exigerDroit("clients");
   const etablissementId = num(f, "etablissementId");
+  await exigerClient(u, etablissementId);
   const emails = txt(f, "emails").toLowerCase().split(/[\s,;]+/).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
   for (const email of emails) {
     await db.accesEtablissement.upsert({ where: { email_etablissementId: { email, etablissementId } }, create: { email, etablissementId }, update: {} });
@@ -389,8 +398,9 @@ export async function ajouterAccesEmail(f: FormData) {
   redirect(`/admin/etablissements/${etablissementId}?acces=${emails.length}#acces`);
 }
 export async function retirerAccesEmail(f: FormData) {
-  await exigerDroit("clients");
+  const u = await exigerDroit("clients");
   const etablissementId = num(f, "etablissementId");
+  await exigerClient(u, etablissementId);
   const email = txt(f, "email");
   await db.accesEtablissement.deleteMany({ where: { email, etablissementId } });
   // Si l'adresse n'a plus aucun site, ses sessions ouvertes sont fermées
@@ -399,8 +409,9 @@ export async function retirerAccesEmail(f: FormData) {
   redirect(`/admin/etablissements/${etablissementId}#acces`);
 }
 export async function regenererLien(f: FormData) {
-  await exigerDroit("clients");
+  const u = await exigerDroit("clients");
   const id = num(f, "etablissementId");
+  await exigerClient(u, id);
   await db.etablissement.update({ where: { id }, data: { lienAcces: nouveauJeton() } });
   redirect(`/admin/etablissements/${id}?nouveauLien=1#acces`);
 }

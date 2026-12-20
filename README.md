@@ -58,6 +58,17 @@ Mots de passe hachés (scrypt), sessions de 14 jours en cookie `httpOnly`, bloca
 
 Les établissements n'ont pas de mot de passe : chaque établissement a un lien d'accès (`/acces/…`, régénérable). L'administrateur y autorise des adresses e-mail. Le client reçoit un lien de connexion à usage unique valable 15 minutes (envoi SMTP via `SMTP_URL` et `MAIL_FROM`). Une adresse peut être autorisée sur plusieurs sites. Chaque client est rattaché à un **code de gestion** : un compte de l'équipe ne voit et ne crée dans l'onglet Clients que les clients de ses codes attribués (ou de la gestion ouverte) ; sans code attribué, il ne voit aucun client. Il en va de même dans le module cuisine centrale : tableau de bord, commandes reçues, plan de production, plans enregistrés et livraisons (plan du jour, assistant, feuilles de route, tournées types) ne montrent que ses clients. Les tournées restent communes : leurs horaires sont calculés avec tous les arrêts, et les réorganisations de toutes les tournées restent réservées à l'administrateur. L'administrateur voit tous les clients et peut rattacher ceux qui n'ont pas encore de code. Les menus s'impriment en PDF depuis « Menus à imprimer », avec allergènes et produits en option.
 
+## Module Allotissement (cuisine centrale et livraisons)
+
+Menu **Allotissement** (droit Production ou Livraisons, et dans le menu des codes de gestion cuisine centrale) :
+
+- **Local et étagères** : dimensions du local, porte sectionnelle, accès production, accès plonge, format des étagères et des caisses. L'application calcule l'implantation (rangées le long des murs, îlots dos à dos, allées, dégagement devant chaque porte, allée principale quai → production, étagères près de la plonge utilisées en dernier).
+- **Au numéro** ou **normal** ; option « chaque tournée à une place précise » : les tournées dont le chauffeur arrive le plus tôt sont au plus près de la porte sectionnelle (heures dans *Tournées et chauffeurs*, 30 min avant le départ par défaut).
+- **Clients et agréments** : berceaux / couverts → nombre de caisses. Gros clients en bas, micro-crèches et petits clients en haut.
+- **Plan et vue 3D** : étagères et caisses de chaque client (cliquer, tourner, zoomer), plan imprimable par étagère et liste au numéro.
+- **Nouvelle ouverture** : place proposée pour la nouvelle crèche ; si un client plus petit est plus bas, proposition de le remonter ; réorganisation complète si plus de place d'un seul tenant ; avis de l'IA (Claude) si la clé API est branchée.
+- **Lien chauffeurs** : sur son téléphone, le chauffeur voit le numéro d'allot de chaque client et signale les non-conformités au chargement. Au seuil (3 par défaut), le client passe en rouge et doit être validé dans **Contrôle de fin d'allot** ; un contrôle conforme solde les NC. Option « client à recontrôler » cochée client par client.
+
 ## Technologies
 
 - Next.js 15 (React 19, TypeScript), rendu serveur et « server actions »

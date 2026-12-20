@@ -1029,3 +1029,23 @@ body.menu-replie nav.menu .selecteur-site, body.menu-replie nav.menu .lien-conso
 .onglets a.onglet:hover { color: var(--texte); }
 .onglets a.onglet.actif { color: var(--primaire-fonce); border-bottom-color: var(--primaire); }
 .table-gestion tr.sous-ligne td:first-child { padding-left: 28px; color: var(--texte-2); }
+
+/* ===== Allotissement ===== */
+.allot-3d { position:relative; background:linear-gradient(180deg,#f8fafc,#eef2f6); border:1px solid var(--bord); border-radius:var(--rayon); padding:10px; margin-bottom:16px; overflow:hidden; }
+.allot-3d canvas { display:block; max-width:100%; }
+.allot-3d-outils { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:6px; }
+.allot-bulle { position:absolute; pointer-events:none; background:#0f172a; color:#fff; font-size:12px; padding:6px 9px; border-radius:8px; max-width:280px; z-index:3; box-shadow:var(--ombre-2); }
+.allot-choix { display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:#fff; border:1px solid var(--bord); border-radius:10px; padding:8px 12px; margin-top:8px; }
+.allot-choix.rouge { border-color:#f3c1bc; background:var(--rouge-clair); }
+.allot-legende { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12.5px; color:var(--texte-2); margin:-6px 0 14px; }
+.allot-legende i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-2px; }
+.allot-plan { display:grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap:12px; }
+.allot-etagere { background:#fff; border:1px solid var(--bord); border-radius:10px; padding:10px; break-inside:avoid; }
+.allot-etagere h4 { margin:0 0 6px; display:flex; justify-content:space-between; gap:6px; font-size:14px; }
+.allot-niveau { display:grid; gap:3px; margin-bottom:3px; }
+.allot-case { border-radius:5px; min-height:30px; font-size:11px; line-height:1.15; color:#fff; padding:3px 5px; overflow:hidden; text-overflow:ellipsis; }
+.allot-case.vide { background:#f1f5f9; border:1px dashed #cbd5e1; color:var(--texte-3); }
+.allot-case.rouge { outline:3px solid #dc2626; outline-offset:-3px; }
+tr.allot-rouge td { background:var(--rouge-clair) !important; }
+.allot-ouvertures td { padding:6px 8px; }
+.allot-ouvertures input[type=number] { width:80px; }

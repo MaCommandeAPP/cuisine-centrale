@@ -36,50 +36,50 @@ model TypeConvive {
 }
 
 model Fournisseur {
-  id         Int       @id @default(autoincrement())
-  nom        String    @unique
-  contact    String?
-  email      String?
-  telephone  String?
-  delaiJours Int       @default(2)
-  produits   Produit[]
+  id             Int                   @id @default(autoincrement())
+  nom            String                @unique
+  contact        String?
+  email          String?
+  telephone      String?
+  delaiJours     Int                   @default(2)
+  produits       Produit[]
   // Commandes fournisseurs
-  emailCommande   String? // adresse qui reçoit les bons de commande (sinon email)
-  modeEnvoi       String   @default("EMAIL") // EMAIL, EDI, PORTAIL, TELEPHONE
-  franco          Float    @default(0) // minimum de commande HT pour être livré sans frais
-  fraisPort       Float    @default(0) // frais facturés sous le franco
-  joursLivraison  Int[]    @default([1, 2, 3, 4, 5]) // 1 = lundi … 7 = dimanche
-  heureLimite     String   @default("12:00") // heure limite de commande la veille du délai
-  codeClient      String? // notre numéro de client chez le fournisseur
-  gln             String? // identifiant GLN (EDI)
-  siret           String?
-  adresse         String?
-  notes           String?
-  commandes       CommandeFournisseur[]
+  emailCommande  String? // adresse qui reçoit les bons de commande (sinon email)
+  modeEnvoi      String                @default("EMAIL") // EMAIL, EDI, PORTAIL, TELEPHONE
+  franco         Float                 @default(0) // minimum de commande HT pour être livré sans frais
+  fraisPort      Float                 @default(0) // frais facturés sous le franco
+  joursLivraison Int[]                 @default([1, 2, 3, 4, 5]) // 1 = lundi … 7 = dimanche
+  heureLimite    String                @default("12:00") // heure limite de commande la veille du délai
+  codeClient     String? // notre numéro de client chez le fournisseur
+  gln            String? // identifiant GLN (EDI)
+  siret          String?
+  adresse        String?
+  notes          String?
+  commandes      CommandeFournisseur[]
 }
 
 // Catalogue produits (matières premières)
 model Produit {
-  id              Int                 @id @default(autoincrement())
-  nom             String              @unique
+  id              Int                        @id @default(autoincrement())
+  nom             String                     @unique
   famille         String?
   fournisseurId   Int?
-  fournisseur     Fournisseur?        @relation(fields: [fournisseurId], references: [id])
-  uniteBase       String              @default("g") // g, ml ou pièce : unité des grammages
+  fournisseur     Fournisseur?               @relation(fields: [fournisseurId], references: [id])
+  uniteBase       String                     @default("g") // g, ml ou pièce : unité des grammages
   conditionnement String? // ex. "carton 5 kg"
-  qteParCond      Float               @default(1000) // quantité d'unité de base par conditionnement
-  prixCond        Float               @default(0) // prix HT d'un conditionnement
+  qteParCond      Float                      @default(1000) // quantité d'unité de base par conditionnement
+  prixCond        Float                      @default(0) // prix HT d'un conditionnement
   allergenes      String[]
   labels          String[]
   origine         String?
-  stock           Float               @default(0) // en unité de base
-  actif           Boolean             @default(true)
+  stock           Float                      @default(0) // en unité de base
+  actif           Boolean                    @default(true)
   ingredients     IngredientRecette[]
   lots            HaccpLot[]
   reference       String? // code article chez le fournisseur
   ean             String? // code-barres EAN / GTIN (EDI)
-  tauxTva         Float               @default(5.5)
-  stockMini       Float               @default(0) // en unité de base : alerte et proposition de réapprovisionnement
+  tauxTva         Float                      @default(5.5)
+  stockMini       Float                      @default(0) // en unité de base : alerte et proposition de réapprovisionnement
   lignesCommande  LigneCommandeFournisseur[]
   historiquePrix  PrixProduit[]
 }
@@ -92,33 +92,35 @@ model PrixProduit {
   prixCond  Float
   le        DateTime @default(now())
   source    String // CATALOGUE, RECEPTION
+
   @@index([produitId, le])
 }
 
 // Bon de commande fournisseur
 model CommandeFournisseur {
-  id            Int          @id @default(autoincrement())
-  numero        String       @unique // BC-2026-0001
-  fournisseurId Int
-  fournisseur   Fournisseur  @relation(fields: [fournisseurId], references: [id])
-  siteId        Int? // code de gestion qui commande ; vide = cuisine centrale
-  site          SiteGestion? @relation(fields: [siteId], references: [id], onDelete: Cascade)
-  statut        String       @default("BROUILLON") // BROUILLON, ENVOYEE, CONFIRMEE, PARTIELLE, RECUE, ANNULEE
-  origine       String       @default("MANUELLE") // MANUELLE, BESOINS (plan de production), STOCK (stock mini)
-  dateLivraison DateTime     @db.Date
-  modeEnvoi     String       @default("EMAIL")
-  note          String?
-  fraisPort     Float        @default(0)
-  creeLe        DateTime     @default(now())
-  creePar       String
-  envoyeLe      DateTime?
-  envoyePar     String?
-  confirmeLe    DateTime?
+  id                   Int                        @id @default(autoincrement())
+  numero               String                     @unique // BC-2026-0001
+  fournisseurId        Int
+  fournisseur          Fournisseur                @relation(fields: [fournisseurId], references: [id])
+  siteId               Int? // code de gestion qui commande ; vide = cuisine centrale
+  site                 SiteGestion?               @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  statut               String                     @default("BROUILLON") // BROUILLON, ENVOYEE, CONFIRMEE, PARTIELLE, RECUE, ANNULEE
+  origine              String                     @default("MANUELLE") // MANUELLE, BESOINS (plan de production), STOCK (stock mini)
+  dateLivraison        DateTime                   @db.Date
+  modeEnvoi            String                     @default("EMAIL")
+  note                 String?
+  fraisPort            Float                      @default(0)
+  creeLe               DateTime                   @default(now())
+  creePar              String
+  envoyeLe             DateTime?
+  envoyePar            String?
+  confirmeLe           DateTime?
   referenceFournisseur String? // n° de confirmation du fournisseur
-  recueLe       DateTime?
-  bonLivraison  String?
-  numeroFacture String?
-  lignes        LigneCommandeFournisseur[]
+  recueLe              DateTime?
+  bonLivraison         String?
+  numeroFacture        String?
+  lignes               LigneCommandeFournisseur[]
+
   @@index([statut, dateLivraison])
 }
 
@@ -245,6 +247,11 @@ model Etablissement {
   carte              CarteMenu?             @relation(fields: [carteId], references: [id], onDelete: SetNull)
   siteId             Int? // code de gestion de rattachement : seuls les comptes qui ont ce code voient ce client
   site               SiteGestion?           @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  berceaux           Int? // agrément (berceaux) ou couverts servis : taille du client à l'allotissement
+  allotRecontrole    Boolean                @default(false) // option : client à recontrôler après allotissement
+  allotPlace         AllotEmplacement?
+  allotNc            AllotNonConformite[]
+  allotControles     AllotControle[]
 
   @@index([siteId])
 }
@@ -349,27 +356,27 @@ enum Role {
 }
 
 model Utilisateur {
-  id                Int              @id @default(autoincrement())
-  email             String           @unique
+  id                Int                @id @default(autoincrement())
+  email             String             @unique
   nom               String
   motDePasse        String? // empreinte scrypt (comptes cuisine) ; vide pour les clients, qui se connectent par lien e-mail
   role              Role
-  actif             Boolean          @default(true)
+  actif             Boolean            @default(true)
   derniereConnexion DateTime?
-  creeLe            DateTime         @default(now())
+  creeLe            DateTime           @default(now())
   sessions          Session[]
   plans             PlanProduction[]
   chauffeur         Chauffeur?
-  siteGestion       SiteGestion?     @relation("CompteSite")
+  siteGestion       SiteGestion?       @relation("CompteSite")
   // Directeur de secteur
   secteur           String?
-  modulesAutorises  String[]         @default([]) // modules qu'il peut ouvrir sur ses codes de gestion
-  sitesDiriges      SiteGestion[]    @relation("DirecteurSite")
+  modulesAutorises  String[]           @default([]) // modules qu'il peut ouvrir sur ses codes de gestion
+  sitesDiriges      SiteGestion[]      @relation("DirecteurSite")
   // Fonction dans l'organigramme et droits cochés par l'administrateur
   fonction          String?
-  droits            String[]         @default([])
+  droits            String[]           @default([])
   invitations       InvitationCompte[]
-  sitesAttribues    SiteGestion[]    @relation("AccesSites") // codes de gestion attribués par l'administrateur
+  sitesAttribues    SiteGestion[]      @relation("AccesSites") // codes de gestion attribués par l'administrateur
 }
 
 // Lien de connexion remis par l'administrateur : la personne choisit son mot de passe (valable 7 jours, une seule fois)
@@ -476,36 +483,39 @@ model Vehicule {
 }
 
 model Chauffeur {
-  id            Int           @id @default(autoincrement())
+  id            Int                  @id @default(autoincrement())
   nom           String
   telephone     String?
   permis        String?
-  actif         Boolean       @default(true)
+  actif         Boolean              @default(true)
   vehiculeId    Int?
-  vehicule      Vehicule?     @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
-  utilisateurId Int?          @unique // compte de connexion (rôle CHAUFFEUR)
-  jetonAcces    String?       @unique // QR code de connexion sur téléphone
-  utilisateur   Utilisateur?  @relation(fields: [utilisateurId], references: [id], onDelete: SetNull)
+  vehicule      Vehicule?            @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
+  utilisateurId Int?                 @unique // compte de connexion (rôle CHAUFFEUR)
+  jetonAcces    String?              @unique // QR code de connexion sur téléphone
+  utilisateur   Utilisateur?         @relation(fields: [utilisateurId], references: [id], onDelete: SetNull)
   tournees      Tournee[]
   jours         TourneeJour[]
+  allotNc       AllotNonConformite[]
 }
 
 // Tournée type : ordre de passage et affectations par défaut
 model Tournee {
-  id             Int             @id @default(autoincrement())
-  nom            String          @unique
-  couleur        String          @default("#0f766e")
-  heureDepart    String          @default("07:00") // HH:MM
-  dureeArret     Int             @default(10) // minutes par arrêt
-  dureeTrajet    Int             @default(15) // minutes entre deux arrêts (estimation)
-  sansPeage      Boolean         @default(false) // itinéraire en évitant les autoroutes à péage
-  actif          Boolean         @default(true)
-  vehiculeId     Int?
-  vehicule       Vehicule?       @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
-  chauffeurId    Int?
-  chauffeur      Chauffeur?      @relation(fields: [chauffeurId], references: [id], onDelete: SetNull)
-  etablissements Etablissement[]
-  jours          TourneeJour[]
+  id              Int             @id @default(autoincrement())
+  nom             String          @unique
+  couleur         String          @default("#0f766e")
+  heureDepart     String          @default("07:00") // HH:MM
+  dureeArret      Int             @default(10) // minutes par arrêt
+  dureeTrajet     Int             @default(15) // minutes entre deux arrêts (estimation)
+  sansPeage       Boolean         @default(false) // itinéraire en évitant les autoroutes à péage
+  heureChargement String? // HH:MM : arrivée du chauffeur à l'allotissement (sinon départ - 30 min)
+  actif           Boolean         @default(true)
+  vehiculeId      Int?
+  vehicule        Vehicule?       @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
+  chauffeurId     Int?
+  chauffeur       Chauffeur?      @relation(fields: [chauffeurId], references: [id], onDelete: SetNull)
+  etablissements  Etablissement[]
+  jours           TourneeJour[]
+  allotEtageres   AllotEtagere[]
 }
 
 enum StatutTournee {
@@ -516,21 +526,22 @@ enum StatutTournee {
 
 // Tournée d'un jour donné : affectations réelles, relevés et arrêts
 model TourneeJour {
-  id          Int               @id @default(autoincrement())
-  date        DateTime          @db.Date
+  id          Int                  @id @default(autoincrement())
+  date        DateTime             @db.Date
   tourneeId   Int
-  tournee     Tournee           @relation(fields: [tourneeId], references: [id], onDelete: Cascade)
+  tournee     Tournee              @relation(fields: [tourneeId], references: [id], onDelete: Cascade)
   chauffeurId Int?
-  chauffeur   Chauffeur?        @relation(fields: [chauffeurId], references: [id], onDelete: SetNull)
+  chauffeur   Chauffeur?           @relation(fields: [chauffeurId], references: [id], onDelete: SetNull)
   vehiculeId  Int?
-  vehicule    Vehicule?         @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
+  vehicule    Vehicule?            @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
   heureDepart String
-  statut      StatutTournee     @default(PREVUE)
+  statut      StatutTournee        @default(PREVUE)
   departLe    DateTime?
   retourLe    DateTime?
   tempDepart  Float? // température caisson au départ (°C)
   arrets      ArretLivraison[]
   incidents   IncidentTournee[]
+  allotNc     AllotNonConformite[]
   positionLat Float? // dernière position du camion envoyée par le téléphone du chauffeur
   positionLon Float?
   positionLe  DateTime?
@@ -556,45 +567,45 @@ model ArretLivraison {
 
 // ---------- Gestion des établissements en autogestion ----------
 model SiteGestion {
-  id                   Int             @id @default(autoincrement())
-  code                 String          @unique // code de gestion délivré par l'administrateur
-  nom                  String
-  type                 String          @default("Restaurant scolaire")
-  adresse              String?
-  responsable          String?
-  services             String[]        @default(["Déjeuner"])
-  convives             String[]        @default([]) // colonnes de la saisie des effectifs (types de convives choisis)
-  accesCuisineCentrale Boolean         @default(false) // module « Cuisine centrale » : commandes, production, menus, livraisons
-  modules              String[]        @default(["effectifs", "achats", "frais", "personnel", "ventes", "factures", "pilotage", "haccp"]) // modules de gestion ouverts par ce code
-  raisonSociale        String? // émetteur des factures
-  siret                String?
-  tvaIntra             String?
-  iban                 String?
-  delaiPaiement        Int             @default(30) // jours
-  clientNom            String? // client facturé chaque mois à partir des effectifs
-  clientAdresse        String?
-  clientSiret          String?
-  clientTva            String?
-  tarifs               TarifRepas[]
-  coutDenreeCible      Float? // objectif de coût denrées par repas (€ HT)
-  actif                Boolean         @default(true)
-  creeLe               DateTime        @default(now())
-  utilisateurId        Int             @unique // compte de connexion (rôle GESTION)
-  utilisateur          Utilisateur     @relation("CompteSite", fields: [utilisateurId], references: [id])
-  salaries             Salarie[]
-  variablesPaie        VariablePaie[]
-  frequentations       Frequentation[]
-  depenses             Depense[]
-  ventes               Vente[]
-  inventaires          Inventaire[]
-  budgets              Budget[]
-  factures             Facture[]
-  envois               EnvoiDecade[]
-  cartes               CarteMenu[]
-  directeurId          Int?
-  directeur            Utilisateur?    @relation("DirecteurSite", fields: [directeurId], references: [id], onDelete: SetNull)
+  id                    Int                   @id @default(autoincrement())
+  code                  String                @unique // code de gestion délivré par l'administrateur
+  nom                   String
+  type                  String                @default("Restaurant scolaire")
+  adresse               String?
+  responsable           String?
+  services              String[]              @default(["Déjeuner"])
+  convives              String[]              @default([]) // colonnes de la saisie des effectifs (types de convives choisis)
+  accesCuisineCentrale  Boolean               @default(false) // module « Cuisine centrale » : commandes, production, menus, livraisons
+  modules               String[]              @default(["effectifs", "achats", "frais", "personnel", "ventes", "factures", "pilotage", "haccp"]) // modules de gestion ouverts par ce code
+  raisonSociale         String? // émetteur des factures
+  siret                 String?
+  tvaIntra              String?
+  iban                  String?
+  delaiPaiement         Int                   @default(30) // jours
+  clientNom             String? // client facturé chaque mois à partir des effectifs
+  clientAdresse         String?
+  clientSiret           String?
+  clientTva             String?
+  tarifs                TarifRepas[]
+  coutDenreeCible       Float? // objectif de coût denrées par repas (€ HT)
+  actif                 Boolean               @default(true)
+  creeLe                DateTime              @default(now())
+  utilisateurId         Int                   @unique // compte de connexion (rôle GESTION)
+  utilisateur           Utilisateur           @relation("CompteSite", fields: [utilisateurId], references: [id])
+  salaries              Salarie[]
+  variablesPaie         VariablePaie[]
+  frequentations        Frequentation[]
+  depenses              Depense[]
+  ventes                Vente[]
+  inventaires           Inventaire[]
+  budgets               Budget[]
+  factures              Facture[]
+  envois                EnvoiDecade[]
+  cartes                CarteMenu[]
+  directeurId           Int?
+  directeur             Utilisateur?          @relation("DirecteurSite", fields: [directeurId], references: [id], onDelete: SetNull)
   commandesFournisseurs CommandeFournisseur[]
-  equipe                Utilisateur[]   @relation("AccesSites")
+  equipe                Utilisateur[]         @relation("AccesSites")
   clients               Etablissement[]
 }
 
@@ -1029,4 +1040,94 @@ model HaccpControle {
   prestataire String?
   prochain    DateTime? @db.Date
   auteur      String
+}
+
+// =====================================================================
+// Allotissement : local, étagères, place de chaque client, non-conformités au chargement et contrôles
+// =====================================================================
+model AllotLocal {
+  id                Int       @id @default(1)
+  mode              String    @default("NUMERO") // NUMERO : place fixe numérotée par client ; NORMAL : place par tournée
+  longueur          Float     @default(12) // m, axe Ouest → Est
+  largeur           Float     @default(8) // m, axe Sud → Nord
+  hauteur           Float     @default(3)
+  ouvertures        Json      @default("[]") // [{ type, mur, position, largeur }]
+  etagereLongueur   Float     @default(1.8)
+  etagereProfondeur Float     @default(0.6)
+  etagereNiveaux    Int       @default(5)
+  etagereHauteur    Float     @default(2)
+  largeurAllee      Float     @default(1.2)
+  caisseLongueur    Float     @default(0.6) // largeur d'une caisse vue de face
+  couvertsParCaisse Int       @default(20)
+  controleClients   Boolean   @default(true) // option : clients à recontrôler après allotissement
+  parTournee        Boolean   @default(false) // option : chaque tournée à une place précise selon l'arrivée du chauffeur
+  seuilNc           Int       @default(3) // NC au chargement avant passage en rouge
+  calculeLe         DateTime?
+  alertes           String[]  @default([])
+}
+
+model AllotEtagere {
+  id          Int                @id @default(autoincrement())
+  numero      Int                @unique
+  x           Float
+  y           Float
+  longueur    Float
+  profondeur  Float
+  orientation String // H ou V
+  face        String // N, S, E, O : côté de prise des caisses
+  niveaux     Int
+  capacite    Int // caisses par niveau
+  rangee      Int
+  zone        String
+  dPorte      Float
+  dProduction Float
+  dPlonge     Float
+  reserve     Boolean            @default(false)
+  tourneeId   Int? // option par tournée : bloc réservé à cette tournée
+  tournee     Tournee?           @relation(fields: [tourneeId], references: [id], onDelete: SetNull)
+  places      AllotEmplacement[]
+}
+
+model AllotEmplacement {
+  id              Int           @id @default(autoincrement())
+  etablissementId Int           @unique
+  etablissement   Etablissement @relation(fields: [etablissementId], references: [id], onDelete: Cascade)
+  etagereId       Int
+  etagere         AllotEtagere  @relation(fields: [etagereId], references: [id], onDelete: Cascade)
+  numero          Int // numéro d'allotissement du client
+  niveau          Int // niveau le plus bas occupé (1 = bas)
+  cellules        Json // [{ niveau, debut, nb }]
+  caisses         Int
+  modifieLe       DateTime      @default(now()) @updatedAt
+}
+
+model AllotNonConformite {
+  id              Int           @id @default(autoincrement())
+  etablissementId Int
+  etablissement   Etablissement @relation(fields: [etablissementId], references: [id], onDelete: Cascade)
+  date            DateTime      @db.Date
+  tourneeJourId   Int?
+  tourneeJour     TourneeJour?  @relation(fields: [tourneeJourId], references: [id], onDelete: SetNull)
+  chauffeurId     Int?
+  chauffeur       Chauffeur?    @relation(fields: [chauffeurId], references: [id], onDelete: SetNull)
+  type            String // MANQUANT, ERREUR_CLIENT, QUANTITE, ETIQUETAGE, TEMPERATURE, CAISSE, AUTRE
+  commentaire     String?
+  declarePar      String?
+  creeLe          DateTime      @default(now())
+  soldeeLe        DateTime? // soldée par un contrôle conforme en fin d'allotissement
+
+  @@index([etablissementId, soldeeLe])
+}
+
+model AllotControle {
+  id              Int           @id @default(autoincrement())
+  etablissementId Int
+  etablissement   Etablissement @relation(fields: [etablissementId], references: [id], onDelete: Cascade)
+  date            DateTime      @db.Date
+  conforme        Boolean
+  commentaire     String?
+  controlePar     String
+  creeLe          DateTime      @default(now())
+
+  @@index([date])
 }

@@ -1,5 +1,5 @@
 // Modules ouverts par un code de gestion (cochés par l'administrateur à la création du code)
-export const MODULE_CUISINE = { cle: "cuisine", libelle: "Cuisine centrale", detail: "commandes reçues, plan de production, menus, livraisons, tournées, chauffeurs et véhicules" };
+export const MODULE_CUISINE = { cle: "cuisine", libelle: "Cuisine centrale", detail: "commandes reçues, plan de production, menus, allotissement, livraisons, tournées, chauffeurs et véhicules" };
 
 export const MODULES_GESTION = [
   { cle: "effectifs", libelle: "Effectifs", detail: "saisie des effectifs par type de convive" },

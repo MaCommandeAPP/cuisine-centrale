@@ -61,6 +61,14 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
             <LienMenu href="/admin/chauffeurs" icone="chauffeurs">Chauffeurs</LienMenu>
             <LienMenu href="/admin/vehicules" icone="livraison">Véhicules</LienMenu>
           </GroupeMenu>}
+          {(d("production") || d("livraisons")) && <GroupeMenu id="gs-allotissement" titre="Allotissement" chemins={["/allotissement"]}>
+            <LienMenu href="/allotissement" icone="etageres" exact>Plan et vue 3D</LienMenu>
+            <LienMenu href="/allotissement/controle" icone="alerte">Contrôle de fin d&apos;allot</LienMenu>
+            <LienMenu href="/allotissement/ouverture" icone="etablissements">Nouvelle ouverture</LienMenu>
+            <LienMenu href="/allotissement/clients" icone="convives">Clients et agréments</LienMenu>
+            <LienMenu href="/allotissement/tournees" icone="tournees">Tournées et chauffeurs</LienMenu>
+            <LienMenu href="/allotissement/local" icone="parametres">Local et étagères</LienMenu>
+          </GroupeMenu>}
           {d("clients") && <GroupeMenu id="gs-clients" titre="Clients" ouvertParDefaut chemins={["/admin/etablissements"]}>
             <LienMenu href="/admin/etablissements" icone="etablissements">Établissements clients</LienMenu>
             <LienMenu href="/client" icone="client" nouvelOnglet>Site de commande des clients</LienMenu>

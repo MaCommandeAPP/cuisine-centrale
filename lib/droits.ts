@@ -8,8 +8,8 @@ export type Droit = "admin" | "direction" | DroitCuisine;
 export const DROITS: { cle: Droit; libelle: string; detail: string }[] = [
   { cle: "admin", libelle: "Administration complète", detail: "Accès à tout : paramètres, comptes, tous les codes de gestion" },
   { cle: "direction", libelle: "Direction de secteur", detail: "Crée et pilote les codes de gestion de son secteur, vise les envois" },
-  { cle: "production", libelle: "Production", detail: "Commandes reçues, menus, plans de production" },
-  { cle: "livraisons", libelle: "Livraisons", detail: "Plan de livraison, assistant, tournées, chauffeurs, véhicules" },
+  { cle: "production", libelle: "Production", detail: "Commandes reçues, menus, plans de production, allotissement" },
+  { cle: "livraisons", libelle: "Livraisons", detail: "Plan de livraison, assistant, tournées, chauffeurs, véhicules, allotissement" },
   { cle: "clients", libelle: "Clients", detail: "Établissements clients et accès au site de commande" },
   { cle: "referentiels", libelle: "Fiches et référentiels", detail: "Fiches recettes, produits, fournisseurs, types de convives" },
   { cle: "fournisseurs", libelle: "Commandes fournisseurs", detail: "Besoins, bons de commande, envoi (e-mail, EDI), réception" },

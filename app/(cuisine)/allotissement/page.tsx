@@ -17,7 +17,7 @@ const MESSAGES: Record<string, string> = {
 };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string; client?: string }> }) {
-  const u = await exigerDroit("production", "livraisons");
+  const u = await exigerDroit("allotissement");
   const sp = await searchParams;
   const l = await lireLocal();
   const [etat, clients, tournees, visibles, ctrl] = await Promise.all([etatAllot(), clientsAllot(l), tourneesAllot(), idsClientsVisibles(u), clientsAControler(l)]);

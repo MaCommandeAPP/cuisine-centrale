@@ -71,7 +71,7 @@ async function droitsAvecCodes(id: number, droits: string[]) {
   const sites = await db.siteGestion.findMany({ where: { actif: true, equipe: { some: { id } } }, select: { accesCuisineCentrale: true, modules: true } });
   const r = new Set(droits);
   for (const s of sites) {
-    if (s.accesCuisineCentrale) { for (const d of ["production", "livraisons", "clients", "referentiels", "fournisseurs"]) r.add(d); if (s.modules.includes("haccp")) r.add("haccp"); }
+    if (s.accesCuisineCentrale) { for (const d of ["production", "livraisons", "clients", "referentiels", "fournisseurs"]) r.add(d); if (s.modules.includes("haccp")) r.add("haccp"); if (s.modules.includes("allotissement")) r.add("allotissement"); }
     for (const d of ["referentiels", "fournisseurs"]) if (s.modules.includes(d)) r.add(d);
     if (!s.accesCuisineCentrale && s.modules.includes("haccp")) r.add("haccp_site"); // HACCP de ses sites, pas celui de la cuisine
   }
@@ -125,7 +125,9 @@ export async function exigerDroit(...droits: DroitCuisine[]): Promise<Utilisateu
   if (u.role === "GESTION") {
     // Code de gestion : la cuisine centrale donne tout ; sinon les modules Fiches et référentiels / Commandes fournisseurs cochés
     const site = await db.siteGestion.findFirst({ where: { utilisateurId: u.id, actif: true } });
-    if (site && (site.accesCuisineCentrale || (droits.length > 0 && droits.some((d) => site.modules.includes(d))))) return u;
+    // Allotissement : module à cocher sur le code (en plus de la cuisine centrale)
+    const allotSeul = droits.length > 0 && droits.every((d) => d === "allotissement");
+    if (site && allotSeul ? site.accesCuisineCentrale && site.modules.includes("allotissement") : site && (site.accesCuisineCentrale || (droits.length > 0 && droits.some((d) => site.modules.includes(d))))) return u;
     redirect(site ? `/gestion/${site.id}` : "/gestion/connexion");
   }
   if (u.role === "CUISINE" || u.role === "DIRECTEUR") {

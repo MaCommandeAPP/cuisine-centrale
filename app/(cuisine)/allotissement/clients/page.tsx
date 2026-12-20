@@ -9,7 +9,7 @@ import FiltreTableau from "@/components/FiltreTableau";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
-  const u = await exigerDroit("production", "livraisons");
+  const u = await exigerDroit("allotissement");
   const sp = await searchParams;
   const l = await lireLocal();
   const [clients, etat, visibles, ctrl] = await Promise.all([clientsAllot(l), etatAllot(), idsClientsVisibles(u), clientsAControler(l)]);

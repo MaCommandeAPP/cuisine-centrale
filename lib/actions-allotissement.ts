@@ -21,7 +21,7 @@ function rafraichir() {
 }
 
 /** Local, étagères et recalculs : communs à la cuisine centrale, comme les tournées et les véhicules. */
-const exigerGlobal = () => exigerDroit("production", "livraisons");
+const exigerGlobal = () => exigerDroit("allotissement");
 
 export async function enregistrerLocal(f: FormData) {
   const retour = "/allotissement/local";
@@ -66,7 +66,7 @@ export async function recalculerTout(f: FormData) {
 
 /** Agrément (berceaux / couverts) et option « à recontrôler » de chaque client visible. */
 export async function enregistrerClientsAllot(f: FormData) {
-  const u = await exigerDroit("production", "livraisons");
+  const u = await exigerDroit("allotissement");
   const visibles = await idsClientsVisibles(u);
   const ids = f.getAll("id").map(Number).filter((id) => id && (!visibles || visibles.has(id)));
   await db.$transaction(ids.map((id) => {
@@ -89,7 +89,7 @@ export async function enregistrerHeuresChargement(f: FormData) {
 
 export async function appliquerPlacement(f: FormData) {
   const retour = "/allotissement/ouverture";
-  const u = await exigerDroit("production", "livraisons");
+  const u = await exigerDroit("allotissement");
   const id = Number(txt(f, "clientId"));
   const visibles = await idsClientsVisibles(u);
   if (visibles && !visibles.has(id)) err(retour, "Client introuvable.");
@@ -109,7 +109,7 @@ export async function appliquerPlacement(f: FormData) {
 export async function demanderAvisIA(f: FormData) {
   const id = Number(txt(f, "clientId"));
   const retour = `/allotissement/ouverture?client=${id}`;
-  const u = await exigerDroit("production", "livraisons");
+  const u = await exigerDroit("allotissement");
   const visibles = await idsClientsVisibles(u);
   if (visibles && !visibles.has(id)) err("/allotissement/ouverture", "Client introuvable.");
   const r = await propositionPour(id);
@@ -144,7 +144,7 @@ export async function signalerNcChargement(f: FormData) {
 }
 
 export async function validerControle(f: FormData) {
-  const u = await exigerDroit("production", "livraisons");
+  const u = await exigerDroit("allotissement");
   const id = Number(txt(f, "etablissementId"));
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(txt(f, "date")) ? txt(f, "date") : aujourdhuiISO();
   const retour = `/allotissement/controle?date=${dateISO}`;

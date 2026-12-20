@@ -16,7 +16,7 @@ const TITRES = {
 };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ client?: string; erreur?: string; avis?: string }> }) {
-  const u = await exigerDroit("production", "livraisons");
+  const u = await exigerDroit("allotissement");
   const sp = await searchParams;
   const l = await lireLocal();
   const [clients, etat, visibles] = await Promise.all([clientsAllot(l), etatAllot(), idsClientsVisibles(u)]);

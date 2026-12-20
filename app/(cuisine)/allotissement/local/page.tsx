@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const LIGNES_OUVERTURES = 8;
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string }> }) {
-  await exigerDroit("production", "livraisons");
+  await exigerDroit("allotissement");
   const sp = await searchParams;
   const l = await lireLocal();
   const ouv = ouverturesDe(l);

@@ -54,6 +54,11 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
             <LienMenu href="/production" icone="production">Plan de production</LienMenu>
             <LienMenu href="/production/historique" icone="historique">Plans enregistrés</LienMenu>
           </GroupeMenu>}
+          {d("production") && <GroupeMenu id="gs-conditionnement" titre="Conditionnement" chemins={["/conditionnement"]}>
+            <LienMenu href="/conditionnement" icone="production" exact>Plan de conditionnement</LienMenu>
+            <LienMenu href="/conditionnement/regles" icone="analyse">Règles par grammage</LienMenu>
+            <LienMenu href="/conditionnement/formats" icone="parametres">Formats GN</LienMenu>
+          </GroupeMenu>}
           {d("livraisons") && <GroupeMenu id="gs-livraisons" titre="Livraisons" chemins={["/livraisons", "/admin/tournees", "/admin/chauffeurs", "/admin/vehicules"]}>
             <LienMenu href="/livraisons" icone="livraison" exact>Plan de livraison</LienMenu>
             <LienMenu href="/livraisons/assistant" icone="analyse">Assistant de tournées</LienMenu>

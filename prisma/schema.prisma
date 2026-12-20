@@ -1131,3 +1131,33 @@ model AllotControle {
 
   @@index([date])
 }
+
+// ─── Conditionnement de production en bacs gastronormes (GN) ───
+
+// Format GN (dimensions extérieures normalisées EN 631) et profondeurs utilisées par la cuisine
+model GnFormat {
+  id          Int       @id @default(autoincrement())
+  code        String    @unique // ex. « 1/9 »
+  longueur    Int // mm
+  largeur     Int // mm
+  profondeurs Int[]     @default([20, 40, 65, 100, 150, 200]) // mm
+  actif       Boolean   @default(true)
+  ordre       Int       @default(0)
+  regles      GnRegle[]
+}
+
+// Tranche de grammage d'une portion (fiche recette, selon le convive) → format GN, profondeur et portions par bac
+// composante vide : règle générale ; formatId vide : pas de bac GN (conditionnement individuel)
+model GnRegle {
+  id             Int       @id @default(autoincrement())
+  composante     String?
+  min            Int // grammes, inclus
+  max            Int? // grammes, exclu ; vide : sans limite
+  formatId       Int?
+  format         GnFormat? @relation(fields: [formatId], references: [id], onDelete: SetNull)
+  profondeur     Int?
+  portionsParBac Int? // vide : calculé d'après la contenance du bac
+  commentaire    String?
+
+  @@index([composante])
+}

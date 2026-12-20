@@ -40,6 +40,12 @@ export default async function MenuCuisine({ u, profil }: { u: UtilisateurConnect
         <LienMenu href="/production" icone="production">Plan de production</LienMenu>
         <LienMenu href="/production/historique" icone="historique">Plans enregistrés</LienMenu>
       </GroupeMenu>)}
+      {peut(u, "production") && (
+      <GroupeMenu id="conditionnement" titre="Conditionnement" chemins={["/conditionnement"]}>
+        <LienMenu href="/conditionnement" icone="production" exact>Plan de conditionnement</LienMenu>
+        <LienMenu href="/conditionnement/regles" icone="analyse">Règles par grammage</LienMenu>
+        <LienMenu href="/conditionnement/formats" icone="parametres">Formats GN</LienMenu>
+      </GroupeMenu>)}
       {peut(u, "livraisons") && (
       <GroupeMenu id="livraisons" titre="Livraisons" ouvertParDefaut chemins={["/livraisons", "/admin/tournees", "/admin/chauffeurs", "/admin/vehicules"]}>
         <LienMenu href="/livraisons" icone="livraison" exact>Plan de livraison</LienMenu>

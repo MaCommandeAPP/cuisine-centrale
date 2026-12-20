@@ -143,3 +143,5 @@ Attention : `npm run db:seed` remet les données de démonstration (et efface to
 **Données de mes gestions** (menu du profil, de la direction et de l'administration) : consultation de toutes les saisies des codes de gestion attribués, par onglet (effectifs, achats et EGalim, frais généraux, ventes, factures, personnel, stocks), **cumulées** avec une colonne par code, ou **code par code**, au mois ou en cumul depuis janvier. Pour saisir, on ouvre le code de gestion.
 
 Le menu d'un membre de l'équipe qui a des codes de gestion s'intitule « Mon profil » ; le module HACCP s'ouvre dans ce menu (plus d'écran séparé).
+
+L'onglet **HACCP** des « Données de mes gestions » donne, cumulés ou par code : relevés de températures (et hors limites), réceptions (et non conformes), lots enregistrés, cuissons et refroidissements, plats témoins, nettoyages, contrôles périodiques et non-conformités, avec le détail des non-conformités encore ouvertes, des températures hors limites, des réceptions, des cuissons et des contrôles. Les codes « cuisine centrale » partagent le HACCP de la cuisine (compté une fois).

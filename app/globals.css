@@ -1028,3 +1028,4 @@ body.menu-replie nav.menu .selecteur-site, body.menu-replie nav.menu .lien-conso
 .onglets a.onglet { border-bottom: 2px solid transparent; color: var(--texte-2); padding: 10px 14px; font-weight: 600; margin-bottom: -1px; text-decoration: none; white-space: nowrap; }
 .onglets a.onglet:hover { color: var(--texte); }
 .onglets a.onglet.actif { color: var(--primaire-fonce); border-bottom-color: var(--primaire); }
+.table-gestion tr.sous-ligne td:first-child { padding-left: 28px; color: var(--texte-2); }

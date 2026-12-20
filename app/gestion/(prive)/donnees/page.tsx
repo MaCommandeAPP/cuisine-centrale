@@ -15,10 +15,24 @@ export const dynamic = "force-dynamic";
 
 const ONGLETS = [
   { cle: "effectifs", titre: "Effectifs" }, { cle: "achats", titre: "Achats" }, { cle: "frais", titre: "Frais généraux" },
-  { cle: "ventes", titre: "Ventes" }, { cle: "factures", titre: "Factures" }, { cle: "personnel", titre: "Personnel" }, { cle: "stocks", titre: "Stocks" },
+  { cle: "ventes", titre: "Ventes" }, { cle: "factures", titre: "Factures" }, { cle: "personnel", titre: "Personnel" }, { cle: "stocks", titre: "Stocks" }, { cle: "haccp", titre: "HACCP" },
 ] as const;
 const n0 = (n: number) => n.toLocaleString("fr-FR");
 type Somme = Map<string, Map<number, number>>; // ligne -> site -> valeur
+
+// Tableau croisé dont l'ordre des lignes est imposé (indicateurs)
+function CroiseOrdonne({ m, sites, parSite }: { m: Map<string, Map<number, number>>; sites: { id: number; code: string }[]; parSite: boolean }) {
+  const t = (l: Map<number, number>) => [...l.values()].reduce((a, b) => a + b, 0);
+  return (
+    <div className="tableau"><table className="table-gestion">
+      <thead><tr><th>Indicateur</th>{parSite && sites.map((s) => <th key={s.id} className="n">{s.code}</th>)}<th className="n">{parSite ? "Cumul" : "Total"}</th></tr></thead>
+      <tbody>
+        {[...m.entries()].map(([nom, l]) => <tr key={nom} className={nom.startsWith("dont") ? "sous-ligne" : ""}><td>{nom}</td>{parSite && sites.map((s) => <td key={s.id} className="n">{l.get(s.id) ?? 0}</td>)}<td className="n"><strong>{t(l)}</strong></td></tr>)}
+        {!m.size && <tr><td colSpan={sites.length + 2} className="muted">Aucun enregistrement HACCP sur la période (total 0).</td></tr>}
+      </tbody>
+    </table></div>
+  );
+}
 
 // Données des codes de gestion attribués : chaque module, cumulé sur tous les codes ou code par code
 export default async function Page({ searchParams }: { searchParams: Promise<{ mois?: string; cumul?: string; code?: string; onglet?: string }> }) {
@@ -103,6 +117,65 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
       <div className="tableau"><table className="table-gestion"><thead><tr><th>Code</th><th>Nom</th><th>Poste</th><th>Contrat</th><th className="n">ETP</th><th className="n">Brut mensuel</th></tr></thead>
         <tbody>{salaries.map((x) => <tr key={x.id}><td><code>{tous.find((s) => s.id === x.siteId)?.code}</code></td><td>{x.nom}</td><td>{x.poste}</td><td>{x.contrat}</td><td className="n">{x.etp.toLocaleString("fr-FR")}</td><td className="n">{euros(x.salaireBrut)}</td></tr>)}
           {!salaries.length && <tr><td colSpan={6} className="muted">Aucun salarié.</td></tr>}</tbody></table></div>
+    </>;
+  } else if (onglet === "haccp") {
+    // Espace HACCP de chaque code : celui de la cuisine pour un code cuisine centrale, sinon celui du site
+    const infos = await db.siteGestion.findMany({ where: { id: { in: ids } }, select: { id: true, accesCuisineCentrale: true } });
+    const espaceDe = new Map<string, number>();
+    for (const s of sites) { const e = infos.find((i) => i.id === s.id)?.accesCuisineCentrale ? "cuisine" : String(s.id); if (!espaceDe.has(e)) espaceDe.set(e, s.id); }
+    const espaces = [...espaceDe.keys()];
+    const quand = { gte: debutMois(debut), lt: debutMois(moisSuivant(mois)) };
+    const [releves, receptions, lots, cuissons, temoins, nettoyages, ncPeriode, ncOuvertes, controles] = await Promise.all([
+      db.haccpReleve.findMany({ where: { le: quand, equipement: { espace: { in: espaces } } }, include: { equipement: true }, orderBy: { le: "desc" } }),
+      db.haccpReception.findMany({ where: { espace: { in: espaces }, le: quand }, include: { lots: true }, orderBy: { le: "desc" } }),
+      db.haccpLot.findMany({ where: { espace: { in: espaces }, creeLe: quand } }),
+      db.haccpCuisson.findMany({ where: { espace: { in: espaces }, date: quand }, orderBy: { le: "desc" } }),
+      db.haccpPlatTemoin.findMany({ where: { espace: { in: espaces }, date: quand } }),
+      db.haccpNettoyage.findMany({ where: { date: quand, tache: { espace: { in: espaces } } }, include: { tache: true } }),
+      db.haccpNonConformite.findMany({ where: { espace: { in: espaces }, le: quand }, orderBy: { le: "desc" } }),
+      db.haccpNonConformite.findMany({ where: { espace: { in: espaces }, statut: "OUVERTE" }, orderBy: { le: "desc" } }),
+      db.haccpControle.findMany({ where: { espace: { in: espaces }, date: quand }, orderBy: { date: "desc" } }),
+    ]);
+    const sid = (e: string) => espaceDe.get(e)!;
+    const codeDe = (e: string) => tous.find((s) => s.id === sid(e))?.code ?? e;
+    const ind: Somme = new Map(["1. Relevés de températures", "2. dont relevés hors limites", "3. Réceptions contrôlées", "4. dont réceptions non conformes", "5. Lots enregistrés (traçabilité)", "6. Cuissons et refroidissements", "7. dont cuissons non conformes", "8. Plats témoins", "9. Nettoyages réalisés", "10. Contrôles périodiques", "11. dont contrôles non conformes", "12. Non-conformités ouvertes sur la période", "13. Non-conformités encore ouvertes"].map((k) => [k, new Map<number, number>()]));
+    const compte = (l: string, e: string) => ajouter(ind, l, sid(e), 1);
+    for (const x of releves) { compte("1. Relevés de températures", x.equipement.espace); if (!x.conforme) compte("2. dont relevés hors limites", x.equipement.espace); }
+    for (const x of receptions) { compte("3. Réceptions contrôlées", x.espace); if (!x.conforme) compte("4. dont réceptions non conformes", x.espace); }
+    for (const x of lots) compte("5. Lots enregistrés (traçabilité)", x.espace);
+    for (const x of cuissons) { compte("6. Cuissons et refroidissements", x.espace); if (!x.conforme) compte("7. dont cuissons non conformes", x.espace); }
+    for (const x of temoins) compte("8. Plats témoins", x.espace);
+    for (const x of nettoyages.filter((n) => n.fait)) compte("9. Nettoyages réalisés", x.tache.espace);
+    for (const x of controles) { compte("10. Contrôles périodiques", x.espace); if (!x.conforme) compte("11. dont contrôles non conformes", x.espace); }
+    for (const x of ncPeriode) compte("12. Non-conformités ouvertes sur la période", x.espace);
+    for (const x of ncOuvertes) compte("13. Non-conformités encore ouvertes", x.espace);
+    const tri: Somme = new Map([...ind.entries()].sort((a, b) => parseInt(a[0]) - parseInt(b[0])).map(([k, v]) => [k.replace(/^\d+\.\s/, ""), v]));
+    const hors = releves.filter((r) => !r.conforme);
+    const lien = (e: string) => `/haccp/${e}`;
+    contenu = <>
+      <h3>Indicateurs HACCP</h3>
+      <CroiseOrdonne m={tri} sites={sites} parSite={parSite} />
+      <h3>Non-conformités encore ouvertes ({ncOuvertes.length})</h3>
+      <div className="tableau"><table className="table-gestion"><thead><tr><th>Date</th><th>Code</th><th>Catégorie</th><th>Description</th><th>Action</th><th>Responsable</th><th>Statut</th></tr></thead>
+        <tbody>{ncOuvertes.slice(0, 200).map((x) => <tr key={x.id}><td>{formatDate(x.le)}</td><td><code>{codeDe(x.espace)}</code></td><td>{x.categorie.toLowerCase().replace(/_/g, " ")}</td><td>{x.description}</td><td>{x.action ?? "—"}</td><td>{x.responsable ?? "—"}</td><td><span className={`badge ${x.statut === "OUVERTE" ? "rouge" : "orange"}`}>{x.statut.toLowerCase().replace(/_/g, " ")}</span></td></tr>)}
+          {!ncOuvertes.length && <tr><td colSpan={7} className="muted">Aucune non-conformité ouverte.</td></tr>}</tbody></table></div>
+      <h3>Températures hors limites ({hors.length})</h3>
+      <div className="tableau"><table className="table-gestion"><thead><tr><th>Date</th><th>Code</th><th>Enceinte</th><th className="n">T°</th><th>Limites</th><th>Action</th><th>Par</th></tr></thead>
+        <tbody>{hors.slice(0, 200).map((x) => <tr key={x.id}><td>{x.le.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })}</td><td><code>{codeDe(x.equipement.espace)}</code></td><td>{x.equipement.nom}</td><td className="n">{x.valeur.toLocaleString("fr-FR")} °C</td><td>{x.equipement.tMin ?? "…"} à {x.equipement.tMax ?? "…"} °C</td><td>{x.action ?? "—"}</td><td>{x.auteur}</td></tr>)}
+          {!hors.length && <tr><td colSpan={7} className="muted">Aucun relevé hors limites.</td></tr>}</tbody></table></div>
+      <h3>Réceptions ({receptions.length})</h3>
+      <div className="tableau"><table className="table-gestion"><thead><tr><th>Date</th><th>Code</th><th>Fournisseur</th><th>Bon de livraison</th><th className="n">T° camion</th><th className="n">Lots</th><th>Résultat</th></tr></thead>
+        <tbody>{receptions.slice(0, 200).map((x) => <tr key={x.id}><td>{formatDate(x.le)}</td><td><code>{codeDe(x.espace)}</code></td><td>{x.fournisseur}</td><td>{x.bonLivraison ?? "—"}</td><td className="n">{x.tCamion === null ? "—" : `${x.tCamion.toLocaleString("fr-FR")} °C`}</td><td className="n">{x.lots.length}</td><td><span className={`badge ${x.conforme ? "vert" : "rouge"}`}>{x.conforme ? "conforme" : "non conforme"}</span>{x.commentaire ? <span className="muted"> · {x.commentaire}</span> : null}</td></tr>)}
+          {!receptions.length && <tr><td colSpan={7} className="muted">Aucune réception sur la période.</td></tr>}</tbody></table></div>
+      <h3>Cuissons et refroidissements ({cuissons.length})</h3>
+      <div className="tableau"><table className="table-gestion"><thead><tr><th>Date</th><th>Code</th><th>Recette</th><th>Étape</th><th className="n">T° début</th><th className="n">T° fin</th><th>Résultat</th></tr></thead>
+        <tbody>{cuissons.slice(0, 200).map((x) => <tr key={x.id}><td>{formatDate(x.date)}</td><td><code>{codeDe(x.espace)}</code></td><td>{x.recetteNom}</td><td>{x.etape.toLowerCase()}</td><td className="n">{x.tDebut ?? "—"}</td><td className="n">{x.tFin ?? "—"}</td><td><span className={`badge ${x.conforme ? "vert" : "rouge"}`}>{x.conforme ? "conforme" : "non conforme"}</span></td></tr>)}
+          {!cuissons.length && <tr><td colSpan={7} className="muted">Aucun enregistrement sur la période.</td></tr>}</tbody></table></div>
+      <h3>Contrôles périodiques ({controles.length})</h3>
+      <div className="tableau"><table className="table-gestion"><thead><tr><th>Date</th><th>Code</th><th>Type</th><th>Libellé</th><th>Résultat</th><th>Prestataire</th><th>Prochain</th></tr></thead>
+        <tbody>{controles.map((x) => <tr key={x.id}><td>{formatDate(x.date)}</td><td><code>{codeDe(x.espace)}</code></td><td>{x.type.toLowerCase().replace(/_/g, " ")}</td><td>{x.libelle ?? "—"}</td><td><span className={`badge ${x.conforme ? "vert" : "rouge"}`}>{x.resultat ?? (x.conforme ? "conforme" : "non conforme")}</span></td><td>{x.prestataire ?? "—"}</td><td>{x.prochain ? formatDate(x.prochain) : "—"}</td></tr>)}
+          {!controles.length && <tr><td colSpan={7} className="muted">Aucun contrôle sur la période.</td></tr>}</tbody></table></div>
+      <p className="muted">Pour enregistrer ou corriger : {espaces.map((e, i) => <span key={e}>{i ? ", " : ""}<Link href={sid(e) ? `/gestion/${sid(e)}` : lien(e)}>ouvrir {codeDe(e)}</Link></span>)}.{espaces.length < sites.length ? " Les codes cuisine centrale partagent le HACCP de la cuisine (compté une fois)." : ""}</p>
     </>;
   } else {
     const analyses = await Promise.all(sites.map(async (s) => ({ s, a: await analyseSite(s.id, debut, mois) })));

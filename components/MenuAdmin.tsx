@@ -20,7 +20,7 @@ export default function MenuAdmin({ u }: { u: UtilisateurConnecte }) {
       </GroupeMenu>
       <GroupeMenu id="a-codes" titre="Codes de gestion" ouvertParDefaut chemins={["/admin/gestion"]}>
         <LienMenu href="/admin/gestion" icone="cle" exact>Codes et modules</LienMenu>
-        <LienMenu href="/gestion" icone="analyse">Analyse consolidée</LienMenu>
+        <LienMenu href="/gestion" icone="analyse" exact>Analyse consolidée</LienMenu>
         <LienMenu href="/gestion/donnees" icone="budget">Données des gestions</LienMenu>
         <LienMenu href="/admin/gestion/envois" icone="fournisseurs">Factures des sites</LienMenu>
         <LienMenu href="/admin/gestion/parametres" icone="pourcentage">Taux de charges et TVA</LienMenu>

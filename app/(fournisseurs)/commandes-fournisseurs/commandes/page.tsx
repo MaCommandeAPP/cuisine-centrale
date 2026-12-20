@@ -20,7 +20,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
     <>
       <div className="entete-page">
         <div><h2>Bons de commande</h2><p className="sous">Tous les bons de commande, du brouillon à la réception.</p></div>
-        <Link className="bouton second" href="/commandes-fournisseurs">← Tableau de bord</Link>
+        <div className="ligne" style={{ margin: 0 }}><Link className="bouton" href="/commandes-fournisseurs/catalogue">Catalogue de commande</Link><Link className="bouton second" href="/commandes-fournisseurs">← Tableau de bord</Link></div>
       </div>
       {sp.crees && <div className="ok">{sp.crees} bon(s) de commande créé(s) en brouillon : vérifiez-les puis envoyez-les.</div>}
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
@@ -41,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
           <tbody>
             {commandes.map((c) => (
               <tr key={c.id} data-texte={sansAccent(`${c.numero} ${c.fournisseur.nom} ${c.site?.nom ?? "cuisine centrale"} ${c.referenceFournisseur ?? ""}`)} data-filtre={c.statut}>
-                <td><Link href={`/commandes-fournisseurs/commandes/${c.id}`}>{c.numero}</Link>{c.origine === "BESOINS" && <span className="badge cyan">besoins</span>}</td>
+                <td><Link href={`/commandes-fournisseurs/commandes/${c.id}`}>{c.numero}</Link>{c.origine === "BESOINS" && <span className="badge cyan">besoins</span>}{c.origine === "CATALOGUE" && <span className="badge gris">catalogue</span>}</td>
                 <td>{c.fournisseur.nom}</td>
                 {tous && <td>{c.site?.nom ?? "Cuisine centrale"}</td>}
                 <td>{formatDate(c.creeLe)}</td>

@@ -19,7 +19,11 @@ export default async function Page() {
     <>
       <div className="entete-page">
         <div><h2>Mercuriale</h2><p className="sous">Prix du catalogue produits (fiches et référentiels), mis à jour à la réception des commandes. Les variations aident à repérer les hausses avant de commander.</p></div>
-        <Link className="bouton second" href="/admin/produits">Catalogue produits</Link>
+        <div className="ligne" style={{ margin: 0 }}>
+          <Link className="bouton" href="/commandes-fournisseurs/mercuriale/import">Importer un fichier Excel / CSV</Link>
+          <a className="bouton second" href="/commandes-fournisseurs/mercuriale/export">Exporter</a>
+          <Link className="bouton second" href="/admin/produits">Catalogue produits</Link>
+        </div>
       </div>
       <FiltreTableau cible="mercuriale" filtres={fournisseurs.map((f) => ({ valeur: `f${f.id}`, libelle: f.nom }))} placeholder="Rechercher un produit…" />
       <div className="carte" style={{ padding: 0 }}>

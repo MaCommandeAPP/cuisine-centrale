@@ -79,7 +79,7 @@ export async function accueilUtilisateur(u: { id: number; role: Role; droits: st
   if (u.role !== "CUISINE") return accueilDe(u.role);
   // Avec des codes de gestion attribués : la gestion de son premier site (lien vers la cuisine centrale dans le menu)
   const sites = await sitesAttribues(u);
-  if (sites.length) return sites.length > 1 ? "/gestion" : `/gestion/${sites[0].id}`;
+  if (sites.length) return "/gestion"; // profil : modules autorisés + synthèse de ses codes
   return aDroitCuisine(u.droits) ? "/" : "/compte";
 }
 

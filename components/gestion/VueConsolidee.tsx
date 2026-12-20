@@ -7,8 +7,12 @@ import Kpi from "@/components/gestion/Kpi";
 const e2 = (n: number | null) => (n === null ? "—" : euros(n, 2));
 
 // Analyse consolidée de plusieurs sites (administrateur : tous ; directeur : son secteur)
-export default async function VueConsolidee({ sites, mois, cumul, base, lienCodes }: { sites: SiteGestion[]; mois: string; cumul: boolean; base: string; lienCodes: string }) {
+export default async function VueConsolidee({ sites: tous, mois, cumul, base, lienCodes, code }: { sites: SiteGestion[]; mois: string; cumul: boolean; base: string; lienCodes: string; code?: number }) {
   const debut = cumul ? `${mois.slice(0, 4)}-01` : mois;
+  // Vue cumulée de tous les codes, ou code par code
+  const choisi = code ? tous.find((s) => s.id === code) : undefined;
+  const sites = choisi ? [choisi] : tous;
+  const q = (x: Record<string, string | number | undefined>) => "?" + Object.entries({ mois, cumul: cumul ? 1 : undefined, code: choisi?.id, ...x }).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${v}`).join("&");
   const lignes = await Promise.all(sites.map(async (s) => { const a = await analyseSite(s.id, debut, mois); return { s, a, al: alertes(a, s) }; }));
   const tot = lignes.reduce((t, { a }) => ({
     repas: t.repas + a.repas, ventes: t.ventes + a.ventesHT, denrees: t.denrees + a.denrees, personnel: t.personnel + a.personnel,
@@ -20,20 +24,26 @@ export default async function VueConsolidee({ sites, mois, cumul, base, lienCode
   const periode = cumul ? `janvier à ${libelleMois(mois).toLowerCase()}` : libelleMois(mois);
   return (
     <>
-        <h2>Analyse consolidée · {periode}</h2>
-        <p className="sous">{sites.length} site(s) en gestion actifs. Cliquez sur un site pour entrer dans sa gestion.</p>
+        <h2>{choisi ? `${choisi.code} · ${choisi.nom}` : "Analyse consolidée"} · {periode}</h2>
+        <p className="sous">{choisi ? "Indicateurs de ce code de gestion seul." : `${tous.length} code(s) de gestion cumulés.`} Cliquez sur un site pour entrer dans sa gestion.</p>
+        {tous.length > 1 && (
+          <div className="puces choix-codes" role="tablist" aria-label="Vue cumulée ou code par code">
+            <Link className={`bouton ${choisi ? "second" : ""}`} href={`${base}${q({ code: undefined })}`}>Tous mes codes (cumulé)</Link>
+            {tous.map((s) => <Link key={s.id} className={`bouton ${choisi?.id === s.id ? "" : "second"}`} href={`${base}${q({ code: s.id })}`} title={s.nom}>{s.code}</Link>)}
+          </div>
+        )}
         <div className="ligne">
-          <SelecteurMois mois={mois} base={base} extra={cumul ? "&cumul=1" : ""} />
-          <div className="puces"><Link className={`bouton ${cumul ? "second" : ""}`} href={`${base}?mois=${mois}`}>Mois</Link><Link className={`bouton ${cumul ? "" : "second"}`} href={`${base}?mois=${mois}&cumul=1`}>Cumul depuis janvier</Link></div>
+          <SelecteurMois mois={mois} base={base} extra={`${cumul ? "&cumul=1" : ""}${choisi ? `&code=${choisi.id}` : ""}`} />
+          <div className="puces"><Link className={`bouton ${cumul ? "second" : ""}`} href={`${base}${q({ cumul: undefined })}`}>Mois</Link><Link className={`bouton ${cumul ? "" : "second"}`} href={`${base}${q({ cumul: 1 })}`}>Cumul depuis janvier</Link></div>
         </div>
         <div className="gs-kpis">
           <Kpi titre="Repas servis" valeur={tot.repas.toLocaleString("fr-FR")} detail={`${tot.etp.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ETP en moyenne`} />
           <Kpi titre="Chiffre d'affaires HT" valeur={euros(tot.ventes)} />
-          <Kpi titre="Coût de revient moyen" valeur={e2(parRepas(cout))} detail="par repas, tous sites" />
+          <Kpi titre="Coût de revient moyen" valeur={e2(parRepas(cout))} detail={choisi ? "par repas" : "par repas, tous sites"} />
           <Kpi titre="Denrées par repas" valeur={e2(parRepas(tot.denrees))} />
           <Kpi titre="Masse salariale chargée" valeur={euros(tot.personnel)} detail={`${pct(tot.ventes ? (tot.personnel / tot.ventes) * 100 : null)} du CA`} />
           <Kpi titre="Frais généraux" valeur={euros(tot.frais)} detail={`${e2(parRepas(tot.frais))} par repas`} />
-          <Kpi titre="Résultat consolidé" valeur={euros(tot.ventes - cout)} ton={tot.repas ? (tot.ventes - cout < 0 ? "alerte" : "bon") : undefined} />
+          <Kpi titre={choisi ? "Résultat" : "Résultat consolidé"} valeur={euros(tot.ventes - cout)} ton={tot.repas ? (tot.ventes - cout < 0 ? "alerte" : "bon") : undefined} />
           <Kpi titre="EGalim consolidé" valeur={pct(tot.achats ? (tot.durable / tot.achats) * 100 : null)} detail={`dont bio ${pct(tot.achats ? (tot.bio / tot.achats) * 100 : null)} · objectifs ${OBJECTIFS_EGALIM.durable} % / ${OBJECTIFS_EGALIM.bio} %`} />
         </div>
         <div className="tableau"><table className="table-gestion table-consolidee">

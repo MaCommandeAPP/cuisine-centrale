@@ -7,7 +7,7 @@ import BadgesModules from "@/components/BadgesModules";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ mois?: string; cumul?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ mois?: string; cumul?: string; code?: string }> }) {
   const u = await exigerRole("DIRECTEUR");
   const sp = await searchParams;
   const mois = moisValide(sp.mois);
@@ -28,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
         ))}
         <Link href="/direction/codes" className="carte carte-site carte-ajout"><strong>+ Nouveau code de gestion</strong><span className="muted">Ouvrir un nouveau site dans votre secteur</span></Link>
       </div>
-      <VueConsolidee sites={sites} mois={mois} cumul={sp.cumul === "1"} base="/direction" lienCodes="/direction/codes" />
+      <VueConsolidee sites={sites} mois={mois} cumul={sp.cumul === "1"} base="/direction" lienCodes="/direction/codes" code={Number(sp.code) || undefined} />
     </div>
   );
 }

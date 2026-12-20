@@ -72,6 +72,7 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
           </GroupeMenu>}
           {d("fournisseurs") && <GroupeMenu id="gs-fournisseurs" titre="Commandes fournisseurs" ouvertParDefaut chemins={["/commandes-fournisseurs"]}>
         <LienMenu href="/commandes-fournisseurs" icone="panier" exact>Tableau de bord achats</LienMenu>
+        <LienMenu href="/commandes-fournisseurs/catalogue" icone="produits">Catalogue de commande</LienMenu>
         <LienMenu href="/commandes-fournisseurs/besoins" icone="analyse">Besoins et propositions</LienMenu>
         <LienMenu href="/commandes-fournisseurs/commandes" icone="commandes">Bons de commande</LienMenu>
         <LienMenu href="/commandes-fournisseurs/mercuriale" icone="euro">Mercuriale</LienMenu>
@@ -89,6 +90,7 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
       {!cuisine && !directeur && d("fournisseurs") && m("fournisseurs") && (
         <GroupeMenu id="gs-fournisseurs" titre="Commandes fournisseurs" ouvertParDefaut chemins={["/commandes-fournisseurs"]}>
         <LienMenu href="/commandes-fournisseurs" icone="panier" exact>Tableau de bord achats</LienMenu>
+        <LienMenu href="/commandes-fournisseurs/catalogue" icone="produits">Catalogue de commande</LienMenu>
         <LienMenu href="/commandes-fournisseurs/commandes" icone="commandes">Bons de commande</LienMenu>
         <LienMenu href="/commandes-fournisseurs/mercuriale" icone="euro">Mercuriale</LienMenu>
       </GroupeMenu>)}

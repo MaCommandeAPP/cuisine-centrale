@@ -53,6 +53,13 @@ export default function Ergonomie() {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const champ = useRef<HTMLInputElement>(null);
+  const voulu = useRef("");
+  // Next.js réécrit le titre après la navigation : on remet celui du profil / de la gestion
+  useEffect(() => {
+    const o = new MutationObserver(() => { if (voulu.current && document.title !== voulu.current) document.title = voulu.current; });
+    o.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => o.disconnect();
+  }, []);
 
   // Repère les pages du menu et la page courante à chaque navigation
   useEffect(() => {
@@ -61,8 +68,9 @@ export default function Ergonomie() {
       const contexte = document.querySelector("[data-contexte]")?.getAttribute("data-contexte");
       if (contexte) {
         const page = document.querySelector("nav.menu a.lien.actif")?.textContent?.trim() || document.querySelector("main h1, main h2")?.textContent?.trim();
-        document.title = page ? `${page} · ${contexte}` : contexte;
-      }
+        voulu.current = page ? `${page} · ${contexte}` : contexte;
+        document.title = voulu.current;
+      } else voulu.current = "";
       const nav = document.querySelector("nav.menu");
       setActif(!!nav);
       document.body.classList.toggle("avec-barre", !!nav);

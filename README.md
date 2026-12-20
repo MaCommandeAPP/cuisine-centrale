@@ -130,3 +130,12 @@ Administration › Réglages › **Vider la base** : tapez `VIDER` puis validez.
 En ligne de commande, dans le dossier de l'application : `npm run db:vider` (demande de taper VIDER). Sauvegarde préalable possible : `pg_dump cuisine > sauvegarde.sql`.
 
 Attention : `npm run db:seed` remet les données de démonstration (et efface tout).
+
+## Commandes fournisseurs : catalogue et import de mercuriale
+
+- **Catalogue de commande** (Commandes fournisseurs › Catalogue de commande) : recherche (nom, référence, EAN, famille, origine), filtres par fournisseur, famille (en un clic), label, « sans allergène », stock sous le minimum et « seulement mon panier », tri par nom / prix / fournisseur. Les quantités se saisissent en conditionnements ; le panier montre le total par fournisseur, la date de livraison et le franco restant. « Préparer » crée un bon de commande brouillon par fournisseur (ou complète le brouillon déjà ouvert chez lui).
+- **Import de mercuriale** (Mercuriale › Importer un fichier Excel / CSV) : fichier .xlsx ou .csv du fournisseur (ligne de titre acceptée au-dessus des en-têtes). Les colonnes sont reconnues automatiquement (désignation, référence, EAN, prix HT du colis ou prix au kg / L, conditionnement, fournisseur, famille, TVA, origine) et peuvent être corrigées. L'aperçu montre pour chaque ligne : prix mis à jour (avec la variation), inchangé, nouveau produit ou ignorée (et pourquoi). Rien n'est modifié avant de cliquer sur « Importer ». Chaque prix importé est historisé dans la mercuriale. « Exporter » donne le catalogue actuel au format CSV, utilisable comme modèle.
+
+## Profil d'un membre de l'équipe (directeur de cuisine centrale, chef gérant…)
+
+« Mon profil » ouvre une page avec, à gauche, les modules autorisés à la création du compte (production, livraisons, clients, fiches, commandes fournisseurs, HACCP) et la liste de ses codes de gestion ; au centre, la synthèse de ses codes, au choix **cumulée** (tous mes codes) ou **code par code**, au mois ou en cumul depuis janvier. Le choix code par code existe aussi dans la vue consolidée de l'administrateur et de la direction.

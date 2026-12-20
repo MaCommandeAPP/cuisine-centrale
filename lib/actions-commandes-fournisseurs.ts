@@ -255,3 +255,39 @@ export async function receptionnerCommande(f: FormData) {
   redirect(`${retour}?recu=1`);
 }
 
+
+// Catalogue de commande : les quantités saisies (en conditionnements) sont ajoutées aux brouillons, un par fournisseur
+export async function commanderDepuisCatalogue(f: FormData) {
+  const { siteId, auteur } = await contexte();
+  const quantites = [...f.entries()].filter(([k]) => k.startsWith("q_")).map(([k, v]) => ({ id: Number(k.slice(2)), q: Number(String(v).replace(",", ".")) })).filter((x) => x.id && x.q > 0);
+  if (!quantites.length) err(`${B}/catalogue`, "Saisissez au moins une quantité.");
+  const produits = await db.produit.findMany({ where: { id: { in: quantites.map((x) => x.id) } }, include: { fournisseur: true } });
+  const parFournisseur = new Map<number, { q: number; p: (typeof produits)[number] }[]>();
+  for (const { id, q } of quantites) {
+    const p = produits.find((x) => x.id === id);
+    if (!p?.fournisseurId) continue;
+    parFournisseur.set(p.fournisseurId, [...(parFournisseur.get(p.fournisseurId) ?? []), { q, p }]);
+  }
+  if (!parFournisseur.size) err(`${B}/catalogue`, "Ces produits n'ont pas de fournisseur (fiche produit).");
+  const ids: number[] = [];
+  for (const [fournisseurId, lignes] of parFournisseur) {
+    const fournisseur = lignes[0].p.fournisseur!;
+    // Un brouillon déjà ouvert chez ce fournisseur est complété plutôt que d'en créer un second
+    let c = await db.commandeFournisseur.findFirst({ where: { fournisseurId, siteId, statut: "BROUILLON" }, orderBy: { id: "desc" }, include: { lignes: true } });
+    if (!c) c = await db.commandeFournisseur.create({
+      data: { numero: await nouveauNumero(), fournisseurId, siteId, origine: "CATALOGUE", dateLivraison: premiereLivraison(fournisseur), modeEnvoi: fournisseur.modeEnvoi, fraisPort: 0, creePar: auteur },
+      include: { lignes: true },
+    });
+    for (const { q, p } of lignes) {
+      const existe = c.lignes.find((l) => l.produitId === p.id);
+      if (existe) await db.ligneCommandeFournisseur.update({ where: { id: existe.id }, data: { quantite: existe.quantite + q } });
+      else await db.ligneCommandeFournisseur.create({ data: { commandeId: c.id, produitId: p.id, quantite: q, prixCond: p.prixCond } });
+    }
+    // Frais de port si le franco n'est pas atteint
+    const total = (await db.ligneCommandeFournisseur.findMany({ where: { commandeId: c.id } })).reduce((t, l) => t + l.quantite * l.prixCond, 0);
+    await db.commandeFournisseur.update({ where: { id: c.id }, data: { fraisPort: fournisseur.franco && total < fournisseur.franco ? fournisseur.fraisPort : 0 } });
+    ids.push(c.id);
+  }
+  revalidatePath(B);
+  redirect(ids.length === 1 ? `${B}/commandes/${ids[0]}?ok=1` : `${B}/commandes?crees=${ids.length}`);
+}

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import OublierGestion from "@/components/OublierGestion";
-import { aDroitCuisine } from "@/lib/droits";
+import { aDroitCuisine, libelleFonction } from "@/lib/droits";
+import MenuCuisine from "@/components/MenuCuisine";
 import { exigerRole, sitesAttribues } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { deconnexion } from "@/lib/actions-auth";
@@ -11,35 +12,34 @@ import VueConsolidee from "@/components/gestion/VueConsolidee";
 export const dynamic = "force-dynamic";
 
 // Vue consolidée de l'administrateur : tous les codes de gestion côte à côte
-export default async function Page({ searchParams }: { searchParams: Promise<{ mois?: string; cumul?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ mois?: string; cumul?: string; code?: string }> }) {
   const u = await exigerRole("ADMIN", "GESTION", "DIRECTEUR", "CUISINE");
   if (u.role === "DIRECTEUR") redirect("/direction");
   if (u.role === "CUISINE") {
+    // Profil d'un membre de l'équipe : ses modules autorisés (menu de gauche) et la synthèse de ses codes de gestion
     const mesSites = await sitesAttribues(u);
-    if (mesSites.length <= 1) redirect(mesSites[0] ? `/gestion/${mesSites[0].id}` : "/");
+    if (!mesSites.length) redirect("/");
+    const sp = await searchParams;
     const details = await db.siteGestion.findMany({ where: { id: { in: mesSites.map((x) => x.id) } }, orderBy: { code: "asc" } });
     return (
-      <div className="gs-consolide" data-contexte={`${u.nom} · Mes établissements`}>
+      <div className="app" data-contexte={`${u.nom} · Mon profil`}>
         <OublierGestion />
-        <header className="gs-barre">
-          <div className="marque"><div className="logo gs-logo">€</div><div><strong>Mes établissements</strong><span>{u.nom}</span></div></div>
-          <div className="ligne" style={{ margin: 0 }}>
-            {aDroitCuisine(u.droits) && <Link href="/">Cuisine centrale</Link>}
-            <Link href="/compte">Mon compte</Link>
-            <form action={deconnexion}><button className="lien-bouton">Se déconnecter</button></form>
+        <MenuCuisine u={u} profil />
+        <main>
+          <div className="entete-page">
+            <div><h2>Mon profil · {u.nom}</h2><p className="sous">{libelleFonction(u.fonction) ?? "Équipe"} · modules autorisés dans le menu de gauche. Choisissez un code de gestion pour l&apos;ouvrir, ou suivez-les ensemble ci-dessous.</p></div>
           </div>
-        </header>
-        <main className="gs-contenu">
-          <h2>Choisissez un établissement</h2>
           <div className="grille-sites">
             {details.map((x) => (
               <Link key={x.id} href={`/gestion/${x.id}`} className="carte carte-site">
                 <span className="code-gestion grand">{x.code}</span>
                 <strong>{x.nom}</strong>
                 <span className="muted">{x.type}{x.responsable ? ` · ${x.responsable}` : ""}</span>
+                <span className="lien-ouvrir">Ouvrir la gestion →</span>
               </Link>
             ))}
           </div>
+          <VueConsolidee sites={details} mois={moisValide(sp.mois)} cumul={sp.cumul === "1"} base="/gestion" lienCodes="/gestion" code={Number(sp.code) || undefined} />
         </main>
       </div>
     );
@@ -65,7 +65,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
         </div>
       </header>
       <main className="gs-contenu">
-        <VueConsolidee sites={sites} mois={mois} cumul={cumul} base="/gestion" lienCodes="/admin/gestion" />
+        <VueConsolidee sites={sites} mois={mois} cumul={cumul} base="/gestion" lienCodes="/admin/gestion" code={Number(sp.code) || undefined} />
       </main>
     </div>
   );

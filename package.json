@@ -21,6 +21,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
     "@prisma/client": "^6.19.3",
+    "exceljs": "^4.4.0",
     "leaflet": "1.9",
     "next": "^15.5.31",
     "nodemailer": "^6.10.1",

@@ -34,6 +34,7 @@ export default async function Page() {
         </div>
         <div className="ligne">
           {cuisine && <Link className="bouton" href="/commandes-fournisseurs/besoins">Calculer les besoins</Link>}
+          <Link className="bouton" href="/commandes-fournisseurs/catalogue">Commander dans le catalogue</Link>
           <Link className="bouton second" href="/commandes-fournisseurs/commandes#nouveau">+ Bon de commande</Link>
         </div>
       </div>

@@ -3,7 +3,7 @@ import MemoEspace from "./MemoEspace";
 import LienMenu from "@/components/LienMenu";
 import GroupeMenu from "@/components/GroupeMenu";
 import { deconnexion } from "@/lib/actions-auth";
-import { peut, type UtilisateurConnecte } from "@/lib/auth";
+import { peut, sitesAttribues, type UtilisateurConnecte } from "@/lib/auth";
 import { libelleFonction } from "@/lib/droits";
 import { db } from "@/lib/db";
 import MenuGestion from "@/components/MenuGestion";
@@ -12,18 +12,24 @@ import { gestionActive } from "@/lib/contexte";
 const LIBELLE_ROLE = { ADMIN: "Administrateur", CUISINE: "Cuisine centrale", ETABLISSEMENT: "Établissement", CHAUFFEUR: "Chauffeur", GESTION: "Code de gestion", DIRECTEUR: "Directeur" };
 
 // Menu latéral du module « Cuisine centrale »
-export default async function MenuCuisine({ u }: { u: UtilisateurConnecte }) {
-  const site = await gestionActive(u);
+export default async function MenuCuisine({ u, profil }: { u: UtilisateurConnecte; profil?: boolean }) {
+  const site = profil ? null : await gestionActive(u);
   // Un code de gestion garde son propre menu, où la cuisine centrale est intégrée
   if (site) return <MenuGestion u={u} site={site} />;
   const param = await db.parametres.findUnique({ where: { id: 1 } });
+  const mesCodes = u.role === "CUISINE" ? await sitesAttribues(u) : [];
   return (
     <nav className="menu" data-contexte={`${u.nom} · ${param?.nomCuisine ?? "Cuisine centrale"}`}>
       <MemoEspace espace="cuisine" />
       <div className="marque"><div className="logo">CC</div><div><strong>{param?.nomCuisine ?? "Cuisine centrale"}</strong><span>{u.nom} · {libelleFonction(u.fonction) ?? LIBELLE_ROLE[u.role]}</span></div></div>
       {u.role === "ADMIN" && <a href="/profil" className="retour-admin">← Administration</a>}
       {u.role === "DIRECTEUR" && <Link href="/direction" className="retour-admin">← Direction</Link>}
-      <LienMenu href="/" icone="accueil" exact>Tableau de bord</LienMenu>
+      {mesCodes.length > 0 && <LienMenu href="/gestion" icone="analyse" exact>Mon profil · synthèse</LienMenu>}
+      {mesCodes.length > 0 && (
+      <GroupeMenu id="mes-codes" titre={`Mes codes de gestion (${mesCodes.length})`} ouvertParDefaut chemins={["/gestion/"]}>
+        {mesCodes.map((s) => <LienMenu key={s.id} href={`/gestion/${s.id}`} icone="cle">{s.code} · {s.nom}</LienMenu>)}
+      </GroupeMenu>)}
+      {peut(u, "production") && <LienMenu href="/" icone="accueil" exact>Tableau de bord cuisine</LienMenu>}
       {peut(u, "production") && (
       <GroupeMenu id="production" titre="Production" ouvertParDefaut chemins={["/commandes", "/production", "/admin/menus"]}>
         <LienMenu href="/commandes" icone="commandes">Commandes reçues</LienMenu>
@@ -55,6 +61,7 @@ export default async function MenuCuisine({ u }: { u: UtilisateurConnecte }) {
       {peut(u, "fournisseurs") && (
       <GroupeMenu id="fournisseurs" titre="Commandes fournisseurs" ouvertParDefaut chemins={["/commandes-fournisseurs"]}>
         <LienMenu href="/commandes-fournisseurs" icone="panier" exact>Tableau de bord achats</LienMenu>
+        <LienMenu href="/commandes-fournisseurs/catalogue" icone="produits">Catalogue de commande</LienMenu>
         <LienMenu href="/commandes-fournisseurs/besoins" icone="analyse">Besoins et propositions</LienMenu>
         <LienMenu href="/commandes-fournisseurs/commandes" icone="commandes">Bons de commande</LienMenu>
         <LienMenu href="/commandes-fournisseurs/mercuriale" icone="euro">Mercuriale</LienMenu>

@@ -15,7 +15,7 @@ export async function carteIdEtablissement(etab: { carteId: number | null }) {
 
 /** Cuisine : tous les menus. Code de gestion : les menus attribués à son site (tous s'il a le module cuisine). */
 export async function droitsMenus(u: UtilisateurConnecte) {
-  if (u.role === "ADMIN" || u.role === "CUISINE") return { tous: true, gerer: true, siteId: null as number | null };
+  if (u.role === "ADMIN" || ((u.role === "CUISINE" || u.role === "DIRECTEUR") && u.droits.includes("production"))) return { tous: true, gerer: true, siteId: null as number | null };
   if (u.role === "GESTION") {
     const site = await db.siteGestion.findUnique({ where: { utilisateurId: u.id } });
     if (site?.accesCuisineCentrale) return { tous: true, gerer: true, siteId: site.id };

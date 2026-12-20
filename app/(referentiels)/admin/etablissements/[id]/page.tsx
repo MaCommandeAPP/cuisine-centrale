@@ -1,4 +1,4 @@
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { enregistrerEtablissement, ajouterAccesEmail, retirerAccesEmail, regenererLien } from "@/lib/actions";
 import { lienAcces, urlBase, smtpConfigure } from "@/lib/acces";
@@ -8,7 +8,7 @@ import { JOURS, TYPES_ETABLISSEMENT } from "@/lib/constantes";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cree?: string; acces?: string; nouveauLien?: string }> }) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("clients");
   const { id } = await params;
   const sp = await searchParams;
   const e = id === "nouveau" ? null : await db.etablissement.findUnique({ where: { id: Number(id) }, include: { services: true, convives: true, acces: { orderBy: { email: "asc" } } } });

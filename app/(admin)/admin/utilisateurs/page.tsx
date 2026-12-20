@@ -1,55 +1,87 @@
 import { db } from "@/lib/db";
 import { exigerRole } from "@/lib/auth";
-import { enregistrerUtilisateur } from "@/lib/actions-auth";
+import { genererInvitation } from "@/lib/actions-auth";
+import { urlBase, smtpConfigure } from "@/lib/acces";
 import { formatDateHeure } from "@/lib/dates";
 import { MODULE_CUISINE, MODULES_GESTION } from "@/lib/modules";
+import { DROITS, FONCTIONS, libelleFonction } from "@/lib/droits";
+import FormUtilisateur from "@/components/FormUtilisateur";
+import FiltreTableau from "@/components/FiltreTableau";
+import BoutonCopier from "@/components/BoutonCopier";
 
 export const dynamic = "force-dynamic";
 
-const ROLES = [["ADMIN", "Administrateur (tout)"], ["DIRECTEUR", "Directeur de secteur (crée et pilote ses codes de gestion)"], ["CUISINE", "Équipe cuisine (module cuisine centrale)"]];
-const MODULES = [MODULE_CUISINE, ...MODULES_GESTION];
+const MODULES = [MODULE_CUISINE, ...MODULES_GESTION].map((m) => ({ cle: m.cle, libelle: m.libelle }));
+const sansAccent = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
+const LIB_ROLE: Record<string, string> = { ADMIN: "Administrateur", DIRECTEUR: "Directeur", CUISINE: "Cuisine centrale" };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string; ok?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string; ok?: string; invitation?: string; pour?: string; envoye?: string }> }) {
   const moi = await exigerRole("ADMIN");
-  const { erreur, ok } = await searchParams;
+  const { erreur, ok, invitation, pour, envoye } = await searchParams;
   const [utilisateurs, nbClients] = await Promise.all([
-    db.utilisateur.findMany({ where: { role: { not: "ETABLISSEMENT" } }, orderBy: [{ role: "asc" }, { nom: "asc" }] }),
+    db.utilisateur.findMany({
+      where: { role: { in: ["ADMIN", "DIRECTEUR", "CUISINE"] } }, orderBy: [{ actif: "desc" }, { nom: "asc" }],
+      include: { invitations: { where: { utiliseLe: null, expireLe: { gt: new Date() } }, orderBy: { creeLe: "desc" }, take: 1 } },
+    }),
     db.utilisateur.count({ where: { role: "ETABLISSEMENT" } }),
   ]);
-  const champs = (u?: (typeof utilisateurs)[number]) => (
-    <>
-      <input type="hidden" name="id" value={u?.id ?? 0} />
-      <label className="champ">Nom<input name="nom" defaultValue={u?.nom} required /></label>
-      <label className="champ">E-mail<input name="email" type="email" defaultValue={u?.email} required /></label>
-      <label className="champ">Rôle<select name="role" defaultValue={u?.role ?? "CUISINE"}>{ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-      <label className="champ">{u ? "Nouveau mot de passe (facultatif)" : "Mot de passe provisoire"}<input name="motDePasse" type="password" minLength={10} required={!u} autoComplete="new-password" /></label>
-      <details className="droits-directeur" open={u?.role === "DIRECTEUR"}>
-        <summary>Directeur : secteur et modules qu&apos;il peut ouvrir</summary>
-        <label className="champ">Secteur<input name="secteur" defaultValue={u?.secteur ?? ""} placeholder="ex. Rhône Nord" /></label>
-        <fieldset className="coches"><legend>Modules que le directeur peut ouvrir sur ses codes de gestion</legend>
-          {MODULES.map((m) => <label key={m.cle} className="coche"><input type="checkbox" name="modulesAutorises" value={m.cle} defaultChecked={u ? u.modulesAutorises.includes(m.cle) : !["cuisine", "haccp"].includes(m.cle)} /> {m.libelle}</label>)}
-        </fieldset>
-      </details>
-    </>
-  );
+  const base = await urlBase();
+  const smtp = smtpConfigure();
+  const lien = invitation ? `${base}/invitation/${invitation}` : null;
+  const filtres = [...FONCTIONS.filter((f) => utilisateurs.some((u) => u.fonction === f.cle)).map((f) => ({ valeur: f.cle, libelle: f.libelle })), { valeur: "attente", libelle: "Non activés" }, { valeur: "inactif", libelle: "Désactivés" }];
   return (
     <>
       <h2>Utilisateurs</h2>
-      <p className="sous">Comptes de l'équipe (administrateurs, directeurs de secteur et cuisine), avec mot de passe. Un directeur se connecte sur la page principale et arrive dans son espace Direction, où il crée les codes de gestion de son secteur. Les clients se connectent par le lien de leur établissement : leurs adresses se gèrent sur la fiche de chaque établissement ({nbClients} personne(s) côté clients se sont déjà connectées).</p>
+      <p className="sous">Comptes de l&apos;équipe. Choisissez la fonction (Directeur de secteur, Chef de secteur, Directeur de cuisine centrale, Chef de cuisine, Chef gérant, Chargé de clientèle…) puis cochez ce à quoi elle donne droit. Laissez le mot de passe vide pour obtenir un lien de connexion à remettre à la personne. Les clients se connectent par le lien de leur établissement ({nbClients} personne(s) côté clients).</p>
       {erreur && <div className="erreur">{erreur}</div>}
       {ok && <div className="ok">Compte enregistré.</div>}
-      <form action={enregistrerUtilisateur} className="carte"><h3 style={{ marginTop: 0 }}>Nouveau compte</h3><div className="ligne">{champs()}<button>Créer</button></div></form>
-      <h3>Comptes existants ({utilisateurs.length})</h3>
-      {utilisateurs.map((u) => (
-        <form key={u.id} action={enregistrerUtilisateur} className="carte" style={{ opacity: u.actif ? 1 : 0.6 }}>
-          <div className="ligne">
-            {champs(u)}
-            {u.id !== moi.id && <label className="champ">Actif<input type="checkbox" name="actif" defaultChecked={u.actif} /></label>}
-            <button className="second">Enregistrer</button>
-          </div>
-          <span className="muted">Dernière connexion : {u.derniereConnexion ? formatDateHeure(u.derniereConnexion) : "jamais"}</span>
-        </form>
-      ))}
+      <details className="carte" open={!utilisateurs.length || Boolean(erreur)}>
+        <summary><strong>+ Nouveau compte</strong></summary>
+        <div style={{ marginTop: 12 }}><FormUtilisateur modules={MODULES} smtp={smtp} /></div>
+      </details>
+      <h3>Comptes ({utilisateurs.length})</h3>
+      <FiltreTableau cible="liste-utilisateurs" filtres={filtres} placeholder="Rechercher un nom, une adresse, une fonction…" />
+      <div id="liste-utilisateurs">
+        {utilisateurs.map((u) => {
+          const fonction = libelleFonction(u.fonction) ?? LIB_ROLE[u.role];
+          const enAttente = !u.motDePasse;
+          const inv = u.invitations[0];
+          const ouvert = pour === String(u.id);
+          return (
+            <div key={u.id} id={`compte-${u.id}`} className="carte compte" style={{ opacity: u.actif ? 1 : 0.6 }}
+              data-texte={sansAccent(`${u.nom} ${u.email} ${fonction} ${u.secteur ?? ""}`)}
+              data-filtre={[u.fonction ?? "", enAttente ? "attente" : "", u.actif ? "" : "inactif"].filter(Boolean).join(" ")}>
+              <div className="compte-entete">
+                <div>
+                  <strong>{u.nom}</strong> <span className="badge">{fonction}</span>
+                  {enAttente && <span className="badge badge-attente">Non activé</span>}
+                  {!u.actif && <span className="badge">Désactivé</span>}
+                  <div className="muted">{u.email}{u.secteur ? ` · secteur ${u.secteur}` : ""} · dernière connexion : {u.derniereConnexion ? formatDateHeure(u.derniereConnexion) : "jamais"}</div>
+                  <div className="puces-droits">{u.droits.map((d) => <span key={d} className="puce-droit">{DROITS.find((x) => x.cle === d)?.libelle ?? d}</span>)}</div>
+                </div>
+                {u.id !== moi.id && (
+                  <form action={genererInvitation} className="ligne">
+                    <input type="hidden" name="id" value={u.id} />
+                    {smtp && <label className="coche"><input type="checkbox" name="envoyer" /> par e-mail</label>}
+                    <button className="second">{enAttente ? "Générer le lien de connexion" : "Lien pour changer de mot de passe"}</button>
+                  </form>
+                )}
+              </div>
+              {ouvert && lien && (
+                <div className="ok lien-invitation">
+                  <div><strong>Lien de connexion de {u.nom}</strong>{envoye ? " (envoyé aussi par e-mail)" : ""} : à lui remettre. Valable 7 jours, une seule fois. Il choisit son mot de passe puis arrive dans son espace.</div>
+                  <div className="ligne"><input readOnly value={lien} className="champ-lien" aria-label="Lien de connexion" /><BoutonCopier texte={lien} /></div>
+                </div>
+              )}
+              {!ouvert && inv && <p className="muted" style={{ margin: "6px 0 0" }}>Un lien de connexion est en cours de validité jusqu&apos;au {formatDateHeure(inv.expireLe)}. Pour le revoir, générez-en un nouveau (l&apos;ancien est alors annulé).</p>}
+              <details className="modifier-compte">
+                <summary>Modifier la fonction et les droits</summary>
+                <FormUtilisateur u={{ id: u.id, nom: u.nom, email: u.email, fonction: u.fonction, droits: u.droits, secteur: u.secteur, modulesAutorises: u.modulesAutorises, actif: u.actif }} estMoi={u.id === moi.id} modules={MODULES} smtp={smtp} />
+              </details>
+            </div>
+          );
+        })}
+      </div>
     </>
   );
 }

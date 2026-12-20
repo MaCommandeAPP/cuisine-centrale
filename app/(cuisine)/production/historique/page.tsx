@@ -1,4 +1,4 @@
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { formatDate, formatDateHeure, versDate } from "@/lib/dates";
@@ -6,7 +6,7 @@ import { formatDate, formatDateHeure, versDate } from "@/lib/dates";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ du?: string; au?: string }> }) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("production");
   const { du, au } = await searchParams;
   const plans = await db.planProduction.findMany({
     where: { date: { ...(du ? { gte: versDate(du) } : {}), ...(au ? { lte: versDate(au) } : {}) } },

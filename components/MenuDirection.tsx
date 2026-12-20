@@ -3,6 +3,7 @@ import LienMenu from "@/components/LienMenu";
 import GroupeMenu from "@/components/GroupeMenu";
 import { deconnexion } from "@/lib/actions-auth";
 import type { UtilisateurConnecte } from "@/lib/auth";
+import { aDroitCuisine, libelleFonction } from "@/lib/droits";
 import { db } from "@/lib/db";
 
 // Menu de l'espace Direction : le directeur pilote les codes de gestion de son secteur
@@ -20,13 +21,14 @@ export default async function MenuDirection({ u }: { u: UtilisateurConnecte }) {
         <LienMenu href="/direction/codes" icone="cle">Codes et modules</LienMenu>
         <LienMenu href="/direction/envois" icone="fournisseurs">Factures des sites{aViser ? ` (${aViser})` : ""}</LienMenu>
       </GroupeMenu>
+      {aDroitCuisine(u.droits) && <LienMenu href="/" icone="production" exact>Cuisine centrale</LienMenu>}
       <GroupeMenu id="d-sites" titre={`Mes sites (${sites.length})`} ouvertParDefaut chemins={sites.map((s) => `/gestion/${s.id}`)}>
         {sites.map((s) => <LienMenu key={s.id} href={`/gestion/${s.id}`} icone="etablissements">{s.nom}{s.actif ? "" : " (suspendu)"}</LienMenu>)}
         {!sites.length && <span className="muted" style={{ padding: "4px 10px", display: "block" }}>Aucun site pour l&apos;instant</span>}
       </GroupeMenu>
       <div className="pied">
         <div className="nom">{u.nom}</div>
-        <div className="role">Directeur · {u.email}</div>
+        <div className="role">{libelleFonction(u.fonction) ?? "Directeur"} · {u.email}</div>
         <div className="actions">
           <Link href="/direction/compte">Mon compte</Link>
           <form action={deconnexion}><button className="lien-bouton">Se déconnecter</button></form>

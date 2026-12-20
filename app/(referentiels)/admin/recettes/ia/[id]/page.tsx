@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { enregistrerFicheIA, regenererFiche, abandonnerFiche } from "@/lib/actions-recettes-ia";
 import { retrouver, type FicheIA } from "@/lib/ia-recettes";
@@ -10,7 +10,7 @@ import BoutonEnvoi from "@/components/BoutonEnvoi";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erreur?: string }> }) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("referentiels");
   const { id } = await params;
   const sp = await searchParams;
   const b = await db.brouillonRecetteIA.findUnique({ where: { id: Number(id) } });

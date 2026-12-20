@@ -1,11 +1,11 @@
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { enregistrerFournisseur } from "@/lib/actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("referentiels");
   const fournisseurs = await db.fournisseur.findMany({ orderBy: { nom: "asc" }, include: { _count: { select: { produits: true } } } });
   const champs = (f?: (typeof fournisseurs)[number]) => (
     <>

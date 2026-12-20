@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { proposerTournees } from "@/lib/assistant-tournees";
 import { dureeLisible, joursConsommes } from "@/lib/livraisons";
@@ -12,7 +12,7 @@ import { planLivraisons } from "@/lib/livraisons";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ mode?: string; date?: string; depart?: string; peage?: string; tournee?: string; solution?: string; geo?: string; echecs?: string; erreur?: string }> }) {
-  const u = await exigerRole("ADMIN", "CUISINE");
+  const u = await exigerDroit("livraisons");
   const sp = await searchParams;
   const mode = sp.mode === "types" && u.role === "ADMIN" ? "types" : "jour";
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : aujourdhuiISO();

@@ -1,4 +1,4 @@
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { instantaneProduction, verrouillerCommandesEchues } from "@/lib/production";
@@ -11,7 +11,7 @@ import type { Repas } from "@prisma/client";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string; repas?: string }> }) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("production");
   await verrouillerCommandesEchues();
   const sp = await searchParams;
   const dateISO = sp.date ?? versISO(ajouterJours(versDate(aujourdhuiISO()), 1));

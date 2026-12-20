@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { lireParametres } from "@/lib/parametres";
 import { adresseApplication } from "@/lib/adresse-app";
@@ -11,7 +11,7 @@ import BoutonImprimer from "@/components/BoutonImprimer";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("livraisons");
   const { id } = await params;
   const c = await db.chauffeur.findUnique({ where: { id: Number(id) || 0 }, include: { vehicule: true } });
   if (!c) notFound();

@@ -1,0 +1,34 @@
+// Fonctions de l'organigramme et droits que l'administrateur peut cocher pour chaque compte.
+// Fichier sans dépendance serveur : utilisé aussi par le formulaire (composant client).
+
+export const DROITS_CUISINE = ["production", "livraisons", "clients", "referentiels", "haccp"] as const;
+export type DroitCuisine = (typeof DROITS_CUISINE)[number];
+export type Droit = "admin" | "direction" | DroitCuisine;
+
+export const DROITS: { cle: Droit; libelle: string; detail: string }[] = [
+  { cle: "admin", libelle: "Administration complète", detail: "Accès à tout : paramètres, comptes, tous les codes de gestion" },
+  { cle: "direction", libelle: "Direction de secteur", detail: "Crée et pilote les codes de gestion de son secteur, vise les envois" },
+  { cle: "production", libelle: "Production", detail: "Commandes reçues, menus, plans de production" },
+  { cle: "livraisons", libelle: "Livraisons", detail: "Plan de livraison, assistant, tournées, chauffeurs, véhicules" },
+  { cle: "clients", libelle: "Clients", detail: "Établissements clients et accès au site de commande" },
+  { cle: "referentiels", libelle: "Fiches et référentiels", detail: "Fiches recettes, produits, fournisseurs, types de convives" },
+  { cle: "haccp", libelle: "HACCP", detail: "Hygiène et traçabilité de la cuisine centrale" },
+];
+
+export const FONCTIONS: { cle: string; libelle: string; droits: Droit[] }[] = [
+  { cle: "administrateur", libelle: "Administrateur", droits: ["admin"] },
+  { cle: "directeur_secteur", libelle: "Directeur de secteur", droits: ["direction"] },
+  { cle: "chef_secteur", libelle: "Chef de secteur", droits: ["direction"] },
+  { cle: "directeur_cuisine", libelle: "Directeur de cuisine centrale", droits: [...DROITS_CUISINE] },
+  { cle: "chef_cuisine", libelle: "Chef de cuisine", droits: ["production", "referentiels", "haccp"] },
+  { cle: "chef_gerant", libelle: "Chef gérant", droits: ["production", "referentiels", "haccp"] },
+  { cle: "charge_clientele", libelle: "Chargé de clientèle", droits: ["clients", "production"] },
+];
+
+export const libelleFonction = (cle: string | null | undefined) => FONCTIONS.find((f) => f.cle === cle)?.libelle ?? null;
+
+/** Rôle technique déduit des droits cochés : administration > direction > cuisine. */
+export function roleDesDroits(droits: string[]): "ADMIN" | "DIRECTEUR" | "CUISINE" {
+  return droits.includes("admin") ? "ADMIN" : droits.includes("direction") ? "DIRECTEUR" : "CUISINE";
+}
+export const aDroitCuisine = (droits: string[]) => droits.some((d) => (DROITS_CUISINE as readonly string[]).includes(d));

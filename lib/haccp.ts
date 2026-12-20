@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import type { Repas } from "@prisma/client";
 import { db } from "./db";
-import { utilisateurConnecte, exigerRole, type UtilisateurConnecte } from "./auth";
+import { utilisateurConnecte, exigerRole, type UtilisateurConnecte, exigerDroit } from "./auth";
 import { aujourdhuiISO, versDate, ajouterJours, versISO } from "./dates";
 
 export const TYPES_EQUIPEMENT: Record<string, { libelle: string; tMin: number | null; tMax: number | null }> = {
@@ -32,7 +32,7 @@ export type ContexteHaccp = { u: UtilisateurConnecte; espace: string; nom: strin
 export async function exigerEspaceHaccp(espace: string): Promise<ContexteHaccp> {
   if (!(await utilisateurConnecte())) redirect("/connexion");
   if (espace === "cuisine") {
-    const u = await exigerRole("ADMIN", "CUISINE");
+    const u = await exigerDroit("haccp");
     if (u.role === "GESTION") {
       const s = await db.siteGestion.findUnique({ where: { utilisateurId: u.id } });
       if (!s?.modules.includes("haccp")) redirect(s ? `/gestion/${s.id}` : "/");

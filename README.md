@@ -29,11 +29,15 @@ Le plan s'affiche en onglets et peut être **enregistré** : il est figé tel qu
 | Rôle | Accès |
 | --- | --- |
 | Administrateur | Tout, dont la gestion des utilisateurs |
-| Directeur de secteur | Espace Direction (`/direction`) : crée et règle les codes de gestion de son secteur (dans la limite des modules que l'administrateur lui ouvre), ouvre la gestion de ses sites, analyse consolidée du secteur, vise les envois de factures avant le contrôle du siège ; ni cuisine centrale ni HACCP |
-| Équipe cuisine | Module cuisine centrale : commandes (y compris corrections après l'heure limite), menus, production, livraisons, fiches recettes et référentiels, HACCP |
+| Directeur de secteur, Chef de secteur (droit « Direction de secteur ») | Espace Direction (`/direction`) : crée et règle les codes de gestion de son secteur (dans la limite des modules que l'administrateur lui ouvre), ouvre la gestion de ses sites, analyse consolidée du secteur, vise les envois de factures avant le contrôle du siège ; ni cuisine centrale ni HACCP |
+| Comptes cuisine centrale (Directeur de cuisine centrale, Chef de cuisine, Chef gérant, Chargé de clientèle…) | Uniquement les parties du module cuisine centrale cochées par l'administrateur : Production (commandes, menus, plans), Livraisons, Clients, Fiches et référentiels, HACCP |
 | Chauffeur | Uniquement ses tournées, depuis son téléphone |
 | Site en gestion | La gestion de son site, connexion par code de gestion ; plus l'application cuisine si l'option « cuisine centrale » est cochée |
 | Établissement | Uniquement les commandes des sites auxquels son adresse e-mail est autorisée, jusqu'à l'heure limite |
+
+**Fonctions et droits** (Administration › Utilisateurs) : l'administrateur choisit la fonction (Administrateur, Directeur de secteur, Chef de secteur, Directeur de cuisine centrale, Chef de cuisine, Chef gérant, Chargé de clientèle). Elle pré-coche des droits, que l'administrateur ajuste librement : Administration complète, Direction de secteur, Production, Livraisons, Clients, Fiches et référentiels, HACCP. Chaque page et chaque action vérifie le droit correspondant ; le menu n'affiche que les parties autorisées. Une barre de recherche et des filtres (par fonction, comptes non activés, désactivés) aident à retrouver un compte.
+
+**Lien de connexion** : en créant un compte sans mot de passe, l'administrateur obtient un lien (`/invitation/…`, valable 7 jours, une seule fois) à remettre à la personne. Elle choisit son mot de passe et arrive directement dans son espace. Le même bouton sert pour un mot de passe oublié (un nouveau lien annule le précédent). Avec un serveur SMTP configuré, le lien peut aussi partir par e-mail.
 
 Mots de passe hachés (scrypt), sessions de 14 jours en cookie `httpOnly`, blocage de 15 minutes après 5 essais ratés. Chaque page et chaque action vérifie le rôle côté serveur. Au premier lancement (base vide), la page de connexion crée le compte administrateur.
 

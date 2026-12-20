@@ -4,7 +4,7 @@ import { LIBELLE_STATUT } from "./constantes";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { exigerRole, exigerAccesEtablissement } from "./auth";
+import { exigerRole, exigerAccesEtablissement, exigerDroit } from "./auth";
 import { nouveauJeton } from "./acces";
 import { geocoder } from "./geo";
 import { versDate, heureLimiteCommande } from "./dates";
@@ -22,7 +22,7 @@ const liste = (f: FormData, k: string) => f.getAll(k).map(String).filter(Boolean
 
 // ---------- Types de convives ----------
 export async function creerConvive(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("referentiels");
   const nom = txt(f, "nom");
   if (!nom) return;
   const max = await db.typeConvive.aggregate({ _max: { ordre: true } });
@@ -30,7 +30,7 @@ export async function creerConvive(f: FormData) {
   revalidatePath("/admin/convives");
 }
 export async function majConvive(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("referentiels");
   await db.typeConvive.update({
     where: { id: num(f, "id") },
     data: { nom: txt(f, "nom"), ordre: num(f, "ordre"), actif: f.get("actif") === "on" },
@@ -40,7 +40,7 @@ export async function majConvive(f: FormData) {
 
 // ---------- Fournisseurs ----------
 export async function enregistrerFournisseur(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("referentiels");
   const id = num(f, "id");
   const data = { nom: txt(f, "nom"), contact: opt(f, "contact"), email: opt(f, "email"), telephone: opt(f, "telephone"), delaiJours: num(f, "delaiJours", 2) };
   if (!data.nom) return;
@@ -51,7 +51,7 @@ export async function enregistrerFournisseur(f: FormData) {
 
 // ---------- Produits ----------
 export async function enregistrerProduit(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("referentiels");
   const id = num(f, "id");
   const data = {
     nom: txt(f, "nom"), famille: opt(f, "famille"), fournisseurId: num(f, "fournisseurId") || null,
@@ -69,14 +69,14 @@ export async function enregistrerProduit(f: FormData) {
 
 // ---------- Recettes ----------
 export async function creerRecette(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("referentiels");
   const nom = txt(f, "nom");
   if (!nom) return;
   const r = await db.recette.create({ data: { nom, composante: txt(f, "composante") || "Plat", textures: ["Normale"] } });
   redirect(`/admin/recettes/${r.id}`);
 }
 export async function majRecette(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("referentiels");
   const id = num(f, "id");
   await db.recette.update({
     where: { id },
@@ -90,7 +90,7 @@ export async function majRecette(f: FormData) {
   revalidatePath(`/admin/recettes/${id}`);
 }
 export async function ajouterIngredient(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("referentiels");
   const recetteId = num(f, "recetteId");
   const produitId = num(f, "produitId");
   if (!produitId) return;
@@ -98,14 +98,14 @@ export async function ajouterIngredient(f: FormData) {
   revalidatePath(`/admin/recettes/${recetteId}`);
 }
 export async function retirerIngredient(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("referentiels");
   const recetteId = num(f, "recetteId");
   await db.ingredientRecette.delete({ where: { id: num(f, "ingredientId") } });
   revalidatePath(`/admin/recettes/${recetteId}`);
 }
 // Grille de grammages : champs nommés g_<ingredientId>_<typeConviveId>
 export async function enregistrerGrammages(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("referentiels");
   const recetteId = num(f, "recetteId");
   const ops = [];
   for (const [cle, valeur] of f.entries()) {
@@ -131,7 +131,7 @@ export async function enregistrerGrammages(f: FormData) {
 const hhmm = (f: FormData, k: string) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(txt(f, k)) ? txt(f, k) : null);
 
 export async function enregistrerEtablissement(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("clients");
   const id = num(f, "id");
   const data = {
     nom: txt(f, "nom"), type: txt(f, "type") || "Autre", adresse: opt(f, "adresse"), contact: opt(f, "contact"), email: opt(f, "email"),
@@ -304,7 +304,7 @@ export async function enregistrerCommande(f: FormData) {
 }
 
 export async function changerStatut(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("production");
   const ids = liste(f, "ids").map(Number);
   await db.commande.updateMany({ where: { id: { in: ids } }, data: { statut: txt(f, "statut") as StatutCommande } });
   revalidatePath("/commandes");
@@ -313,7 +313,7 @@ export async function changerStatut(f: FormData) {
 
 // Changement de statut d'une seule commande (sélecteur rapide de la liste)
 export async function changerStatutCommande(id: number, statut: string) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("production");
   if (!Object.keys(LIBELLE_STATUT).includes(statut)) return { ok: false };
   await db.commande.update({ where: { id }, data: { statut: statut as StatutCommande } });
   revalidatePath("/commandes");
@@ -324,7 +324,7 @@ export async function changerStatutCommande(id: number, statut: string) {
 
 // ---------- Plans de production enregistrés ----------
 export async function enregistrerPlan(f: FormData) {
-  const u = await exigerRole("ADMIN", "CUISINE");
+  const u = await exigerDroit("production");
   const { instantaneProduction } = await import("./production");
   const dateISO = txt(f, "date");
   const date = versDate(dateISO);
@@ -370,7 +370,7 @@ export async function enregistrerParametres(f: FormData) {
 
 // ---------- Accès client d'un établissement ----------
 export async function ajouterAccesEmail(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("clients");
   const etablissementId = num(f, "etablissementId");
   const emails = txt(f, "emails").toLowerCase().split(/[\s,;]+/).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
   for (const email of emails) {
@@ -379,7 +379,7 @@ export async function ajouterAccesEmail(f: FormData) {
   redirect(`/admin/etablissements/${etablissementId}?acces=${emails.length}#acces`);
 }
 export async function retirerAccesEmail(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("clients");
   const etablissementId = num(f, "etablissementId");
   const email = txt(f, "email");
   await db.accesEtablissement.deleteMany({ where: { email, etablissementId } });
@@ -389,7 +389,7 @@ export async function retirerAccesEmail(f: FormData) {
   redirect(`/admin/etablissements/${etablissementId}#acces`);
 }
 export async function regenererLien(f: FormData) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("clients");
   const id = num(f, "etablissementId");
   await db.etablissement.update({ where: { id }, data: { lienAcces: nouveauJeton() } });
   redirect(`/admin/etablissements/${id}?nouveauLien=1#acces`);

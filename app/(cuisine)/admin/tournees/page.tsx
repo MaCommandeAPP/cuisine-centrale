@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { enregistrerTournee } from "@/lib/actions-livraisons";
 import { heurePrevue, heureAjoutee } from "@/lib/livraisons";
@@ -7,7 +7,7 @@ import { heurePrevue, heureAjoutee } from "@/lib/livraisons";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string }> }) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("livraisons");
   const sp = await searchParams;
   const [tournees, sansTournee] = await Promise.all([
     db.tournee.findMany({ orderBy: [{ actif: "desc" }, { nom: "asc" }], include: { chauffeur: true, vehicule: true, etablissements: { where: { actif: true }, orderBy: { ordreTournee: "asc" } } } }),

@@ -1,4 +1,6 @@
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit, peut } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { aDroitCuisine, DROITS } from "@/lib/droits";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { verrouillerCommandesEchues } from "@/lib/production";
@@ -14,8 +16,12 @@ const hm = (d: Date) => new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month
 
 export const dynamic = "force-dynamic";
 
-export default async function Page() {
-  const u = await exigerRole("ADMIN", "CUISINE");
+export default async function Page({ searchParams }: { searchParams: Promise<{ refuse?: string }> }) {
+  const u = await exigerDroit();
+  // Compte sans aucun droit sur la cuisine centrale : seulement « Mon compte »
+  if ((u.role === "CUISINE" || u.role === "DIRECTEUR") && !aDroitCuisine(u.droits)) redirect(u.role === "CUISINE" ? "/compte" : "/direction");
+  const { refuse } = await searchParams;
+  const refuseLib = refuse !== undefined ? DROITS.find((d) => d.cle === refuse)?.libelle ?? "cette page" : null;
   await verrouillerCommandesEchues();
   const demain = ajouterJours(versDate(aujourdhuiISO()), 1);
   const [etabs, cmdDemain, sansIngredient, attendus] = await Promise.all([
@@ -51,8 +57,9 @@ export default async function Page() {
         </div>
         <Actualisation />
       </div>
+      {refuseLib && <div className="erreur">Votre compte n&apos;a pas le droit « {refuseLib} ». Demandez à l&apos;administrateur de l&apos;ajouter si besoin.</div>}
       <AlertesIncidents retour="/" />
-      {(ncHaccp > 0 || lotsDlc > 0) && (
+      {peut(u, "haccp") && (ncHaccp > 0 || lotsDlc > 0) && (
         <div className="alerte">HACCP : {ncHaccp > 0 && <>{ncHaccp} non-conformité(s) à traiter. </>}{lotsDlc > 0 && <>{lotsDlc} lot(s) en stock à DLC dépassée ou du jour. </>}
           <Link href="/haccp/cuisine">Ouvrir le tableau de bord HACCP</Link></div>
       )}

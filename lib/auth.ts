@@ -4,6 +4,7 @@ import { randomBytes, scrypt as _scrypt, timingSafeEqual, createHash } from "nod
 import { promisify } from "node:util";
 import { db } from "./db";
 import type { Role } from "@prisma/client";
+import { aDroitCuisine, type DroitCuisine } from "./droits";
 
 const scrypt = promisify(_scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 export const COOKIE = "session_cuisine";
@@ -47,7 +48,7 @@ export async function fermerSession() {
   c.delete(COOKIE);
 }
 
-export type UtilisateurConnecte = { id: number; nom: string; email: string; role: Role };
+export type UtilisateurConnecte = { id: number; nom: string; email: string; role: Role; fonction: string | null; droits: string[] };
 
 export async function utilisateurConnecte(): Promise<UtilisateurConnecte | null> {
   const jeton = (await cookies()).get(COOKIE)?.value;
@@ -55,7 +56,7 @@ export async function utilisateurConnecte(): Promise<UtilisateurConnecte | null>
   const s = await db.session.findUnique({ where: { id: empreinteJeton(jeton) }, include: { utilisateur: true } });
   if (!s || s.expireLe < new Date() || !s.utilisateur.actif) return null;
   const u = s.utilisateur;
-  return { id: u.id, nom: u.nom, email: u.email, role: u.role };
+  return { id: u.id, nom: u.nom, email: u.email, role: u.role, fonction: u.fonction, droits: u.droits };
 }
 
 // À appeler en tête de chaque page et de chaque action protégée
@@ -74,6 +75,28 @@ export async function exigerRole(...roles: Role[]): Promise<UtilisateurConnecte>
   }
   return u;
 }
+
+/**
+ * Accès au module cuisine centrale selon les droits cochés par l'administrateur.
+ * Sans argument : au moins un droit cuisine (ou compte cuisine). Avec arguments : l'un de ces droits.
+ * L'administrateur et un code de gestion « cuisine centrale » ont tous les droits.
+ */
+export async function exigerDroit(...droits: DroitCuisine[]): Promise<UtilisateurConnecte> {
+  const u = await utilisateurConnecte();
+  if (!u) redirect("/connexion");
+  if (u.role === "ADMIN") return u;
+  if (u.role === "GESTION") return exigerRole("ADMIN", "CUISINE");
+  if (u.role === "CUISINE" || u.role === "DIRECTEUR") {
+    const ok = droits.length ? droits.some((d) => u.droits.includes(d)) : u.role === "CUISINE" || aDroitCuisine(u.droits);
+    if (ok) return u;
+    if (aDroitCuisine(u.droits)) redirect(`/?refuse=${droits[0] ?? ""}`);
+    redirect(u.role === "CUISINE" ? "/compte" : "/direction");
+  }
+  redirect(accueilDe(u.role));
+}
+
+/** Droit cuisine pour l'affichage (menus, boutons) : même règle que exigerDroit, sans redirection. */
+export const peut = (u: UtilisateurConnecte, d: DroitCuisine) => u.role === "ADMIN" || u.role === "GESTION" || u.droits.includes(d);
 
 // Sites accessibles : tous pour la cuisine, ceux où l'adresse est autorisée pour un client (multi-sites)
 export async function sitesAccessibles(u: UtilisateurConnecte) {

@@ -1,4 +1,4 @@
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { changerStatut } from "@/lib/actions";
@@ -14,7 +14,7 @@ const normaliser = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{D
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("production");
   await verrouillerCommandesEchues();
   const { date: q } = await searchParams;
   const date = versDate(q ?? versISO(ajouterJours(versDate(aujourdhuiISO()), 1)));

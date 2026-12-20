@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit } from "@/lib/auth";
 import { verrouillerCommandesEchues } from "@/lib/production";
 import { planLivraisons, dureeLisible } from "@/lib/livraisons";
 import { aujourdhuiISO, versDate, versISO, ajouterJours, formatDate, dateDansPhrase, FUSEAU } from "@/lib/dates";
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 const hm = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: FUSEAU }).format(d) : null);
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string; optimise?: string; solution?: string; erreur?: string }> }) {
-  const u = await exigerRole("ADMIN", "CUISINE");
+  const u = await exigerDroit("livraisons");
   await verrouillerCommandesEchues();
   const { date: q, optimise, solution, erreur } = await searchParams;
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(q ?? "") ? q! : aujourdhuiISO();

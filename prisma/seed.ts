@@ -182,8 +182,10 @@ async function main() {
 
 
   // Comptes de démonstration (à changer avant toute mise en ligne)
-  await db.utilisateur.create({ data: { nom: "Administrateur démo", email: "admin@demo.fr", role: "ADMIN", motDePasse: await hacherMotDePasse("demo-admin-2026") } });
-  await db.utilisateur.create({ data: { nom: "Équipe cuisine démo", email: "cuisine@demo.fr", role: "CUISINE", motDePasse: await hacherMotDePasse("demo-cuisine-2026") } });
+  await db.utilisateur.create({ data: { nom: "Administrateur démo", email: "admin@demo.fr", role: "ADMIN", fonction: "administrateur", droits: ["admin"], motDePasse: await hacherMotDePasse("demo-admin-2026") } });
+  await db.utilisateur.create({ data: { nom: "Marc Lefèvre", email: "cuisine@demo.fr", role: "CUISINE", fonction: "directeur_cuisine", droits: ["production", "livraisons", "clients", "referentiels", "haccp"], motDePasse: await hacherMotDePasse("demo-cuisine-2026") } });
+  await db.utilisateur.create({ data: { nom: "Sophie Martin", email: "clientele@demo.fr", role: "CUISINE", fonction: "charge_clientele", droits: ["clients", "production"], motDePasse: await hacherMotDePasse("demo-clientele-2026") } });
+  await db.utilisateur.create({ data: { nom: "Julien Roche", email: "chef@demo.fr", role: "CUISINE", fonction: "chef_cuisine", droits: ["production", "referentiels", "haccp"] } }); // pas encore activé : lien de connexion à générer
   // Gestion des sites en autogestion : 2 sites, 4 mois d'activité (septembre à décembre)
   await initialiserParametresGestion();
   const profils = await db.profilCharges.findMany();
@@ -197,7 +199,7 @@ async function main() {
   const scolaire = await creerSite("GES-0001", "Restaurant scolaire Les Tilleuls", "Restaurant scolaire", "Mme Laurent", 2.3, ["Maternelle", "Élémentaire", "Adultes"], ["Déjeuner", "Goûter"], "123 456 789 00012");
   const rie = await creerSite("GES-0002", "Restaurant d'entreprise Martin", "Restaurant d'entreprise", "M. Garnier", 2.9, ["Personnel", "Extérieurs"], ["Petit-déjeuner", "Déjeuner"], "987 654 321 00021");
   // Directeur de secteur : pilote GES-0001 et GES-0002 (modules de gestion, sans cuisine centrale ni HACCP)
-  const directeur = await db.utilisateur.create({ data: { nom: "Claire Dumont", email: "directeur@demo.fr", role: "DIRECTEUR", secteur: "Rhône Nord", motDePasse: await hacherMotDePasse("demo-directeur-2026"),
+  const directeur = await db.utilisateur.create({ data: { nom: "Claire Dumont", email: "directeur@demo.fr", role: "DIRECTEUR", fonction: "directeur_secteur", droits: ["direction"], secteur: "Rhône Nord", motDePasse: await hacherMotDePasse("demo-directeur-2026"),
     modulesAutorises: ["effectifs", "achats", "frais", "personnel", "ventes", "factures", "pilotage"] } });
   await db.siteGestion.updateMany({ where: { id: { in: [scolaire.id, rie.id] } }, data: { directeurId: directeur.id } });
   await creerSite("GES-0003", "Cuisine centrale Val de Saône", "Cuisine centrale", "M. Maille", 2.5, ["Maternelle", "Élémentaire", "Personnes âgées", "Personnel"], ["Petit-déjeuner", "Déjeuner", "Goûter", "Dîner"], "555 666 777 00030");
@@ -328,7 +330,7 @@ async function main() {
   const acces: [string, number][] = [["ecole@demo.fr", ecole.id], ["ehpad@demo.fr", ehpad.id], ["entreprise@demo.fr", entreprise.id], ["direction@demo.fr", ecole.id], ["direction@demo.fr", ehpad.id]];
   await db.accesEtablissement.createMany({ data: acces.map(([email, etablissementId]) => ({ email, etablissementId })) });
   const liens = await db.etablissement.findMany({ select: { nom: true, lienAcces: true } });
-  console.log("Données d'exemple créées.\nCuisine : admin@demo.fr / demo-admin-2026, cuisine@demo.fr / demo-cuisine-2026\nChauffeur : chauffeur@demo.fr / demo-chauffeur-2026\nDirecteur de secteur : directeur@demo.fr / demo-directeur-2026\nEspace gestion (/gestion/connexion) : GES-0001, GES-0002 ou GES-0003 (cuisine centrale) / demo-gestion-2026");
+  console.log("Données d'exemple créées.\nCuisine : admin@demo.fr / demo-admin-2026, cuisine@demo.fr / demo-cuisine-2026 (directeur de cuisine centrale), clientele@demo.fr / demo-clientele-2026 (chargée de clientèle)\nChauffeur : chauffeur@demo.fr / demo-chauffeur-2026\nDirecteur de secteur : directeur@demo.fr / demo-directeur-2026\nEspace gestion (/gestion/connexion) : GES-0001, GES-0002 ou GES-0003 (cuisine centrale) / demo-gestion-2026");
   // Horaires de réception (exemple)
   await db.etablissement.updateMany({ where: { nom: "EHPAD d'Arnas" }, data: { livrerApres: "15:00", livrerAvant: "18:30" } });
   for (const l of liens) console.log(`Lien client ${l.nom} : /acces/${l.lienAcces}`);

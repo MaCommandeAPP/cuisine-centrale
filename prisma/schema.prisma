@@ -286,6 +286,22 @@ model Utilisateur {
   secteur           String?
   modulesAutorises  String[]         @default([]) // modules qu'il peut ouvrir sur ses codes de gestion
   sitesDiriges      SiteGestion[]    @relation("DirecteurSite")
+  // Fonction dans l'organigramme et droits cochés par l'administrateur
+  fonction          String?
+  droits            String[]         @default([])
+  invitations       InvitationCompte[]
+}
+
+// Lien de connexion remis par l'administrateur : la personne choisit son mot de passe (valable 7 jours, une seule fois)
+model InvitationCompte {
+  id            String      @id // empreinte SHA-256 du jeton
+  utilisateurId Int
+  utilisateur   Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  creeLe        DateTime    @default(now())
+  expireLe      DateTime
+  utiliseLe     DateTime?
+
+  @@index([utilisateurId])
 }
 
 model Session {

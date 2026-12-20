@@ -1,11 +1,11 @@
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("referentiels");
   const { q } = await searchParams;
   const produits = await db.produit.findMany({
     where: q ? { OR: [{ nom: { contains: q, mode: "insensitive" } }, { famille: { contains: q, mode: "insensitive" } }] } : {},

@@ -105,20 +105,21 @@ Ouvrez **http://localhost:3000** dans votre navigateur. Pour arrêter : `Ctrl + 
 | Compte | E-mail | Mot de passe |
 | --- | --- | --- |
 | Administrateur | admin@demo.fr | demo-admin-2026 |
-| Équipe cuisine | cuisine@demo.fr | demo-cuisine-2026 |
+| Directeur de cuisine centrale (tous les droits cuisine) | cuisine@demo.fr | demo-cuisine-2026 |
+| Chargée de clientèle (Clients et Production seulement) | clientele@demo.fr | demo-clientele-2026 |
 | Chauffeur (sur téléphone) | chauffeur@demo.fr | demo-chauffeur-2026 |
 | Directeur de secteur | directeur@demo.fr | demo-directeur-2026 |
 | Site en gestion (page http://localhost:3000/gestion/connexion) | code GES-0001, GES-0002 ou GES-0003 (cuisine centrale) | demo-gestion-2026 |
 
-Les comptes de l'équipe se créent ensuite dans **Administration > Utilisateurs**.
+Les comptes de l'équipe se créent ensuite dans **Administration > Utilisateurs** : choisissez la fonction, ajustez les droits cochés et laissez le mot de passe vide pour obtenir un **lien de connexion** à remettre à la personne (valable 7 jours) ; elle y choisit son mot de passe. Le compte de démonstration chef@demo.fr (Chef de cuisine) n'est pas encore activé : cliquez « Générer le lien de connexion » sur sa fiche pour essayer.
 
 **Organisation de l'application**
 
 - **Page de connexion principale** (http://localhost:3000/connexion) : l'administrateur arrive dans l'**Administration** : établissements clients, codes de gestion et leurs modules, fiches recettes, catalogue produits, fournisseurs, types de convives, utilisateurs, paramètres et mise à jour. Le tableau de bord ouvre en un clic la cuisine centrale ou la gestion de n'importe quel site.
 - **Codes de gestion** (http://localhost:3000/gestion/connexion) : à la création d'un code (Administration › Codes et modules), cochez les modules qu'il ouvre : *Cuisine centrale* (commandes, menus, production, livraisons, tournées, chauffeurs, véhicules) et les modules de gestion (effectifs, achats et stocks, frais généraux, personnel et paie, ventes, facturation, budget et rapport). Un code qui n'ouvre que la cuisine centrale arrive directement dedans. Les modules se modifient à tout moment dans les réglages du site.
-- **Équipe cuisine** (compte e-mail de rôle « Équipe cuisine ») : accès au module cuisine centrale, qui contient aussi les fiches recettes, le catalogue produits, les fournisseurs, les types de convives et le HACCP.
+- **Comptes cuisine centrale** (Directeur de cuisine centrale, Chef de cuisine, Chef gérant, Chargé de clientèle) : accès aux seules parties du module cuisine centrale cochées par l'administrateur (Production, Livraisons, Clients, Fiches et référentiels, HACCP).
 
-**Directeurs de secteur** : dans **Administration › Utilisateurs**, créez un compte de rôle « Directeur de secteur ». Indiquez son secteur et cochez les modules qu'il pourra ouvrir sur ses codes (par défaut les modules de gestion, sans cuisine centrale ni HACCP). Le directeur se connecte sur la page principale avec son e-mail et arrive dans son espace **Direction** : tableau de bord consolidé de ses sites, création des codes de gestion de son secteur, ouverture de chaque site en un clic, et visa des envois de factures (le siège les contrôle ensuite). Un code existant se rattache à un directeur dans ses réglages ou à la création. Compte de démonstration : directeur@demo.fr / demo-directeur-2026 (sites GES-0001 et GES-0002).
+**Directeurs de secteur** : dans **Administration › Utilisateurs**, créez un compte de fonction « Directeur de secteur » ou « Chef de secteur » (droit « Direction de secteur »). Indiquez son secteur et cochez les modules qu'il pourra ouvrir sur ses codes (par défaut les modules de gestion, sans cuisine centrale ni HACCP). Le directeur se connecte sur la page principale avec son e-mail et arrive dans son espace **Direction** : tableau de bord consolidé de ses sites, création des codes de gestion de son secteur, ouverture de chaque site en un clic, et visa des envois de factures (le siège les contrôle ensuite). Un code existant se rattache à un directeur dans ses réglages ou à la création. Compte de démonstration : directeur@demo.fr / demo-directeur-2026 (sites GES-0001 et GES-0002).
 
 **Clients** : les établissements clients font partie du module cuisine centrale (groupe « Clients » du menu), et restent accessibles depuis l'administration.
 

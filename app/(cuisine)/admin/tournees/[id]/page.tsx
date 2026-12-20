@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { enregistrerTournee } from "@/lib/actions-livraisons";
 import ListeOrdonnable from "@/components/ListeOrdonnable";
@@ -8,7 +8,7 @@ import ListeOrdonnable from "@/components/ListeOrdonnable";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; erreur?: string }> }) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("livraisons");
   const { id } = await params;
   const sp = await searchParams;
   const t = await db.tournee.findUnique({ where: { id: Number(id) || 0 }, include: { etablissements: { where: { actif: true }, orderBy: { ordreTournee: "asc" } } } });

@@ -910,3 +910,21 @@ body:not(.theme-classique) .onglet-menu.actif, body:not(.theme-classique) .ongle
 .carte-ajout { border-style:dashed !important; justify-content:center !important; text-align:center; color:var(--primaire) !important; }
 .droits-directeur { flex-basis:100%; } .droits-directeur summary { cursor:pointer; color:var(--texte-2); font-size:13px; margin:4px 0; }
 .cartes-sites { margin:0 0 24px; } .cartes-sites .carte-site { min-height:150px; }
+
+/* Comptes de l'équipe : fonctions, droits, lien de connexion */
+.coches.droits { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:8px; border:none; padding:0; margin:10px 0 0; }
+.coches.droits legend { font-weight:600; margin-bottom:6px; padding:0; }
+.coches.droits label.droit { align-items:flex-start; }
+.coches.droits label.droit span { display:flex; flex-direction:column; gap:2px; }
+.coches.droits label.droit small { color:var(--texte-2); font-size:12px; font-weight:400; }
+.compte-entete { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; flex-wrap:wrap; }
+.puces-droits { margin-top:6px; display:flex; flex-wrap:wrap; gap:4px; }
+.puce-droit { font-size:11.5px; padding:2px 8px; border-radius:4px; background:var(--primaire-clair); color:var(--primaire-fonce); border:1px solid var(--primaire-moyen); }
+.badge.badge-attente { background:var(--orange-clair); color:var(--orange); }
+.modifier-compte { margin-top:10px; border-top:1px solid var(--bord); padding-top:8px; }
+.modifier-compte > summary { cursor:pointer; color:var(--primaire); font-weight:600; font-size:13.5px; }
+.modifier-compte[open] > summary { margin-bottom:10px; }
+.lien-invitation { margin-top:10px; display:flex; flex-direction:column; gap:8px; }
+.lien-invitation .champ-lien { flex:1; min-width:280px; font-family:ui-monospace, monospace; font-size:12.5px; }
+#liste-utilisateurs [hidden] { display:none !important; }
+.filtres input[type=search] { min-width:340px; }

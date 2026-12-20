@@ -1,4 +1,4 @@
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -10,7 +10,7 @@ import type { Instantane } from "@/lib/production";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ enregistre?: string }> }) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("production");
   const { id } = await params;
   const { enregistre } = await searchParams;
   const plan = await db.planProduction.findUnique({ where: { id: Number(id) }, include: { auteur: true } });

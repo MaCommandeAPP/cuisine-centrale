@@ -7,7 +7,10 @@ import { db } from "./db";
 import { hacherMotDePasse, verifierMotDePasse, motDePasseValide, ouvrirSession, fermerSession, exigerRole, empreinteJeton, accueilDe, utilisateurConnecte } from "./auth";
 import { nouveauJeton, urlBase, envoyerEmail, smtpConfigure } from "./acces";
 import type { Role } from "@prisma/client";
+import { DROITS, FONCTIONS, roleDesDroits } from "./droits";
+import { invitationValide } from "./invitations";
 
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const err = (chemin: string, m: string): never => redirect(`${chemin}${chemin.includes("?") ? "&" : "?"}erreur=${encodeURIComponent(m)}`);
 
@@ -19,7 +22,7 @@ export async function connexion(f: FormData) {
   const e = echecs.get(email);
   if (e && e.n >= 5 && e.jusqua > Date.now()) err("/connexion", "Trop d'essais. Réessayez dans 15 minutes.");
   const u = await db.utilisateur.findUnique({ where: { email } });
-  if (u && !u.motDePasse) err("/connexion", "Les établissements se connectent avec le lien d'accès fourni par la cuisine centrale.");
+  if (u && !u.motDePasse) err("/connexion", u.role === "ETABLISSEMENT" ? "Les établissements se connectent avec le lien d'accès fourni par la cuisine centrale." : "Votre compte n'est pas encore activé : ouvrez le lien de connexion remis par l'administrateur pour choisir votre mot de passe.");
   if (u && u.role === "GESTION") err("/connexion", "Les sites en gestion se connectent avec leur code de gestion sur la page « Espace gestion ».");
   if (!u || !u.actif || !(await verifierMotDePasse(txt(f, "motDePasse"), u.motDePasse))) {
     const n = (e && e.jusqua > Date.now() ? e.n : 0) + 1;
@@ -66,40 +69,99 @@ export async function changerMotDePasse(f: FormData) {
   redirect(`${retour}?ok=1`);
 }
 
-// Gestion des comptes de l'équipe (administrateurs, cuisine) par l'administrateur.
+// Gestion des comptes de l'équipe par l'administrateur : fonction, droits cochés, mot de passe ou lien de connexion.
 // Les accès des établissements se gèrent sur la fiche de chaque établissement (adresses autorisées).
 export async function enregistrerUtilisateur(f: FormData) {
   const moi = await exigerRole("ADMIN");
   const id = Number(txt(f, "id")) || 0;
-  const role = (["ADMIN", "DIRECTEUR"].includes(txt(f, "role")) ? txt(f, "role") : "CUISINE") as Role;
+  const fonction = FONCTIONS.some((x) => x.cle === txt(f, "fonction")) ? txt(f, "fonction") : null;
+  const droits = [...new Set(f.getAll("droits").map(String).filter((d) => DROITS.some((x) => x.cle === d)))];
+  if (!droits.length) err("/admin/utilisateurs", "Cochez au moins un droit pour ce compte.");
+  const role = roleDesDroits(droits) as Role;
   const mdp = txt(f, "motDePasse");
   if (mdp) { const pb = motDePasseValide(mdp); if (pb) err("/admin/utilisateurs", pb); }
   const data = {
-    email: txt(f, "email").toLowerCase(), nom: txt(f, "nom"), role, actif: id === moi.id || !id || f.get("actif") === "on",
-    // Directeur : son secteur et les modules qu'il peut ouvrir sur ses codes de gestion
-    secteur: role === "DIRECTEUR" ? txt(f, "secteur") || null : null,
-    modulesAutorises: role === "DIRECTEUR" ? f.getAll("modulesAutorises").map(String).filter((m) => ["cuisine", ...TOUS_MODULES].includes(m)) : [],
+    email: txt(f, "email").toLowerCase(), nom: txt(f, "nom"), role, fonction, droits, actif: id === moi.id || !id || f.get("actif") === "on",
+    // Direction : son secteur et les modules qu'il peut ouvrir sur ses codes de gestion
+    secteur: droits.includes("direction") ? txt(f, "secteur") || null : null,
+    modulesAutorises: droits.includes("direction") ? f.getAll("modulesAutorises").map(String).filter((m) => ["cuisine", ...TOUS_MODULES].includes(m)) : [],
   };
   if (!data.email || !data.nom) err("/admin/utilisateurs", "Nom et adresse e-mail obligatoires.");
-  if (id === moi.id && role !== "ADMIN") err("/admin/utilisateurs", "Vous ne pouvez pas retirer votre propre rôle d'administrateur.");
+  if (id === moi.id && role !== "ADMIN") err("/admin/utilisateurs", "Vous ne pouvez pas retirer votre propre droit d'administration.");
+  let nouveau = 0;
   try {
     if (id) {
       await db.utilisateur.update({ where: { id }, data: { ...data, ...(mdp ? { motDePasse: await hacherMotDePasse(mdp) } : {}) } });
       if ((mdp || !data.actif) && id !== moi.id) await db.session.deleteMany({ where: { utilisateurId: id } });
     } else {
-      if (!mdp) err("/admin/utilisateurs", "Indiquez un mot de passe provisoire.");
-      await db.utilisateur.create({ data: { ...data, motDePasse: await hacherMotDePasse(mdp) } });
+      nouveau = (await db.utilisateur.create({ data: { ...data, motDePasse: mdp ? await hacherMotDePasse(mdp) : null } })).id;
     }
   } catch (e) {
     if ((e as { code?: string }).code === "P2002") err("/admin/utilisateurs", "Cette adresse e-mail est déjà utilisée.");
     throw e;
   }
   revalidatePath("/admin/utilisateurs");
+  // Sans mot de passe : un lien de connexion est créé, à remettre à la personne
+  if (nouveau && !mdp) redirect(await lienInvitation(nouveau, f.get("envoyer") === "on"));
   redirect("/admin/utilisateurs?ok=1");
 }
 
+const JOURS_INVITATION = 7;
+
+// Crée un lien de connexion (les anciens liens non utilisés de ce compte sont annulés) et renvoie l'adresse de retour
+async function lienInvitation(utilisateurId: number, envoyer: boolean): Promise<string> {
+  const u = await db.utilisateur.findUniqueOrThrow({ where: { id: utilisateurId } });
+  await db.invitationCompte.deleteMany({ where: { utilisateurId, utiliseLe: null } });
+  const jeton = nouveauJeton();
+  const expireLe = new Date(Date.now() + JOURS_INVITATION * 86400000);
+  await db.invitationCompte.create({ data: { id: empreinteJeton(jeton), utilisateurId, expireLe } });
+  let envoye = false;
+  if (envoyer && smtpConfigure()) {
+    const url = `${await urlBase()}/invitation/${jeton}`;
+    const prm = await db.parametres.findUnique({ where: { id: 1 } });
+    const cuisine = prm?.nomCuisine ?? "Cuisine centrale";
+    await envoyerEmail(u.email, `Votre accès · ${cuisine}`,
+      `Bonjour ${u.nom},\n\nUn compte a été préparé pour vous. Ouvrez ce lien pour choisir votre mot de passe (valable ${JOURS_INVITATION} jours, utilisable une seule fois) :\n${url}\n\nEnsuite, connectez-vous avec votre adresse e-mail sur la page de connexion.\n\n${cuisine}`,
+      `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#1c2430">
+        <p style="font-size:13px;color:#24508f;font-weight:bold;letter-spacing:.05em;text-transform:uppercase">${esc(cuisine)}</p>
+        <h1 style="font-size:22px">Votre accès est prêt</h1>
+        <p>Bonjour ${esc(u.nom)}, ouvrez ce lien pour choisir votre mot de passe (valable ${JOURS_INVITATION} jours, une seule fois).</p>
+        <p><a href="${url}" style="display:inline-block;background:#24508f;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:bold">Choisir mon mot de passe</a></p></div>`);
+    envoye = true;
+  }
+  return `/admin/utilisateurs?invitation=${jeton}&pour=${utilisateurId}${envoye ? "&envoye=1" : ""}#compte-${utilisateurId}`;
+}
+
+export async function genererInvitation(f: FormData) {
+  await exigerRole("ADMIN");
+  const id = Number(txt(f, "id")) || 0;
+  const u = await db.utilisateur.findUnique({ where: { id } });
+  if (!u || ["ETABLISSEMENT", "GESTION", "CHAUFFEUR"].includes(u.role)) err("/admin/utilisateurs", "Compte introuvable.");
+  revalidatePath("/admin/utilisateurs");
+  redirect(await lienInvitation(id, f.get("envoyer") === "on"));
+}
+
+// La personne ouvre son lien, choisit son mot de passe et entre directement dans son espace
+export async function activerInvitation(f: FormData) {
+  const jeton = txt(f, "jeton");
+  const retour = `/invitation/${jeton}`;
+  const inv = await invitationValide(jeton);
+  if (!inv) redirect(retour);
+  const mdp = txt(f, "motDePasse");
+  const pb = motDePasseValide(mdp);
+  if (pb) err(retour, pb);
+  if (mdp !== txt(f, "confirmation")) err(retour, "Les deux mots de passe ne correspondent pas.");
+  await db.$transaction([
+    db.utilisateur.update({ where: { id: inv!.utilisateurId }, data: { motDePasse: await hacherMotDePasse(mdp) } }),
+    db.invitationCompte.update({ where: { id: inv!.id }, data: { utiliseLe: new Date() } }),
+    db.invitationCompte.deleteMany({ where: { utilisateurId: inv!.utilisateurId, utiliseLe: null } }),
+    db.session.deleteMany({ where: { utilisateurId: inv!.utilisateurId } }),
+  ]);
+  await ouvrirSession(inv!.utilisateurId);
+  redirect(accueilDe(inv!.utilisateur.role));
+}
+
 // ---------- Accès des établissements par lien dédié ----------
-const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const demandes = new Map<string, number[]>();
 
 // Étape 1 : la personne ouvre le lien de son établissement et saisit son adresse

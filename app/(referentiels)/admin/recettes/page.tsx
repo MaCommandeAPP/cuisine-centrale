@@ -1,4 +1,4 @@
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { creerRecette } from "@/lib/actions";
@@ -8,7 +8,7 @@ import { analyseRecette } from "@/lib/production";
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("referentiels");
   const convives = await db.typeConvive.findMany({ where: { actif: true }, orderBy: { ordre: "asc" } });
   const recettes = await db.recette.findMany({
     orderBy: [{ composante: "asc" }, { nom: "asc" }],

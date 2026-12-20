@@ -1,11 +1,11 @@
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { creerConvive, majConvive } from "@/lib/actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("referentiels");
   const convives = await db.typeConvive.findMany({ orderBy: { ordre: "asc" }, include: { _count: { select: { grammages: true, etablissements: true } } } });
   return (
     <>

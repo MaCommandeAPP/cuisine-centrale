@@ -1,4 +1,4 @@
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { JOURS } from "@/lib/constantes";
@@ -6,7 +6,7 @@ import { JOURS } from "@/lib/constantes";
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("clients");
   const etabs = await db.etablissement.findMany({ orderBy: [{ tournee: { nom: "asc" } }, { ordreTournee: "asc" }, { nom: "asc" }], include: { tournee: true, services: true, convives: { include: { typeConvive: true } } } });
   return (
     <>

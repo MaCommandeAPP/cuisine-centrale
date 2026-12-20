@@ -1,4 +1,4 @@
-import { exigerRole } from "@/lib/auth";
+import { exigerDroit } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { lireParametres } from "@/lib/parametres";
 import { enregistrerVehicule } from "@/lib/actions-livraisons";
@@ -7,7 +7,7 @@ import FormVehicule from "@/components/FormVehicule";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string; ok?: string }> }) {
-  await exigerRole("ADMIN", "CUISINE");
+  await exigerDroit("livraisons");
   const sp = await searchParams;
   const [vehicules, prm] = await Promise.all([
     db.vehicule.findMany({ orderBy: [{ actif: "desc" }, { nom: "asc" }], include: { _count: { select: { tournees: true } } } }),

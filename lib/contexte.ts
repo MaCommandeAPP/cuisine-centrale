@@ -36,8 +36,26 @@ export async function filtreClients(u: UtilisateurConnecte) {
   return codes === null ? {} : { siteId: { in: codes.map((c) => c.id) } };
 }
 
+/** Filtre Prisma des commandes visibles : celles des clients de ses codes. */
+export async function filtreCommandesClients(u: UtilisateurConnecte) {
+  const f = await filtreClients(u);
+  return "siteId" in f ? { etablissement: f } : {};
+}
+
 /** Vérifie que le client appartient à l'un des codes de la personne (sinon retour à la liste). */
-export async function exigerClient(u: UtilisateurConnecte, etablissementId: number) {
+export async function exigerClient(u: UtilisateurConnecte, etablissementId: number, retour = "/admin/etablissements") {
   const ok = await db.etablissement.findFirst({ where: { id: etablissementId, ...(await filtreClients(u)) }, select: { id: true } });
-  if (!ok) redirect("/admin/etablissements");
+  if (!ok) redirect(retour);
+}
+
+/** Plans de production enregistrés visibles : ceux qui portent l'un de ses codes (tous pour l'administrateur hors gestion). */
+export function filtrePlans(codes: { id: number }[] | null) {
+  return codes === null ? {} : { codes: { hasSome: codes.map((c) => c.id) } };
+}
+
+/** Identifiants des clients visibles (null : tous). Sert aux livraisons, calculées sur toutes les tournées puis filtrées. */
+export async function idsClientsVisibles(u: UtilisateurConnecte): Promise<Set<number> | null> {
+  const f = await filtreClients(u);
+  if (!("siteId" in f)) return null;
+  return new Set((await db.etablissement.findMany({ where: f, select: { id: true } })).map((e) => e.id));
 }

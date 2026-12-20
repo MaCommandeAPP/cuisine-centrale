@@ -1,4 +1,5 @@
 import { exigerDroit } from "@/lib/auth";
+import { codesClients, filtrePlans } from "@/lib/contexte";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -10,12 +11,13 @@ import type { Instantane } from "@/lib/production";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ enregistre?: string }> }) {
-  await exigerDroit("production");
+  const u = await exigerDroit("production");
+  const fPlans = filtrePlans(await codesClients(u));
   const { id } = await params;
   const { enregistre } = await searchParams;
-  const plan = await db.planProduction.findUnique({ where: { id: Number(id) }, include: { auteur: true } });
+  const plan = await db.planProduction.findFirst({ where: { id: Number(id), ...fPlans }, include: { auteur: true } });
   if (!plan) notFound();
-  const autres = await db.planProduction.findMany({ where: { date: plan.date, repas: plan.repas }, orderBy: { version: "asc" } });
+  const autres = await db.planProduction.findMany({ where: { date: plan.date, repas: plan.repas, ...fPlans }, orderBy: { version: "asc" } });
   const p = plan.donnees as unknown as Instantane;
   return (
     <>

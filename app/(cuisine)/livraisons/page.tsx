@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { exigerDroit } from "@/lib/auth";
+import { idsClientsVisibles } from "@/lib/contexte";
 import { verrouillerCommandesEchues } from "@/lib/production";
 import { planLivraisons, dureeLisible } from "@/lib/livraisons";
 import { aujourdhuiISO, versDate, versISO, ajouterJours, formatDate, dateDansPhrase, FUSEAU } from "@/lib/dates";
@@ -22,7 +23,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   const { date: q, optimise, solution, erreur } = await searchParams;
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(q ?? "") ? q! : aujourdhuiISO();
   const date = versDate(dateISO);
-  const [plan, prm] = await Promise.all([planLivraisons(date), lireParametres()]);
+  const visibles = await idsClientsVisibles(u);
+  const [plan, prm] = await Promise.all([planLivraisons(date, visibles), lireParametres()]);
   const cuisine = prm.latitude !== null && prm.longitude !== null ? { lat: prm.latitude, lon: prm.longitude } : null;
   const surCarte = plan.tournees.filter((t) => t.arrets.length).map((t) => ({
     nom: t.tournee.nom, couleur: t.tournee.couleur, sansPeage: t.tournee.sansPeage, energie: t.vehicule?.energie ?? null,
@@ -79,7 +81,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       {erreur && <div className="erreur">{erreur}</div>}
       {solution && <div className="ok">Solution appliquée : les horaires sont recalculés. Vous pouvez encore tout ajuster à la main.</div>}
       {plan.conflits.length > 0 && nbArrets > 0 && <div className="alerte"><strong>À vérifier :</strong>{enDifficulte && <> <a href="#solutions" className="lien-solutions">Voir les solutions proposées ↓</a></>}<ul>{plan.conflits.map((c) => <li key={c}>{c}</li>)}</ul></div>}
-      {enDifficulte && <BlocSolutions date={date} dateISO={dateISO} plan={plan} retour={`/livraisons?date=${dateISO}`} />}
+      {enDifficulte && !visibles && <BlocSolutions date={date} dateISO={dateISO} plan={plan} retour={`/livraisons?date=${dateISO}`} />}
       {cuisine && surCarte.length > 0 && (
         <details className="carte bloc-carte" open>
           <summary><strong>Carte des tournées</strong> <span className="muted">· itinéraires, stations-service et bornes de recharge</span></summary>

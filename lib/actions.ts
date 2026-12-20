@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { db } from "./db";
 import { exigerRole, exigerAccesEtablissement, exigerDroit } from "./auth";
 import { nouveauJeton } from "./acces";
-import { codesClients, exigerClient } from "./contexte";
+import { codesClients, exigerClient, filtreCommandesClients } from "./contexte";
 import { geocoder } from "./geo";
 import { versDate, heureLimiteCommande } from "./dates";
 import { exigerCarte, droitsMenus, carteIdEtablissement } from "./menus";
@@ -322,17 +322,18 @@ export async function enregistrerCommande(f: FormData) {
 }
 
 export async function changerStatut(f: FormData) {
-  await exigerDroit("production");
+  const u = await exigerDroit("production");
   const ids = liste(f, "ids").map(Number);
-  await db.commande.updateMany({ where: { id: { in: ids } }, data: { statut: txt(f, "statut") as StatutCommande } });
+  await db.commande.updateMany({ where: { id: { in: ids }, ...(await filtreCommandesClients(u)) }, data: { statut: txt(f, "statut") as StatutCommande } });
   revalidatePath("/commandes");
   revalidatePath("/production");
 }
 
 // Changement de statut d'une seule commande (sélecteur rapide de la liste)
 export async function changerStatutCommande(id: number, statut: string) {
-  await exigerDroit("production");
+  const u = await exigerDroit("production");
   if (!Object.keys(LIBELLE_STATUT).includes(statut)) return { ok: false };
+  if (!(await db.commande.findFirst({ where: { id, ...(await filtreCommandesClients(u)) }, select: { id: true } }))) return { ok: false };
   await db.commande.update({ where: { id }, data: { statut: statut as StatutCommande } });
   revalidatePath("/commandes");
   revalidatePath("/production");
@@ -347,12 +348,13 @@ export async function enregistrerPlan(f: FormData) {
   const dateISO = txt(f, "date");
   const date = versDate(dateISO);
   const repas = txt(f, "repas") as Repas;
-  const p = await instantaneProduction(date, repas);
+  const codes = await codesClients(u);
+  const p = await instantaneProduction(date, repas, await filtreCommandesClients(u));
   const der = await db.planProduction.aggregate({ where: { date, repas }, _max: { version: true } });
   const plan = await db.planProduction.create({
     data: {
       date, repas, version: (der._max.version ?? 0) + 1, commentaire: txt(f, "commentaire") || null,
-      totalRepas: p.totalRepas, coutAchats: p.coutAchats, donnees: p as unknown as object, auteurId: u.id,
+      totalRepas: p.totalRepas, coutAchats: p.coutAchats, donnees: p as unknown as object, auteurId: u.id, codes: codes?.map((c) => c.id) ?? [],
     },
   });
   revalidatePath("/production/historique");

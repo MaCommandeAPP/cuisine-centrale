@@ -1,4 +1,5 @@
 import { exigerDroit } from "@/lib/auth";
+import { codesClients, filtrePlans } from "@/lib/contexte";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { formatDate, formatDateHeure, versDate } from "@/lib/dates";
@@ -6,10 +7,11 @@ import { formatDate, formatDateHeure, versDate } from "@/lib/dates";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ du?: string; au?: string }> }) {
-  await exigerDroit("production");
+  const u = await exigerDroit("production");
+  const fPlans = filtrePlans(await codesClients(u));
   const { du, au } = await searchParams;
   const plans = await db.planProduction.findMany({
-    where: { date: { ...(du ? { gte: versDate(du) } : {}), ...(au ? { lte: versDate(au) } : {}) } },
+    where: { ...fPlans, date: { ...(du ? { gte: versDate(du) } : {}), ...(au ? { lte: versDate(au) } : {}) } },
     orderBy: [{ date: "desc" }, { repas: "asc" }, { version: "desc" }], take: 300, include: { auteur: true },
   });
   const eur = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });

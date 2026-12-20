@@ -1,4 +1,5 @@
 import { exigerDroit, peut, accueilUtilisateur } from "@/lib/auth";
+import { filtreClients, filtreCommandesClients, idsClientsVisibles } from "@/lib/contexte";
 import { redirect } from "next/navigation";
 import { aDroitCuisine, DROITS } from "@/lib/droits";
 import Link from "next/link";
@@ -24,16 +25,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
   const refuseLib = refuse !== undefined ? DROITS.find((d) => d.cle === refuse)?.libelle ?? "cette page" : null;
   await verrouillerCommandesEchues();
   const demain = ajouterJours(versDate(aujourdhuiISO()), 1);
+  // Seuls les clients rattachés aux codes de gestion de la personne
+  const fClients = await filtreClients(u), fCommandes = await filtreCommandesClients(u);
   const [etabs, cmdDemain, sansIngredient, attendus] = await Promise.all([
-    db.etablissement.count({ where: { actif: true } }),
-    db.commande.findMany({ where: { date: demain }, include: { lignes: true, etablissement: true } }),
+    db.etablissement.count({ where: { ...fClients, actif: true } }),
+    db.commande.findMany({ where: { ...fCommandes, date: demain }, include: { lignes: true, etablissement: true } }),
     db.recette.count({ where: { actif: true, ingredients: { none: {} } } }),
-    db.serviceEtablissement.findMany({ where: { jour: jourSemaine(demain), etablissement: { actif: true } }, include: { etablissement: true } }),
+    db.serviceEtablissement.findMany({ where: { jour: jourSemaine(demain), etablissement: { ...fClients, actif: true } }, include: { etablissement: true } }),
   ]);
   const aujourdhui = versDate(aujourdhuiISO());
   const [livraisons, activite] = await Promise.all([
-    planLivraisons(aujourdhui),
-    db.commande.findMany({ where: { statut: { not: "BROUILLON" } }, orderBy: { majLe: "desc" }, take: 8, include: { etablissement: true, lignes: true } }),
+    planLivraisons(aujourdhui, await idsClientsVisibles(u)),
+    db.commande.findMany({ where: { ...fCommandes, statut: { not: "BROUILLON" } }, orderBy: { majLe: "desc" }, take: 8, include: { etablissement: true, lignes: true } }),
   ]);
   const [ncHaccp, lotsDlc] = await Promise.all([
     db.haccpNonConformite.count({ where: { espace: "cuisine", statut: "OUVERTE" } }),

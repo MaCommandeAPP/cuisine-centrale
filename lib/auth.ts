@@ -141,6 +141,6 @@ export async function exigerAccesEtablissement(etablissementId: number): Promise
   if (u.role === "ETABLISSEMENT") {
     const a = await db.accesEtablissement.findUnique({ where: { email_etablissementId: { email: u.email, etablissementId } }, include: { etablissement: true } });
     if (!a || !a.etablissement.actif) redirect("/client");
-  }
+  } else await (await import("./contexte")).exigerClient(u, etablissementId);
   return u;
 }

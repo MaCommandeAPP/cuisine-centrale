@@ -1,4 +1,5 @@
 import { exigerDroit } from "@/lib/auth";
+import { idsClientsVisibles } from "@/lib/contexte";
 import { planLivraisons, lignesBonLivraison, TEMPERATURE_MAX } from "@/lib/livraisons";
 import { lireParametres } from "@/lib/parametres";
 import { versDate, aujourdhuiISO, formatDate, dateDansPhrase } from "@/lib/dates";
@@ -10,11 +11,11 @@ const COMPOSANTES = ["Entrée", "Plat", "Garniture", "Fromage / Laitage", "Laita
 
 // Feuilles de route (une par tournée) suivies des bons de livraison de chaque arrêt
 export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string; tournee?: string; bons?: string }> }) {
-  await exigerDroit("livraisons");
+  const u = await exigerDroit("livraisons");
   const sp = await searchParams;
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : aujourdhuiISO();
   const date = versDate(dateISO);
-  const [plan, prm] = await Promise.all([planLivraisons(date), lireParametres()]);
+  const [plan, prm] = await Promise.all([planLivraisons(date, await idsClientsVisibles(u)), lireParametres()]);
   const tournees = plan.tournees.filter((t) => t.arrets.length && (!sp.tournee || t.id === Number(sp.tournee)));
   const avecBons = sp.bons !== "0";
   const bons = new Map<number, Awaited<ReturnType<typeof lignesBonLivraison>>>();

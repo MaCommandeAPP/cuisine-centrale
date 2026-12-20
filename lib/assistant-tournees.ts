@@ -19,7 +19,8 @@ export type TourneeProposee = { tourneeId: number | null; nom: string; couleur: 
 // Proposition de tournées optimisées.
 // mode "jour" : établissements à livrer à cette date (tournées pas encore parties) ; mode "types" : tous les établissements actifs.
 // tourneeId : optimise seulement l'ordre de passage de cette tournée (mêmes arrêts) ; sinon répartit tous les arrêts entre les tournées.
-export async function proposerTournees(mode: "jour" | "types", date: Date, heureDepart: string, sansPeage = false, tourneeId: number | null = null) {
+// visibles : limite aux clients de la personne (codes de gestion) ; null = tous
+export async function proposerTournees(mode: "jour" | "types", date: Date, heureDepart: string, sansPeage = false, tourneeId: number | null = null, visibles: Set<number> | null = null) {
   const prm = await db.parametres.findUnique({ where: { id: 1 } });
   const cuisine: Point | null = prm?.latitude != null && prm?.longitude != null ? { lat: prm.latitude, lon: prm.longitude } : null;
   const dureeMax = prm?.dureeMaxTournee ?? 420;
@@ -39,6 +40,7 @@ export async function proposerTournees(mode: "jour" | "types", date: Date, heure
     for (const j of jours) for (const a of j.arrets) actuel.set(a.etablissementId, j.tourneeId);
     etabs = await db.etablissement.findMany({ where: { id: { in: [...ids].filter((i) => !partis.has(i)) } }, orderBy: { nom: "asc" } });
   }
+  if (visibles) etabs = etabs.filter((e) => visibles.has(e.id));
   if (tourneeId) etabs = etabs.filter((e) => actuel.get(e.id) === tourneeId);
   const sansPosition = etabs.filter((e) => e.latitude === null || e.longitude === null);
   const clientsEtab = etabs.filter((e) => e.latitude !== null && e.longitude !== null);

@@ -56,7 +56,22 @@ export async function utilisateurConnecte(): Promise<UtilisateurConnecte | null>
   const s = await db.session.findUnique({ where: { id: empreinteJeton(jeton) }, include: { utilisateur: true } });
   if (!s || s.expireLe < new Date() || !s.utilisateur.actif) return null;
   const u = s.utilisateur;
-  return { id: u.id, nom: u.nom, email: u.email, role: u.role, fonction: u.fonction, droits: u.droits };
+  return { id: u.id, nom: u.nom, email: u.email, role: u.role, fonction: u.fonction, droits: u.role === "CUISINE" ? await droitsAvecCodes(u.id, u.droits) : u.droits };
+}
+
+/**
+ * Droits d'un membre de l'équipe : ceux cochés sur son compte, plus les modules des codes de gestion qui lui sont attribués.
+ * Un code « cuisine centrale » ouvre toute la cuisine (production, livraisons, clients, fiches, commandes fournisseurs,
+ * et le HACCP de la cuisine si le code a le module HACCP) ; un autre code ouvre ses modules Fiches / Commandes fournisseurs.
+ */
+async function droitsAvecCodes(id: number, droits: string[]) {
+  const sites = await db.siteGestion.findMany({ where: { actif: true, equipe: { some: { id } } }, select: { accesCuisineCentrale: true, modules: true } });
+  const r = new Set(droits);
+  for (const s of sites) {
+    if (s.accesCuisineCentrale) { for (const d of ["production", "livraisons", "clients", "referentiels", "fournisseurs"]) r.add(d); if (s.modules.includes("haccp")) r.add("haccp"); }
+    for (const d of ["referentiels", "fournisseurs"]) if (s.modules.includes(d)) r.add(d);
+  }
+  return [...r];
 }
 
 // À appeler en tête de chaque page et de chaque action protégée

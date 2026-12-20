@@ -76,7 +76,8 @@ export async function enregistrerUtilisateur(f: FormData) {
   const id = Number(txt(f, "id")) || 0;
   const fonction = FONCTIONS.some((x) => x.cle === txt(f, "fonction")) ? txt(f, "fonction") : null;
   const droits = [...new Set(f.getAll("droits").map(String).filter((d) => DROITS.some((x) => x.cle === d)))];
-  if (!droits.length) err("/admin/utilisateurs", "Cochez au moins un droit pour ce compte.");
+  // Sans droit coché, le compte doit avoir au moins un code de gestion : ce sont alors les modules du code qui donnent accès
+  if (!droits.length && !f.getAll("sites").length) err("/admin/utilisateurs", "Cochez au moins un droit ou un code de gestion pour ce compte.");
   const role = roleDesDroits(droits) as Role;
   const mdp = txt(f, "motDePasse");
   if (mdp) { const pb = motDePasseValide(mdp); if (pb) err("/admin/utilisateurs", pb); }

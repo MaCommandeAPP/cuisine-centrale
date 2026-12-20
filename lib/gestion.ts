@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { db } from "./db";
 import { exigerRole, utilisateurConnecte, type UtilisateurConnecte, sitesAttribues } from "./auth";
 import { aujourdhuiISO, versDate } from "./dates";
@@ -100,6 +101,10 @@ export async function exigerSiteGestion(siteId: number, module?: string): Promis
   if (u.role === "GESTION" && (site.utilisateurId !== u.id || !site.actif)) redirect("/gestion");
   // Directeur : les sites de son secteur ; autre compte de l'équipe : les codes que l'administrateur lui a attribués
   if ((u.role === "DIRECTEUR" || u.role === "CUISINE") && !(await sitesAttribues(u)).some((s) => s.id === site.id)) redirect(u.role === "DIRECTEUR" ? "/direction" : "/");
+  // Profil multi-gestions (administrateur, directeur, équipe) : on entre dans une gestion en validant son code (pré-rempli)
+  if (u.role !== "GESTION" && (await cookies()).get("gestion")?.value !== String(site.id)) {
+    redirect(`/gestion/ouvrir?code=${encodeURIComponent(site.code)}&suite=${encodeURIComponent(`/gestion/${site.id}`)}`);
+  }
   // Module non ouvert par ce code de gestion : retour au tableau de bord du site
   if (module && !site.modules.includes(module)) redirect(`/gestion/${site.id}?module=ferme`);
   return { u, site };

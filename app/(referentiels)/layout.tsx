@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { exigerDroit } from "@/lib/auth";
 import MenuAdmin from "@/components/MenuAdmin";
 import MenuCuisine from "@/components/MenuCuisine";
+import { gestionActive } from "@/lib/contexte";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,6 @@ export const dynamic = "force-dynamic";
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const u = await exigerDroit("referentiels", "clients");
   const espace = (await cookies()).get("espace")?.value;
-  const admin = u.role === "ADMIN" && espace !== "cuisine";
+  const admin = u.role === "ADMIN" && espace !== "cuisine" && !(await gestionActive(u));
   return <div className="app">{admin ? <MenuAdmin u={u} /> : <MenuCuisine u={u} />}<main>{children}</main></div>;
 }

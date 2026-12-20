@@ -153,6 +153,6 @@ export async function contexteCommandes() {
   const siteId = await siteCommandes(u);
   const site = siteId ? await db.siteGestion.findUnique({ where: { id: siteId } }) : null;
   // Filtre des bons de commande visibles
-  const where = u.role === "ADMIN" ? {} : { siteId };
+  const where = siteId ? { siteId } : u.role === "ADMIN" ? {} : { siteId: null };
   return { u, siteId, site, where, cuisine: siteId === null };
 }

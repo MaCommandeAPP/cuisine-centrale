@@ -4,6 +4,7 @@ import { exigerEspaceHaccp } from "@/lib/haccp";
 import { deconnexion } from "@/lib/actions-auth";
 import { db } from "@/lib/db";
 import MenuGestion from "@/components/MenuGestion";
+import { gestionActive } from "@/lib/contexte";
 
 export const dynamic = "force-dynamic";
 
@@ -13,14 +14,16 @@ export default async function Layout({ children, params }: { children: React.Rea
   const ctx = await exigerEspaceHaccp(espace);
   const b = `/haccp/${ctx.espace}`;
   const nc = await db.haccpNonConformite.count({ where: { espace: ctx.espace, statut: "OUVERTE" } });
-  const site = ctx.u.role === "GESTION" ? await db.siteGestion.findUnique({ where: { utilisateurId: ctx.u.id } }) : null;
+  const ouverte = await gestionActive(ctx.u);
+  // Gestion ouverte dont c'est le HACCP (celui de la cuisine pour un site cuisine centrale)
+  const site = ouverte && (ouverte.accesCuisineCentrale ? ctx.espace === "cuisine" : ctx.espace === String(ouverte.id)) ? ouverte : null;
   // Code de gestion : le HACCP s'affiche dans le menu de son espace
   if (site) return <div className="app gs-app"><MenuGestion u={ctx.u} site={site} /><main>{children}</main></div>;
   return (
     <div className="app">
-      <nav className="menu menu-haccp">
+      <nav className="menu menu-haccp" data-contexte={`${ctx.u.nom} · HACCP ${ctx.nom}`}>
         <div className="marque"><div className="logo logo-haccp">H</div><div><strong>HACCP</strong><span>{ctx.nom}</span></div></div>
-        {ctx.u.role === "ADMIN" && <Link href="/admin" className="retour-admin">← Administration</Link>}
+        <a href="/profil" className="retour-admin">⌂ Mon profil</a>
         {ctx.cuisine && <Link href="/" className="retour-admin">← Cuisine centrale</Link>}
         {!ctx.cuisine && <Link href={`/gestion/${ctx.siteId}`} className="retour-admin">← Gestion du site</Link>}
         <LienMenu href={b} icone="accueil" exact>Tableau de bord</LienMenu>

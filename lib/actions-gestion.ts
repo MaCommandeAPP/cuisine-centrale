@@ -5,7 +5,8 @@ import { TOUS_MODULES } from "./modules";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { exigerRole, hacherMotDePasse, verifierMotDePasse, ouvrirSession, motDePasseValide } from "./auth";
+import { exigerRole, hacherMotDePasse, verifierMotDePasse, ouvrirSession, motDePasseValide, sitesAttribues } from "./auth";
+import { cookies } from "next/headers";
 import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, libelleMois, moisSuivant, envoiBloquant, bornesDecade, decadeTerminee, decadeDuJour, produitsAInventorier } from "./gestion";
 import { versDate } from "./dates";
 
@@ -661,4 +662,17 @@ export async function supprimerLigneInventaire(ligneId: number, f: FormData) {
   }
   revalidatePath(`/gestion/${siteId}`, "layout");
   redirect(`/gestion/${siteId}/stocks?mois=${l?.inventaire.mois ?? ""}`);
+}
+
+// ---------- Ouverture d'une gestion (administrateur, directeur, compte de l'équipe) ----------
+// La personne valide le code de gestion (pré-rempli) : la gestion s'ouvre et tous les modules restent dans ce site.
+export async function ouvrirGestion(f: FormData) {
+  const u = await exigerRole("ADMIN", "DIRECTEUR", "CUISINE");
+  const code = txt(f, "code").toUpperCase();
+  const suite = txt(f, "suite");
+  const site = await db.siteGestion.findUnique({ where: { code } });
+  const autorise = site && (u.role === "ADMIN" || (await sitesAttribues(u)).some((s) => s.id === site.id));
+  if (!site || !autorise) redirect(`/gestion/ouvrir?code=${encodeURIComponent(code)}&erreur=${encodeURIComponent("Code de gestion inconnu ou non attribué à votre compte.")}`);
+  (await cookies()).set("gestion", String(site!.id), { path: "/", sameSite: "lax", httpOnly: false, maxAge: 60 * 60 * 12 });
+  redirect(suite.startsWith(`/gestion/${site!.id}`) ? suite : `/gestion/${site!.id}`);
 }

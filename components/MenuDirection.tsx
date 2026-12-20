@@ -1,5 +1,6 @@
 import Link from "next/link";
 import LienMenu from "@/components/LienMenu";
+import OublierGestion from "@/components/OublierGestion";
 import GroupeMenu from "@/components/GroupeMenu";
 import { deconnexion } from "@/lib/actions-auth";
 import type { UtilisateurConnecte } from "@/lib/auth";
@@ -14,7 +15,8 @@ export default async function MenuDirection({ u }: { u: UtilisateurConnecte }) {
     db.envoiDecade.count({ where: { statut: "ENVOYE", site: { directeurId: u.id } } }),
   ]);
   return (
-    <nav className="menu menu-direction">
+    <nav className="menu menu-direction" data-contexte={`${u.nom} · Direction`}>
+      <OublierGestion />
       <div className="marque"><div className="logo logo-direction">D</div><div><strong>Direction</strong><span>{moi?.secteur ?? "Mon secteur"}</span></div></div>
       <LienMenu href="/direction" icone="analyse" exact>Tableau de bord du secteur</LienMenu>
       <GroupeMenu id="d-codes" titre="Codes de gestion" ouvertParDefaut chemins={["/direction/codes", "/direction/envois"]}>

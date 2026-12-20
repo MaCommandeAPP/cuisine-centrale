@@ -965,3 +965,23 @@ body.menu-replie nav.menu .gs-code { font-size:11px; letter-spacing:0; }
 .sites-attribues input[type=search] { width:100%; margin-bottom:6px; }
 .sites-attribues label.coche-site { display:inline-flex; align-items:center; gap:6px; }
 .sites-attribues label[hidden] { display:none !important; }
+
+/* Retour au profil principal et sélecteur d'établissement */
+.retour-accueil { font-weight:700; }
+.selecteur-site { display:flex; flex-direction:column; gap:4px; margin:0 10px 10px; font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:#9fb0c8; font-weight:700; }
+.selecteur-site select { text-transform:none; letter-spacing:0; font-size:13px; font-weight:600; width:100%; padding:7px 8px; border-radius:6px; border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.08); color:#fff; }
+.selecteur-site select option { color:#1c2430; background:#fff; }
+body.theme-classique .selecteur-site { color:var(--texte-2); }
+body.theme-classique .selecteur-site select { color:var(--texte); background:var(--blanc); border-color:var(--bord-2); }
+.lien-consolide { display:block; margin:0 12px 10px; font-size:12.5px; color:#9fb0c8; }
+body.menu-replie nav.menu .selecteur-site, body.menu-replie nav.menu .lien-consolide { display:none; }
+.grille-sites { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:16px; }
+.carte-site { display:flex; flex-direction:column; gap:6px; text-decoration:none; }
+.carte-site:hover { border-color:var(--primaire); text-decoration:none; }
+.code-gestion.grand { font-size:18px; padding:4px 10px; align-self:flex-start; }
+.champ-code { font-family:ui-monospace, "SF Mono", Menlo, monospace; font-size:22px !important; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+
+/* Bouton « Mon profil » de la barre du haut : retour au profil depuis n'importe quel module */
+.barre-bouton.bouton-profil { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; font-weight: 600; font-size: 13px; color: var(--texte); border-color: var(--bord); padding: 5px 10px; }
+.barre-bouton.bouton-profil svg { width: 18px; height: 18px; }
+@media (max-width: 700px) { .barre-bouton.bouton-profil span { display: none; } }

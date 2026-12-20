@@ -1,5 +1,6 @@
 import Link from "next/link";
 import MemoEspace from "./MemoEspace";
+import OublierGestion from "./OublierGestion";
 import LienMenu from "@/components/LienMenu";
 import GroupeMenu from "@/components/GroupeMenu";
 import { deconnexion } from "@/lib/actions-auth";
@@ -8,8 +9,9 @@ import type { UtilisateurConnecte } from "@/lib/auth";
 // Menu latéral de l'administration (patron)
 export default function MenuAdmin({ u }: { u: UtilisateurConnecte }) {
   return (
-    <nav className="menu menu-admin">
+    <nav className="menu menu-admin" data-contexte={`${u.nom} · Administration`}>
       <MemoEspace espace="admin" />
+      <OublierGestion />
       <div className="marque"><div className="logo logo-admin">A</div><div><strong>Administration</strong><span>Tous les sites</span></div></div>
       <LienMenu href="/admin" icone="accueil" exact>Tableau de bord</LienMenu>
       <GroupeMenu id="a-clients" titre="Clients" ouvertParDefaut chemins={["/admin/etablissements"]}>

@@ -57,6 +57,12 @@ export default function Ergonomie() {
   // Repère les pages du menu et la page courante à chaque navigation
   useEffect(() => {
     const t = setTimeout(() => {
+      // Titre de l'onglet : la page, puis le profil ou la gestion ouverte
+      const contexte = document.querySelector("[data-contexte]")?.getAttribute("data-contexte");
+      if (contexte) {
+        const page = document.querySelector("nav.menu a.lien.actif")?.textContent?.trim() || document.querySelector("main h1, main h2")?.textContent?.trim();
+        document.title = page ? `${page} · ${contexte}` : contexte;
+      }
       const nav = document.querySelector("nav.menu");
       setActif(!!nav);
       document.body.classList.toggle("avec-barre", !!nav);
@@ -106,6 +112,10 @@ export default function Ergonomie() {
         <nav className="ariane" aria-label="Fil d'Ariane">
           {ariane ? <>{ariane.groupe && <><span>{ariane.groupe}</span><span className="sep">›</span></>}<strong>{ariane.titre}</strong></> : null}
         </nav>
+        <a href="/profil" className="barre-bouton bouton-profil" title="Revenir à mon profil (choisir un autre établissement)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg>
+          <span>Mon profil</span>
+        </a>
         <button type="button" className="barre-bouton bouton-style" title="Changer de style (pro / classique)" aria-label="Changer de style"
           onClick={() => { const c = document.body.classList.toggle("theme-classique"); localStorage.setItem("theme", c ? "classique" : "pro"); }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 000 18z" fill="currentColor" /></svg>

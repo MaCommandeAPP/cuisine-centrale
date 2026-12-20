@@ -7,19 +7,21 @@ import { peut, type UtilisateurConnecte } from "@/lib/auth";
 import { libelleFonction } from "@/lib/droits";
 import { db } from "@/lib/db";
 import MenuGestion from "@/components/MenuGestion";
+import { gestionActive } from "@/lib/contexte";
 
 const LIBELLE_ROLE = { ADMIN: "Administrateur", CUISINE: "Cuisine centrale", ETABLISSEMENT: "Établissement", CHAUFFEUR: "Chauffeur", GESTION: "Code de gestion", DIRECTEUR: "Directeur" };
 
 // Menu latéral du module « Cuisine centrale »
 export default async function MenuCuisine({ u }: { u: UtilisateurConnecte }) {
-  const site = u.role === "GESTION" ? await db.siteGestion.findUnique({ where: { utilisateurId: u.id } }) : null;
+  const site = await gestionActive(u);
   // Un code de gestion garde son propre menu, où la cuisine centrale est intégrée
   if (site) return <MenuGestion u={u} site={site} />;
+  const param = await db.parametres.findUnique({ where: { id: 1 } });
   return (
-    <nav className="menu">
+    <nav className="menu" data-contexte={`${u.nom} · ${param?.nomCuisine ?? "Cuisine centrale"}`}>
       <MemoEspace espace="cuisine" />
-      <div className="marque"><div className="logo">CC</div><div><strong>Cuisine centrale</strong><span>Commandes, production, livraisons</span></div></div>
-      {u.role === "ADMIN" && <Link href="/admin" className="retour-admin">← Administration</Link>}
+      <div className="marque"><div className="logo">CC</div><div><strong>{param?.nomCuisine ?? "Cuisine centrale"}</strong><span>{u.nom} · {libelleFonction(u.fonction) ?? LIBELLE_ROLE[u.role]}</span></div></div>
+      {u.role === "ADMIN" && <a href="/profil" className="retour-admin">← Administration</a>}
       {u.role === "DIRECTEUR" && <Link href="/direction" className="retour-admin">← Direction</Link>}
       <LienMenu href="/" icone="accueil" exact>Tableau de bord</LienMenu>
       {peut(u, "production") && (

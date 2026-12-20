@@ -6,6 +6,7 @@ import { sitesAttribues, type UtilisateurConnecte } from "@/lib/auth";
 import { aDroitCuisine, libelleFonction } from "@/lib/droits";
 import type { SiteGestion } from "@prisma/client";
 import { db } from "@/lib/db";
+import SelecteurSite from "@/components/SelecteurSite";
 
 // Menu latéral unique d'un code de gestion : tous les modules ouverts par le code
 // (gestion, cuisine centrale, HACCP) sont intégrés ici, sans changer d'application.
@@ -17,7 +18,9 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
   const b = `/gestion/${site.id}`;
   const m = (cle: string) => site.modules.includes(cle);
   // Le directeur pilote la gestion : il n'ouvre ni la cuisine centrale ni le HACCP de ses sites
-  const cuisine = site.accesCuisineCentrale && !directeur && !equipe;
+  const cuisine = site.accesCuisineCentrale && !directeur && (!equipe || aDroitCuisine(u.droits));
+  // Droit sur un module (l'équipe ne voit que ce que l'administrateur lui a donné)
+  const d = (cle: string) => !equipe || u.droits.includes(cle);
   const voitHaccp = site.modules.includes("haccp") && !directeur && (!equipe || u.droits.includes("haccp"));
   // Un site qui a la cuisine centrale tient le HACCP de la cuisine (production, réceptions, livraisons)
   const espaceHaccp = cuisine ? "cuisine" : String(site.id);
@@ -27,67 +30,63 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
     voitHaccp ? db.haccpNonConformite.count({ where: { espace: espaceHaccp, statut: "OUVERTE" } }) : 0,
   ]);
   return (
-    <nav className="menu gs-menu">
+    <nav className="menu gs-menu" data-contexte={`${site.code} · ${site.nom}`}>
       <div className="gs-code-bloc">
         <span className="gs-code-titre">Code de gestion</span>
         <strong className="gs-code">{site.code}</strong>
         <span className="gs-code-nom">{site.nom}</span>
         <span className="gs-code-type">{site.type}</span>
       </div>
-      {directeur && <Link href="/direction" className="retour-admin">← Direction</Link>}
-      {equipe && aDroitCuisine(u.droits) && <Link href="/" className="retour-admin">← Cuisine centrale</Link>}
-      {(u.role === "ADMIN" || directeur || (equipe && autres.length > 1)) && (
-        <details className="gs-changer">
-          <summary>Changer de site</summary>
-          {directeur ? <Link href="/direction">Tableau de bord du secteur</Link> : u.role === "ADMIN" ? <><Link href="/admin">Retour à l&apos;administration</Link>
-          <Link href="/gestion">Vue consolidée (tous les sites)</Link></> : null}
-          {autres.filter((a) => a.id !== site.id).map((a) => <Link key={a.id} href={`/gestion/${a.id}`}>{a.code} · {a.nom}</Link>)}
-        </details>
-      )}
+      {/* Retour au profil principal, toujours visible */}
+      {u.role === "ADMIN" && <a href="/profil" className="retour-admin retour-accueil">⌂ Mon profil · Administration</a>}
+      {directeur && <a href="/profil" className="retour-admin retour-accueil">⌂ Mon profil · Direction</a>}
+      {equipe && <a href="/profil" className="retour-admin retour-accueil">⌂ Mon profil{autres.length > 1 ? " · mes établissements" : ""}</a>}
+      {(u.role === "ADMIN" || autres.length > 1) && <SelecteurSite actuel={site.id} sites={autres.some((a) => a.id === site.id) ? autres : [{ id: site.id, code: site.code, nom: site.nom }, ...autres]} />}
+      {u.role === "ADMIN" && <Link href="/gestion" className="lien-consolide">Vue consolidée de tous les sites</Link>}
       {site.modules.length > 0 && <LienMenu href={b} icone="analyse" exact>Tableau de bord gestion</LienMenu>}
       {cuisine && (
         <>
-          <GroupeMenu id="gs-cuisine" titre="Cuisine centrale" ouvertParDefaut chemins={["/", "/commandes", "/production", "/admin/menus"]}>
+          {d("production") && <GroupeMenu id="gs-cuisine" titre="Cuisine centrale" ouvertParDefaut chemins={["/", "/commandes", "/production", "/admin/menus"]}>
             <LienMenu href="/" icone="accueil" exact>Tableau de bord cuisine</LienMenu>
             <LienMenu href="/commandes" icone="commandes">Commandes reçues</LienMenu>
             <LienMenu href="/admin/menus" icone="menus">Menus</LienMenu>
             <LienMenu href="/production" icone="production">Plan de production</LienMenu>
             <LienMenu href="/production/historique" icone="historique">Plans enregistrés</LienMenu>
-          </GroupeMenu>
-          <GroupeMenu id="gs-livraisons" titre="Livraisons" chemins={["/livraisons", "/admin/tournees", "/admin/chauffeurs", "/admin/vehicules"]}>
+          </GroupeMenu>}
+          {d("livraisons") && <GroupeMenu id="gs-livraisons" titre="Livraisons" chemins={["/livraisons", "/admin/tournees", "/admin/chauffeurs", "/admin/vehicules"]}>
             <LienMenu href="/livraisons" icone="livraison" exact>Plan de livraison</LienMenu>
             <LienMenu href="/livraisons/assistant" icone="analyse">Assistant de tournées</LienMenu>
             <LienMenu href="/admin/tournees" icone="tournees">Tournées</LienMenu>
             <LienMenu href="/admin/chauffeurs" icone="chauffeurs">Chauffeurs</LienMenu>
             <LienMenu href="/admin/vehicules" icone="livraison">Véhicules</LienMenu>
-          </GroupeMenu>
-          <GroupeMenu id="gs-clients" titre="Clients" ouvertParDefaut chemins={["/admin/etablissements"]}>
+          </GroupeMenu>}
+          {d("clients") && <GroupeMenu id="gs-clients" titre="Clients" ouvertParDefaut chemins={["/admin/etablissements"]}>
             <LienMenu href="/admin/etablissements" icone="etablissements">Établissements clients</LienMenu>
             <LienMenu href="/client" icone="client" nouvelOnglet>Site de commande des clients</LienMenu>
-          </GroupeMenu>
-          <GroupeMenu id="gs-referentiels" titre="Fiches et référentiels" chemins={["/admin/recettes", "/admin/produits", "/admin/fournisseurs", "/admin/convives"]}>
+          </GroupeMenu>}
+          {d("referentiels") && <GroupeMenu id="gs-referentiels" titre="Fiches et référentiels" chemins={["/admin/recettes", "/admin/produits", "/admin/fournisseurs", "/admin/convives"]}>
             <LienMenu href="/admin/recettes" icone="recettes">Fiches recettes</LienMenu>
             <LienMenu href="/admin/produits" icone="produits">Catalogue produits</LienMenu>
             <LienMenu href="/admin/fournisseurs" icone="fournisseurs">Fournisseurs</LienMenu>
             <LienMenu href="/admin/convives" icone="convives">Types de convives</LienMenu>
-          </GroupeMenu>
-          <GroupeMenu id="gs-fournisseurs" titre="Commandes fournisseurs" ouvertParDefaut chemins={["/commandes-fournisseurs"]}>
+          </GroupeMenu>}
+          {d("fournisseurs") && <GroupeMenu id="gs-fournisseurs" titre="Commandes fournisseurs" ouvertParDefaut chemins={["/commandes-fournisseurs"]}>
         <LienMenu href="/commandes-fournisseurs" icone="panier" exact>Tableau de bord achats</LienMenu>
         <LienMenu href="/commandes-fournisseurs/besoins" icone="analyse">Besoins et propositions</LienMenu>
         <LienMenu href="/commandes-fournisseurs/commandes" icone="commandes">Bons de commande</LienMenu>
         <LienMenu href="/commandes-fournisseurs/mercuriale" icone="euro">Mercuriale</LienMenu>
-      </GroupeMenu>
+      </GroupeMenu>}
         </>
       )}
       {/* Modules Fiches et référentiels / Commandes fournisseurs sur un site sans cuisine centrale */}
-      {!cuisine && !directeur && !equipe && m("referentiels") && (
+      {!cuisine && !directeur && d("referentiels") && m("referentiels") && (
         <GroupeMenu id="gs-referentiels" titre="Fiches et référentiels" chemins={["/admin/recettes", "/admin/produits", "/admin/fournisseurs", "/admin/convives"]}>
             <LienMenu href="/admin/recettes" icone="recettes">Fiches recettes</LienMenu>
             <LienMenu href="/admin/produits" icone="produits">Catalogue produits</LienMenu>
             <LienMenu href="/admin/fournisseurs" icone="fournisseurs">Fournisseurs</LienMenu>
             <LienMenu href="/admin/convives" icone="convives">Types de convives</LienMenu>
           </GroupeMenu>)}
-      {!cuisine && !directeur && !equipe && m("fournisseurs") && (
+      {!cuisine && !directeur && d("fournisseurs") && m("fournisseurs") && (
         <GroupeMenu id="gs-fournisseurs" titre="Commandes fournisseurs" ouvertParDefaut chemins={["/commandes-fournisseurs"]}>
         <LienMenu href="/commandes-fournisseurs" icone="panier" exact>Tableau de bord achats</LienMenu>
         <LienMenu href="/commandes-fournisseurs/commandes" icone="commandes">Bons de commande</LienMenu>
@@ -129,8 +128,7 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
         <div className="nom">{u.role === "ADMIN" || directeur || equipe ? u.nom : site.responsable ?? site.nom}</div>
         <div className="role">{u.role === "ADMIN" ? "Administrateur" : directeur || equipe ? libelleFonction(u.fonction) ?? (directeur ? "Directeur" : "Équipe") : `Code ${site.code}`}</div>
         <div className="actions">
-          {u.role === "ADMIN" && <Link href="/admin">Administration</Link>}
-          {directeur && <Link href="/direction">Direction</Link>}
+          <a href="/profil">Mon profil</a>
           {equipe && <Link href="/compte">Mon compte</Link>}
           <form action={deconnexion}><button className="lien-bouton">Se déconnecter</button></form>
         </div>

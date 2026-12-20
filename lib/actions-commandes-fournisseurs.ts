@@ -45,7 +45,7 @@ export async function creerCommande(f: FormData) {
 // Transforme les propositions (plan de production + stock minimum) en bons de commande brouillons, un par fournisseur
 export async function creerDepuisPropositions(f: FormData) {
   const { u, auteur } = await contexte();
-  if (u.role === "GESTION" && (await siteCommandes(u))) err(B, "Les propositions sont calculées pour la cuisine centrale.");
+  if (await siteCommandes(u)) err(B, "Les propositions sont calculées pour la cuisine centrale.");
   const debut = txt(f, "debut") || aujourdhuiISO();
   const jours = Math.min(14, Math.max(1, Number(txt(f, "jours")) || 7));
   const choisis = f.getAll("fournisseurs").map(Number);

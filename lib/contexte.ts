@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { db } from "./db";
 import { sitesAttribues, type UtilisateurConnecte } from "./auth";
 
@@ -15,4 +16,28 @@ export async function gestionActive(u: UtilisateurConnecte) {
   if (!id || !["ADMIN", "DIRECTEUR", "CUISINE"].includes(u.role)) return null;
   if (u.role !== "ADMIN" && !(await sitesAttribues(u)).some((s) => s.id === id)) return null;
   return db.siteGestion.findUnique({ where: { id } });
+}
+
+/**
+ * Codes de gestion dont la personne voit les clients (onglet Clients).
+ * null : tous les clients (administrateur sans gestion ouverte).
+ * Sinon : la gestion ouverte, ou à défaut les codes attribués au compte. Aucun code : aucun client.
+ */
+export async function codesClients(u: UtilisateurConnecte): Promise<{ id: number; code: string; nom: string }[] | null> {
+  const active = await gestionActive(u);
+  if (active) return [{ id: active.id, code: active.code, nom: active.nom }];
+  if (u.role === "ADMIN") return null;
+  return sitesAttribues(u);
+}
+
+/** Filtre Prisma des clients visibles par la personne. */
+export async function filtreClients(u: UtilisateurConnecte) {
+  const codes = await codesClients(u);
+  return codes === null ? {} : { siteId: { in: codes.map((c) => c.id) } };
+}
+
+/** Vérifie que le client appartient à l'un des codes de la personne (sinon retour à la liste). */
+export async function exigerClient(u: UtilisateurConnecte, etablissementId: number) {
+  const ok = await db.etablissement.findFirst({ where: { id: etablissementId, ...(await filtreClients(u)) }, select: { id: true } });
+  if (!ok) redirect("/admin/etablissements");
 }

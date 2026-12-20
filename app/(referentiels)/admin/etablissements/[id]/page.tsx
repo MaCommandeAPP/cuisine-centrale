@@ -4,13 +4,20 @@ import { enregistrerEtablissement, ajouterAccesEmail, retirerAccesEmail, regener
 import { lienAcces, urlBase, smtpConfigure } from "@/lib/acces";
 import BoutonCopier from "@/components/BoutonCopier";
 import { JOURS, TYPES_ETABLISSEMENT } from "@/lib/constantes";
+import { redirect } from "next/navigation";
+import { codesClients, exigerClient } from "@/lib/contexte";
 
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cree?: string; acces?: string; nouveauLien?: string }> }) {
-  await exigerDroit("clients");
+  const u = await exigerDroit("clients");
   const { id } = await params;
   const sp = await searchParams;
+  if (id !== "nouveau") await exigerClient(u, Number(id));
+  // Codes de gestion proposés pour le rattachement : ceux de la personne (tous pour l'administrateur)
+  const codes = await codesClients(u);
+  if (codes !== null && codes.length === 0) redirect("/admin/etablissements");
+  const choixCodes = codes ?? await db.siteGestion.findMany({ where: { actif: true }, orderBy: { code: "asc" }, select: { id: true, code: true, nom: true } });
   const e = id === "nouveau" ? null : await db.etablissement.findUnique({ where: { id: Number(id) }, include: { services: true, convives: true, acces: { orderBy: { email: "asc" } } } });
   const url = e ? `${await urlBase()}/acces/${await lienAcces(e.id)}` : "";
   const autresSites = e ? await db.accesEtablissement.groupBy({ by: ["email"], where: { email: { in: e.acces.map((a) => a.email) } }, _count: true }) : [];
@@ -58,6 +65,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="ligne">
           <label className="champ large">Nom<input name="nom" defaultValue={e?.nom} required /></label>
           <label className="champ">Type<select name="type" defaultValue={e?.type}>{TYPES_ETABLISSEMENT.map((t) => <option key={t}>{t}</option>)}</select></label>
+          <label className="champ">Code de gestion<select name="siteId" defaultValue={e?.siteId ?? (codes ? codes[0].id : "")} required={codes !== null}>{codes === null && <option value="">Aucun</option>}{choixCodes.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nom}</option>)}{e?.siteId && !choixCodes.some((c) => c.id === e.siteId) && <option value={e.siteId}>Code inactif</option>}</select></label>
           <label className="champ">Tournée<select name="tourneeId" defaultValue={e?.tourneeId ?? ""}><option value="">Aucune</option>{tournees.map((t) => <option key={t.id} value={t.id}>{t.nom}</option>)}</select></label>
         </div>
         <div className="ligne">

@@ -243,6 +243,10 @@ model Etablissement {
   acces              AccesEtablissement[]
   carteId            Int? // menu proposé à cet établissement (sinon le premier menu)
   carte              CarteMenu?             @relation(fields: [carteId], references: [id], onDelete: SetNull)
+  siteId             Int? // code de gestion de rattachement : seuls les comptes qui ont ce code voient ce client
+  site               SiteGestion?           @relation(fields: [siteId], references: [id], onDelete: SetNull)
+
+  @@index([siteId])
 }
 
 // Jours et repas servis (7j/7, midi et/ou soir)
@@ -590,6 +594,7 @@ model SiteGestion {
   directeur            Utilisateur?    @relation("DirecteurSite", fields: [directeurId], references: [id], onDelete: SetNull)
   commandesFournisseurs CommandeFournisseur[]
   equipe                Utilisateur[]   @relation("AccesSites")
+  clients               Etablissement[]
 }
 
 // Profil de taux de charges (non-cadre, cadre, contrat aidé...) détaillé par cotisation

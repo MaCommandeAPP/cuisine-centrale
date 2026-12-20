@@ -214,7 +214,10 @@ async function main() {
   const directeur = await db.utilisateur.create({ data: { nom: "Claire Dumont", email: "directeur@demo.fr", role: "DIRECTEUR", fonction: "directeur_secteur", droits: ["direction"], secteur: "Rhône Nord", motDePasse: await hacherMotDePasse("demo-directeur-2026"),
     modulesAutorises: ["effectifs", "achats", "frais", "personnel", "ventes", "factures", "pilotage"] } });
   await db.siteGestion.updateMany({ where: { id: { in: [scolaire.id, rie.id] } }, data: { directeurId: directeur.id } });
-  await creerSite("GES-0003", "Cuisine centrale Val de Saône", "Cuisine centrale", "M. Maille", 2.5, ["Maternelle", "Élémentaire", "Personnes âgées", "Personnel"], ["Petit-déjeuner", "Déjeuner", "Goûter", "Dîner"], "555 666 777 00030");
+  const centrale = await creerSite("GES-0003", "Cuisine centrale Val de Saône", "Cuisine centrale", "M. Maille", 2.5, ["Maternelle", "Élémentaire", "Personnes âgées", "Personnel"], ["Petit-déjeuner", "Déjeuner", "Goûter", "Dîner"], "555 666 777 00030");
+  // Clients de démo rattachés au code de la cuisine centrale, attribué à l'équipe cuisine (sans code, un compte ne voit aucun client)
+  await db.etablissement.updateMany({ data: { siteId: centrale.id } });
+  await db.siteGestion.update({ where: { id: centrale.id }, data: { equipe: { connect: [{ email: "cuisine@demo.fr" }, { email: "clientele@demo.fr" }] } } });
   const moisDemo = ["2026-09", "2026-10", "2026-11", "2026-12"];
   const remplir = async (site: { id: number }, cfg: { jours: number[]; convives: [string, number, string?][]; panier: number; personnel: [string, string, number, number, number][]; frais: [string, number][]; ventes: (repas: Record<string, number>) => [string, number | null, number, number][] }) => {
     for (const [nom, poste, brut, etp, profilId] of cfg.personnel) await db.salarie.create({ data: { siteId: site.id, nom, poste, salaireBrut: brut, etp, profilId, entreeLe: versDate("2025-09-01") } });

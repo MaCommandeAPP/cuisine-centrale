@@ -24,6 +24,7 @@ const chemins: Record<string, string> = {
   euro: "M17 6a7 7 0 100 12M4 10h9M4 14h9",
   panier: "M3 4h2l2.5 11h11L21 7H7M9 20a1 1 0 100-2 1 1 0 000 2zM18 20a1 1 0 100-2 1 1 0 000 2z",
   budget: "M3 6h18v12H3zM3 10h18M7 15h3",
+  etageres: "M4 3v18M20 3v18M4 7h16M4 12h16M4 17h16",
   alerte: "M12 9v4M12 17h.01M10.3 3.9L2 18a2 2 0 001.7 3h16.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z",
 };
 

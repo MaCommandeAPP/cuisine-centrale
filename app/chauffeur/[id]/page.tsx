@@ -11,12 +11,14 @@ import CarteRoutiere from "@/components/CarteRoutiere";
 import FormIncident from "@/components/FormIncident";
 import { fenetreLisible } from "@/lib/assistant-tournees";
 import { formatDate, dateDansPhrase, FUSEAU } from "@/lib/dates";
+import { signalerNcChargement } from "@/lib/actions-allotissement";
+import { TYPES_NC } from "@/lib/allotissement";
 
 export const dynamic = "force-dynamic";
 
 const hm = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: FUSEAU }).format(d) : "");
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ arret?: string; erreur?: string; livre?: string; terminee?: string; incident?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ arret?: string; erreur?: string; livre?: string; terminee?: string; incident?: string; nc?: string }> }) {
   const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
   const { id } = await params;
   const sp = await searchParams;
@@ -36,6 +38,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const cuisine = pos(prm);
   const restants = tj.arrets.filter((a) => !a.livreLe).map((a) => pos(a.etablissement)).filter((p): p is { lat: number; lon: number } => !!p);
   const parcours = lienItineraire(cuisine, restants);
+  // Lien avec l'allotissement : place de chaque client et non-conformités constatées au chargement
+  const [placesAllot, ncTournee] = await Promise.all([
+    db.allotEmplacement.findMany({ where: { etablissementId: { in: tj.arrets.map((a) => a.etablissementId) } }, include: { etagere: true } }),
+    db.allotNonConformite.findMany({ where: { tourneeJourId: tj.id }, include: { etablissement: true }, orderBy: { creeLe: "desc" } }),
+  ]);
+  const placeAllot = new Map(placesAllot.map((p) => [p.etablissementId, p]));
   const incident = await db.incidentTournee.findFirst({ where: { tourneeJourId: tj.id, resoluLe: null }, orderBy: { creeLe: "desc" } });
   const etapesCarte = tj.arrets.filter((a) => pos(a.etablissement)).map((a) => ({ ...pos(a.etablissement)!, nom: a.etablissement.nom, livre: !!a.livreLe, info: a.livreLe ? `Livré à ${hm(a.livreLe)}` : `Prévu vers ${h.heures[tj.arrets.indexOf(a)]}` }));
 
@@ -56,6 +64,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {sp.livre && <div className="ch-message ok">Livraison enregistrée.</div>}
       {sp.terminee && <div className="ch-message ok">Tournée terminée. Merci !</div>}
       {sp.incident && <div className="ch-message ok">La cuisine est prévenue.</div>}
+      {sp.nc && <div className={`ch-message ${sp.nc === "rouge" ? "erreur" : "ok"}`}>{sp.nc === "rouge" ? "Non-conformité enregistrée. Ce client passe en rouge : il sera contrôlé en fin d'allotissement." : "Non-conformité enregistrée, l'allotissement est prévenu."}</div>}
 
       {incident && (
         <div className="ch-carte ch-incident-en-cours">
@@ -82,6 +91,23 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </details>
       )}
 
+      {tj.statut !== "TERMINEE" && (
+        <details className="ch-carte ch-signaler" id="chargement" open={!!sp.nc}>
+          <summary>Contrôle au chargement : signaler une non-conformité</summary>
+          <form action={signalerNcChargement} className="ch-livraison">
+            <input type="hidden" name="tourneeJourId" value={tj.id} />
+            <label>Client<select name="etablissementId" required defaultValue="">
+              <option value="" disabled>Choisir…</option>
+              {tj.arrets.map((a) => { const p = placeAllot.get(a.etablissementId); return <option key={a.id} value={a.etablissementId}>{p ? `n° ${p.numero} · ` : ""}{a.etablissement.nom}</option>; })}
+            </select></label>
+            <label>Problème<select name="type" required defaultValue="MANQUANT">{Object.entries(TYPES_NC).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <label>Précision (facultatif)<input name="commentaire" placeholder="ex. 2 caisses au lieu de 3" autoComplete="off" /></label>
+            <button className="ch-bouton second">Signaler</button>
+          </form>
+          {ncTournee.length > 0 && <ul className="ch-muted">{ncTournee.map((n) => <li key={n.id}>{n.etablissement.nom} : {TYPES_NC[n.type] ?? n.type}{n.commentaire ? ` (${n.commentaire})` : ""}{n.soldeeLe ? " · soldée" : ""}</li>)}</ul>}
+        </details>
+      )}
+
       {tj.statut === "PREVUE" && (
         <form action={demarrerTournee} className="ch-carte ch-action">
           <input type="hidden" name="id" value={tj.id} />
@@ -100,7 +126,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <li key={a.id} id={`arret-${a.id}`} className={`ch-carte ch-arret${livre ? " livre" : ""}${estOuvert ? " ouvert" : ""}`}>
               <div className="ch-ligne">
                 <span className="ch-rang">{livre ? "✓" : i + 1}</span>
-                <div className="ch-arret-nom"><strong>{a.etablissement.nom}</strong><span className="ch-muted">{livre ? `Livré à ${hm(a.livreLe)}` : `Prévu vers ${h.heures[i]}${fenetreLisible(a.etablissement) ? ` · réception ${fenetreLisible(a.etablissement)}` : ""}`}</span></div>
+                <div className="ch-arret-nom"><strong>{a.etablissement.nom}</strong>{placeAllot.get(a.etablissementId) && <span className="ch-muted">Allot n° {placeAllot.get(a.etablissementId)!.numero} · étagère E{placeAllot.get(a.etablissementId)!.etagere.numero}, niveau {placeAllot.get(a.etablissementId)!.niveau}</span>}<span className="ch-muted">{livre ? `Livré à ${hm(a.livreLe)}` : `Prévu vers ${h.heures[i]}${fenetreLisible(a.etablissement) ? ` · réception ${fenetreLisible(a.etablissement)}` : ""}`}</span></div>
                 {!estOuvert && tj.statut !== "PREVUE" && <Link href={`?arret=${a.id}#arret-${a.id}`} className="ch-lien">{livre ? "Corriger" : "Ouvrir"}</Link>}
               </div>
               {livre && !estOuvert && <div className={`ch-releve${alerte ? " alerte" : ""}`}>{a.temperature?.toLocaleString("fr-FR")} °C · reçu par {a.receptionnaire}{a.reserves && <> · réserve : {a.reserves}</>}</div>}

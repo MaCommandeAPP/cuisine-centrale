@@ -139,3 +139,7 @@ Attention : `npm run db:seed` remet les données de démonstration (et efface to
 ## Profil d'un membre de l'équipe (directeur de cuisine centrale, chef gérant…)
 
 « Mon profil » ouvre une page avec, à gauche, les modules autorisés à la création du compte (production, livraisons, clients, fiches, commandes fournisseurs, HACCP) et la liste de ses codes de gestion ; au centre, la synthèse de ses codes, au choix **cumulée** (tous mes codes) ou **code par code**, au mois ou en cumul depuis janvier. Le choix code par code existe aussi dans la vue consolidée de l'administrateur et de la direction.
+
+**Données de mes gestions** (menu du profil, de la direction et de l'administration) : consultation de toutes les saisies des codes de gestion attribués, par onglet (effectifs, achats et EGalim, frais généraux, ventes, factures, personnel, stocks), **cumulées** avec une colonne par code, ou **code par code**, au mois ou en cumul depuis janvier. Pour saisir, on ouvre le code de gestion.
+
+Le menu d'un membre de l'équipe qui a des codes de gestion s'intitule « Mon profil » ; le module HACCP s'ouvre dans ce menu (plus d'écran séparé).

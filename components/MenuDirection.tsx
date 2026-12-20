@@ -19,6 +19,7 @@ export default async function MenuDirection({ u }: { u: UtilisateurConnecte }) {
       <OublierGestion />
       <div className="marque"><div className="logo logo-direction">D</div><div><strong>Direction</strong><span>{moi?.secteur ?? "Mon secteur"}</span></div></div>
       <LienMenu href="/direction" icone="analyse" exact>Tableau de bord du secteur</LienMenu>
+      <LienMenu href="/gestion/donnees" icone="budget">Données de mes gestions</LienMenu>
       <GroupeMenu id="d-codes" titre="Codes de gestion" ouvertParDefaut chemins={["/direction/codes", "/direction/envois"]}>
         <LienMenu href="/direction/codes" icone="cle">Codes et modules</LienMenu>
         <LienMenu href="/direction/envois" icone="fournisseurs">Factures des sites{aViser ? ` (${aViser})` : ""}</LienMenu>

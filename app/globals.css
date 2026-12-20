@@ -1025,3 +1025,6 @@ body.menu-replie nav.menu .selecteur-site, body.menu-replie nav.menu .lien-conso
 .total-panier { font-size: 16px; }
 .texte-vert { color: #1f7a4d; }
 @media (max-width: 1000px) { .catalogue-commande { grid-template-columns: 1fr; } .panier-commande, .catalogue-filtres { position: static; } }
+.onglets a.onglet { border-bottom: 2px solid transparent; color: var(--texte-2); padding: 10px 14px; font-weight: 600; margin-bottom: -1px; text-decoration: none; white-space: nowrap; }
+.onglets a.onglet:hover { color: var(--texte); }
+.onglets a.onglet.actif { color: var(--primaire-fonce); border-bottom-color: var(--primaire); }

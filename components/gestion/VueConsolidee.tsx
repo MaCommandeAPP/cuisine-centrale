@@ -26,7 +26,7 @@ export default async function VueConsolidee({ sites: tous, mois, cumul, base, li
     <>
         <h2>{choisi ? `${choisi.code} · ${choisi.nom}` : "Analyse consolidée"} · {periode}</h2>
         <p className="sous">{choisi ? "Indicateurs de ce code de gestion seul." : `${tous.length} code(s) de gestion cumulés.`} Cliquez sur un site pour entrer dans sa gestion.</p>
-        {tous.length > 1 && (
+        {tous.length >= 1 && (
           <div className="puces choix-codes" role="tablist" aria-label="Vue cumulée ou code par code">
             <Link className={`bouton ${choisi ? "second" : ""}`} href={`${base}${q({ code: undefined })}`}>Tous mes codes (cumulé)</Link>
             {tous.map((s) => <Link key={s.id} className={`bouton ${choisi?.id === s.id ? "" : "second"}`} href={`${base}${q({ code: s.id })}`} title={s.nom}>{s.code}</Link>)}

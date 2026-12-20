@@ -19,12 +19,15 @@ export default async function MenuCuisine({ u, profil }: { u: UtilisateurConnect
   const param = await db.parametres.findUnique({ where: { id: 1 } });
   const mesCodes = u.role === "CUISINE" ? await sitesAttribues(u) : [];
   return (
-    <nav className="menu" data-contexte={`${u.nom} · ${param?.nomCuisine ?? "Cuisine centrale"}`}>
+    <nav className="menu" data-contexte={mesCodes.length ? `${u.nom} · Mon profil` : `${u.nom} · ${param?.nomCuisine ?? "Cuisine centrale"}`}>
       <MemoEspace espace="cuisine" />
-      <div className="marque"><div className="logo">CC</div><div><strong>{param?.nomCuisine ?? "Cuisine centrale"}</strong><span>{u.nom} · {libelleFonction(u.fonction) ?? LIBELLE_ROLE[u.role]}</span></div></div>
+      {mesCodes.length > 0
+        ? <div className="marque"><div className="logo">{u.nom.split(/\s+/).map((m) => m[0]).join("").slice(0, 2).toUpperCase()}</div><div><strong>Mon profil</strong><span>{u.nom} · {libelleFonction(u.fonction) ?? LIBELLE_ROLE[u.role]}</span></div></div>
+        : <div className="marque"><div className="logo">CC</div><div><strong>{param?.nomCuisine ?? "Cuisine centrale"}</strong><span>{u.nom} · {libelleFonction(u.fonction) ?? LIBELLE_ROLE[u.role]}</span></div></div>}
       {u.role === "ADMIN" && <a href="/profil" className="retour-admin">← Administration</a>}
       {u.role === "DIRECTEUR" && <Link href="/direction" className="retour-admin">← Direction</Link>}
       {mesCodes.length > 0 && <LienMenu href="/gestion" icone="analyse" exact>Mon profil · synthèse</LienMenu>}
+      {mesCodes.length > 0 && <LienMenu href="/gestion/donnees" icone="budget">Données de mes gestions</LienMenu>}
       {mesCodes.length > 0 && (
       <GroupeMenu id="mes-codes" titre={`Mes codes de gestion (${mesCodes.length})`} ouvertParDefaut chemins={["/gestion/"]}>
         {mesCodes.map((s) => <LienMenu key={s.id} href={`/gestion/${s.id}`} icone="cle">{s.code} · {s.nom}</LienMenu>)}
@@ -67,8 +70,19 @@ export default async function MenuCuisine({ u, profil }: { u: UtilisateurConnect
         <LienMenu href="/commandes-fournisseurs/mercuriale" icone="euro">Mercuriale</LienMenu>
       </GroupeMenu>)}
       {peut(u, "haccp") && (
-      <GroupeMenu id="hygiene" titre="Hygiène" ouvertParDefaut chemins={["/haccp/cuisine"]}>
-        <LienMenu href="/haccp/cuisine" icone="alerte">HACCP et traçabilité</LienMenu>
+      <GroupeMenu id="hygiene" titre="HACCP" chemins={["/haccp/cuisine"]}>
+        <LienMenu href="/haccp/cuisine" icone="accueil" exact>Tableau de bord HACCP</LienMenu>
+        <LienMenu href="/haccp/cuisine/receptions" icone="panier">Réception et lots</LienMenu>
+        <LienMenu href="/haccp/cuisine/temperatures" icone="alerte">Températures</LienMenu>
+        <LienMenu href="/haccp/cuisine/cuissons" icone="production">Cuissons et refroidissement</LienMenu>
+        <LienMenu href="/haccp/cuisine/plats-temoins" icone="menus">Plats témoins</LienMenu>
+        <LienMenu href="/haccp/cuisine/nettoyage" icone="historique">Nettoyage et désinfection</LienMenu>
+        <LienMenu href="/haccp/cuisine/tracabilite" icone="cle">Traçabilité</LienMenu>
+        <LienMenu href="/haccp/cuisine/non-conformites" icone="alerte">Non-conformités</LienMenu>
+        <LienMenu href="/haccp/cuisine/controles" icone="analyse">Contrôles périodiques</LienMenu>
+        <LienMenu href="/haccp/cuisine/livraisons" icone="livraison">Températures de livraison</LienMenu>
+        <LienMenu href="/haccp/cuisine/registre" icone="recettes">Registre imprimable</LienMenu>
+        <LienMenu href="/haccp/cuisine/parametres" icone="parametres">Paramétrage HACCP</LienMenu>
       </GroupeMenu>)}
       <div className="pied">
         <div className="nom">{u.nom}</div>

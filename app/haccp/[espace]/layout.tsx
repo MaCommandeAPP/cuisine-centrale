@@ -5,6 +5,7 @@ import { deconnexion } from "@/lib/actions-auth";
 import { db } from "@/lib/db";
 import MenuGestion from "@/components/MenuGestion";
 import { gestionActive } from "@/lib/contexte";
+import MenuCuisine from "@/components/MenuCuisine";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,8 @@ export default async function Layout({ children, params }: { children: React.Rea
   const site = ouverte && (ouverte.accesCuisineCentrale ? ctx.espace === "cuisine" : ctx.espace === String(ouverte.id)) ? ouverte : null;
   // Code de gestion : le HACCP s'affiche dans le menu de son espace
   if (site) return <div className="app gs-app"><MenuGestion u={ctx.u} site={site} /><main>{children}</main></div>;
+  // HACCP de la cuisine centrale : intégré au menu de la cuisine (ou du profil), sans changer d'écran
+  if (ctx.cuisine && ctx.u.role !== "GESTION") return <div className="app"><MenuCuisine u={ctx.u} profil /><main>{children}</main></div>;
   return (
     <div className="app">
       <nav className="menu menu-haccp" data-contexte={`${ctx.u.nom} · HACCP ${ctx.nom}`}>

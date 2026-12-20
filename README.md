@@ -122,3 +122,11 @@ Tâche planifiée de verrouillage (les pages cuisine verrouillent aussi à l'ouv
 - Gestion des stocks (entrées, sorties automatiques à la production) et bons de commande fournisseurs.
 - Bons de livraison signés électroniquement.
 - Facturation mensuelle et export comptable.
+
+## Vider la base (repartir d'une application vierge)
+
+Administration › Réglages › **Vider la base** : tapez `VIDER` puis validez. Tout est supprimé (clients, recettes, produits, fournisseurs, menus, commandes, tournées, codes de gestion, HACCP, comptes non administrateur), sauf les comptes administrateur (même mot de passe) et les taux de TVA / charges par défaut.
+
+En ligne de commande, dans le dossier de l'application : `npm run db:vider` (demande de taper VIDER). Sauvegarde préalable possible : `pg_dump cuisine > sauvegarde.sql`.
+
+Attention : `npm run db:seed` remet les données de démonstration (et efface tout).

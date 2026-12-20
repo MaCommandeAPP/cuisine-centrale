@@ -132,6 +132,19 @@ async function lienInvitation(utilisateurId: number, envoyer: boolean): Promise<
   return `/admin/utilisateurs?invitation=${jeton}&pour=${utilisateurId}${envoye ? "&envoye=1" : ""}#compte-${utilisateurId}`;
 }
 
+// Suppression définitive d'un compte de l'équipe (ses plans enregistrés restent, sans auteur ; ses sites n'ont plus de directeur)
+export async function supprimerUtilisateur(f: FormData) {
+  const moi = await exigerRole("ADMIN");
+  const id = Number(txt(f, "id")) || 0;
+  if (id === moi.id) err("/admin/utilisateurs", "Vous ne pouvez pas supprimer votre propre compte.");
+  const u = await db.utilisateur.findUnique({ where: { id } });
+  if (!u || !["ADMIN", "DIRECTEUR", "CUISINE"].includes(u.role)) err("/admin/utilisateurs", "Compte introuvable.");
+  if (u!.role === "ADMIN" && (await db.utilisateur.count({ where: { role: "ADMIN", actif: true, id: { not: id } } })) === 0) err("/admin/utilisateurs", "Il doit rester au moins un administrateur actif.");
+  await db.utilisateur.delete({ where: { id } });
+  revalidatePath("/admin/utilisateurs");
+  redirect(`/admin/utilisateurs?supprime=${encodeURIComponent(u!.nom)}`);
+}
+
 export async function genererInvitation(f: FormData) {
   await exigerRole("ADMIN");
   const id = Number(txt(f, "id")) || 0;

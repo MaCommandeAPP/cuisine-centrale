@@ -928,3 +928,6 @@ body:not(.theme-classique) .onglet-menu.actif, body:not(.theme-classique) .ongle
 .lien-invitation .champ-lien { flex:1; min-width:280px; font-family:ui-monospace, monospace; font-size:12.5px; }
 #liste-utilisateurs [hidden] { display:none !important; }
 .filtres input[type=search] { min-width:340px; }
+.supprimer-compte { margin-top:6px; }
+.supprimer-compte > summary { cursor:pointer; color:var(--rouge); font-size:13px; font-weight:600; }
+.supprimer-compte form { margin-top:8px; align-items:center; }

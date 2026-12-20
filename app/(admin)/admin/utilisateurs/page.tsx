@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { exigerRole } from "@/lib/auth";
-import { genererInvitation } from "@/lib/actions-auth";
+import { genererInvitation, supprimerUtilisateur } from "@/lib/actions-auth";
 import { urlBase, smtpConfigure } from "@/lib/acces";
 import { formatDateHeure } from "@/lib/dates";
 import { MODULE_CUISINE, MODULES_GESTION } from "@/lib/modules";
@@ -15,9 +15,9 @@ const MODULES = [MODULE_CUISINE, ...MODULES_GESTION].map((m) => ({ cle: m.cle, l
 const sansAccent = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
 const LIB_ROLE: Record<string, string> = { ADMIN: "Administrateur", DIRECTEUR: "Directeur", CUISINE: "Cuisine centrale" };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string; ok?: string; invitation?: string; pour?: string; envoye?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string; ok?: string; invitation?: string; pour?: string; envoye?: string; supprime?: string }> }) {
   const moi = await exigerRole("ADMIN");
-  const { erreur, ok, invitation, pour, envoye } = await searchParams;
+  const { erreur, ok, invitation, pour, envoye, supprime } = await searchParams;
   const [utilisateurs, nbClients] = await Promise.all([
     db.utilisateur.findMany({
       where: { role: { in: ["ADMIN", "DIRECTEUR", "CUISINE"] } }, orderBy: [{ actif: "desc" }, { nom: "asc" }],
@@ -35,6 +35,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       <p className="sous">Comptes de l&apos;équipe. Choisissez la fonction (Directeur de secteur, Chef de secteur, Directeur de cuisine centrale, Chef de cuisine, Chef gérant, Chargé de clientèle…) puis cochez ce à quoi elle donne droit. Laissez le mot de passe vide pour obtenir un lien de connexion à remettre à la personne. Les clients se connectent par le lien de leur établissement ({nbClients} personne(s) côté clients).</p>
       {erreur && <div className="erreur">{erreur}</div>}
       {ok && <div className="ok">Compte enregistré.</div>}
+      {supprime && <div className="ok">Compte de {supprime} supprimé.</div>}
       <details className="carte" open={!utilisateurs.length || Boolean(erreur)}>
         <summary><strong>+ Nouveau compte</strong></summary>
         <div style={{ marginTop: 12 }}><FormUtilisateur modules={MODULES} smtp={smtp} /></div>
@@ -78,6 +79,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
                 <summary>Modifier la fonction et les droits</summary>
                 <FormUtilisateur u={{ id: u.id, nom: u.nom, email: u.email, fonction: u.fonction, droits: u.droits, secteur: u.secteur, modulesAutorises: u.modulesAutorises, actif: u.actif }} estMoi={u.id === moi.id} modules={MODULES} smtp={smtp} />
               </details>
+              {u.id !== moi.id && (
+                <details className="supprimer-compte">
+                  <summary>Supprimer ce compte</summary>
+                  <form action={supprimerUtilisateur} className="ligne">
+                    <input type="hidden" name="id" value={u.id} />
+                    <span className="muted">Suppression définitive : {u.nom} ne pourra plus se connecter.{u.role === "DIRECTEUR" ? " Ses codes de gestion restent, sans directeur." : ""} Pour une absence temporaire, décochez plutôt « Compte actif ».</span>
+                    <button className="danger">Confirmer la suppression</button>
+                  </form>
+                </details>
+              )}
             </div>
           );
         })}

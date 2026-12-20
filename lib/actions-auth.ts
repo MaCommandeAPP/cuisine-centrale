@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { TOUS_MODULES } from "./modules";
 import { revalidatePath } from "next/cache";
 import { db } from "./db";
-import { hacherMotDePasse, verifierMotDePasse, motDePasseValide, ouvrirSession, fermerSession, exigerRole, empreinteJeton, accueilDe, utilisateurConnecte } from "./auth";
+import { hacherMotDePasse, verifierMotDePasse, motDePasseValide, ouvrirSession, fermerSession, exigerRole, empreinteJeton, accueilUtilisateur, utilisateurConnecte } from "./auth";
 import { nouveauJeton, urlBase, envoyerEmail, smtpConfigure } from "./acces";
 import type { Role } from "@prisma/client";
 import { DROITS, FONCTIONS, roleDesDroits } from "./droits";
@@ -31,7 +31,7 @@ export async function connexion(f: FormData) {
   }
   echecs.delete(email);
   await ouvrirSession(u!.id);
-  redirect(accueilDe(u!.role));
+  redirect(await accueilUtilisateur(u!));
 }
 
 export async function deconnexion() {
@@ -88,14 +88,22 @@ export async function enregistrerUtilisateur(f: FormData) {
   };
   if (!data.email || !data.nom) err("/admin/utilisateurs", "Nom et adresse e-mail obligatoires.");
   if (id === moi.id && role !== "ADMIN") err("/admin/utilisateurs", "Vous ne pouvez pas retirer votre propre droit d'administration.");
+  // Codes de gestion attribués (un ou plusieurs) ; pour un directeur, il devient aussi directeur de ces sites
+  const sitesIds = [...new Set(f.getAll("sites").map(Number).filter((n) => n > 0))];
+  const sites = sitesIds.length ? await db.siteGestion.findMany({ where: { id: { in: sitesIds } }, select: { id: true } }) : [];
   let nouveau = 0;
   try {
     if (id) {
-      await db.utilisateur.update({ where: { id }, data: { ...data, ...(mdp ? { motDePasse: await hacherMotDePasse(mdp) } : {}) } });
+      await db.utilisateur.update({ where: { id }, data: { ...data, sitesAttribues: { set: sites }, ...(mdp ? { motDePasse: await hacherMotDePasse(mdp) } : {}) } });
       if ((mdp || !data.actif) && id !== moi.id) await db.session.deleteMany({ where: { utilisateurId: id } });
     } else {
-      nouveau = (await db.utilisateur.create({ data: { ...data, motDePasse: mdp ? await hacherMotDePasse(mdp) : null } })).id;
+      nouveau = (await db.utilisateur.create({ data: { ...data, sitesAttribues: { connect: sites }, motDePasse: mdp ? await hacherMotDePasse(mdp) : null } })).id;
     }
+    const uid = id || nouveau;
+    if (role === "DIRECTEUR") {
+      await db.siteGestion.updateMany({ where: { directeurId: uid, id: { notIn: sites.map((x) => x.id) } }, data: { directeurId: null } });
+      if (sites.length) await db.siteGestion.updateMany({ where: { id: { in: sites.map((x) => x.id) } }, data: { directeurId: uid } });
+    } else await db.siteGestion.updateMany({ where: { directeurId: uid }, data: { directeurId: null } });
   } catch (e) {
     if ((e as { code?: string }).code === "P2002") err("/admin/utilisateurs", "Cette adresse e-mail est déjà utilisée.");
     throw e;
@@ -171,7 +179,7 @@ export async function activerInvitation(f: FormData) {
     db.session.deleteMany({ where: { utilisateurId: inv!.utilisateurId } }),
   ]);
   await ouvrirSession(inv!.utilisateurId);
-  redirect(accueilDe(inv!.utilisateur.role));
+  redirect(await accueilUtilisateur(await db.utilisateur.findUniqueOrThrow({ where: { id: inv!.utilisateurId } })));
 }
 
 // ---------- Accès des établissements par lien dédié ----------

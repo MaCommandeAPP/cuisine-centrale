@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { utilisateurConnecte, accueilDe } from "@/lib/auth";
+import { utilisateurConnecte, accueilUtilisateur } from "@/lib/auth";
 import { connexion, creerPremierAdmin } from "@/lib/actions-auth";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string }> }) {
   const { erreur } = await searchParams;
   const u = await utilisateurConnecte();
-  if (u) redirect(accueilDe(u.role));
+  if (u) redirect(await accueilUtilisateur(u));
   const premier = (await db.utilisateur.count()) === 0;
   return (
     <div className="page-connexion">

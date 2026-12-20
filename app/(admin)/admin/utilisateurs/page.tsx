@@ -21,10 +21,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const [utilisateurs, nbClients] = await Promise.all([
     db.utilisateur.findMany({
       where: { role: { in: ["ADMIN", "DIRECTEUR", "CUISINE"] } }, orderBy: [{ actif: "desc" }, { nom: "asc" }],
-      include: { invitations: { where: { utiliseLe: null, expireLe: { gt: new Date() } }, orderBy: { creeLe: "desc" }, take: 1 } },
+      include: { invitations: { where: { utiliseLe: null, expireLe: { gt: new Date() } }, orderBy: { creeLe: "desc" }, take: 1 }, sitesAttribues: { select: { id: true, code: true, nom: true }, orderBy: { code: "asc" } }, sitesDiriges: { select: { id: true, code: true, nom: true } } },
     }),
     db.utilisateur.count({ where: { role: "ETABLISSEMENT" } }),
   ]);
+  const sites = await db.siteGestion.findMany({ orderBy: { code: "asc" }, select: { id: true, code: true, nom: true, actif: true } });
+  const sitesDe = (u: (typeof utilisateurs)[number]) => [...new Map([...u.sitesAttribues, ...u.sitesDiriges].map((x) => [x.id, x])).values()].sort((a, b) => a.code.localeCompare(b.code));
   const base = await urlBase();
   const smtp = smtpConfigure();
   const lien = invitation ? `${base}/invitation/${invitation}` : null;
@@ -32,13 +34,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   return (
     <>
       <h2>Utilisateurs</h2>
-      <p className="sous">Comptes de l&apos;équipe. Choisissez la fonction (Directeur de secteur, Chef de secteur, Directeur de cuisine centrale, Chef de cuisine, Chef gérant, Chargé de clientèle…) puis cochez ce à quoi elle donne droit. Laissez le mot de passe vide pour obtenir un lien de connexion à remettre à la personne. Les clients se connectent par le lien de leur établissement ({nbClients} personne(s) côté clients).</p>
+      <p className="sous">Comptes de l&apos;équipe. Choisissez la fonction (Directeur de secteur, Chef de secteur, Directeur de cuisine centrale, Chef de cuisine, Chef gérant, Chargé de clientèle…) puis cochez ce à quoi elle donne droit. Attribuez-lui un ou plusieurs codes de gestion. Laissez le mot de passe vide pour obtenir un lien de connexion à remettre à la personne. Les clients se connectent par le lien de leur établissement ({nbClients} personne(s) côté clients).</p>
       {erreur && <div className="erreur">{erreur}</div>}
       {ok && <div className="ok">Compte enregistré.</div>}
       {supprime && <div className="ok">Compte de {supprime} supprimé.</div>}
       <details className="carte" open={!utilisateurs.length || Boolean(erreur)}>
         <summary><strong>+ Nouveau compte</strong></summary>
-        <div style={{ marginTop: 12 }}><FormUtilisateur modules={MODULES} smtp={smtp} /></div>
+        <div style={{ marginTop: 12 }}><FormUtilisateur modules={MODULES} smtp={smtp} sites={sites} /></div>
       </details>
       <h3>Comptes ({utilisateurs.length})</h3>
       <FiltreTableau cible="liste-utilisateurs" filtres={filtres} placeholder="Rechercher un nom, une adresse, une fonction…" />
@@ -50,7 +52,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           const ouvert = pour === String(u.id);
           return (
             <div key={u.id} id={`compte-${u.id}`} className="carte compte" style={{ opacity: u.actif ? 1 : 0.6 }}
-              data-texte={sansAccent(`${u.nom} ${u.email} ${fonction} ${u.secteur ?? ""}`)}
+              data-texte={sansAccent(`${u.nom} ${u.email} ${fonction} ${u.secteur ?? ""} ${sitesDe(u).map((x) => `${x.code} ${x.nom}`).join(" ")}`)}
               data-filtre={[u.fonction ?? "", enAttente ? "attente" : "", u.actif ? "" : "inactif"].filter(Boolean).join(" ")}>
               <div className="compte-entete">
                 <div>
@@ -59,6 +61,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
                   {!u.actif && <span className="badge">Désactivé</span>}
                   <div className="muted">{u.email}{u.secteur ? ` · secteur ${u.secteur}` : ""} · dernière connexion : {u.derniereConnexion ? formatDateHeure(u.derniereConnexion) : "jamais"}</div>
                   <div className="puces-droits">{u.droits.map((d) => <span key={d} className="puce-droit">{DROITS.find((x) => x.cle === d)?.libelle ?? d}</span>)}</div>
+                  {sitesDe(u).length > 0 && <div className="puces-droits">{sitesDe(u).map((x) => <span key={x.id} className="code-gestion" title={x.nom}>{x.code}</span>)}</div>}
                 </div>
                 {u.id !== moi.id && (
                   <form action={genererInvitation} className="ligne">
@@ -77,7 +80,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
               {!ouvert && inv && <p className="muted" style={{ margin: "6px 0 0" }}>Un lien de connexion est en cours de validité jusqu&apos;au {formatDateHeure(inv.expireLe)}. Pour le revoir, générez-en un nouveau (l&apos;ancien est alors annulé).</p>}
               <details className="modifier-compte">
                 <summary>Modifier la fonction et les droits</summary>
-                <FormUtilisateur u={{ id: u.id, nom: u.nom, email: u.email, fonction: u.fonction, droits: u.droits, secteur: u.secteur, modulesAutorises: u.modulesAutorises, actif: u.actif }} estMoi={u.id === moi.id} modules={MODULES} smtp={smtp} />
+                <FormUtilisateur u={{ id: u.id, nom: u.nom, email: u.email, fonction: u.fonction, droits: u.droits, secteur: u.secteur, modulesAutorises: u.modulesAutorises, actif: u.actif, sites: sitesDe(u).map((x) => x.id) }} estMoi={u.id === moi.id} modules={MODULES} smtp={smtp} sites={sites} />
               </details>
               {u.id !== moi.id && (
                 <details className="supprimer-compte">

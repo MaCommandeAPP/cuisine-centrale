@@ -365,6 +365,7 @@ model Utilisateur {
   fonction          String?
   droits            String[]         @default([])
   invitations       InvitationCompte[]
+  sitesAttribues    SiteGestion[]    @relation("AccesSites") // codes de gestion attribués par l'administrateur
 }
 
 // Lien de connexion remis par l'administrateur : la personne choisit son mot de passe (valable 7 jours, une seule fois)
@@ -588,6 +589,7 @@ model SiteGestion {
   directeurId          Int?
   directeur            Utilisateur?    @relation("DirecteurSite", fields: [directeurId], references: [id], onDelete: SetNull)
   commandesFournisseurs CommandeFournisseur[]
+  equipe                Utilisateur[]   @relation("AccesSites")
 }
 
 // Profil de taux de charges (non-cadre, cadre, contrat aidé...) détaillé par cotisation

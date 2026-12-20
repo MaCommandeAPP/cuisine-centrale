@@ -2,7 +2,8 @@ import Link from "next/link";
 import LienMenu from "@/components/LienMenu";
 import GroupeMenu from "@/components/GroupeMenu";
 import { deconnexion } from "@/lib/actions-auth";
-import type { UtilisateurConnecte } from "@/lib/auth";
+import { sitesAttribues, type UtilisateurConnecte } from "@/lib/auth";
+import { aDroitCuisine, libelleFonction } from "@/lib/droits";
 import type { SiteGestion } from "@prisma/client";
 import { db } from "@/lib/db";
 
@@ -10,28 +11,36 @@ import { db } from "@/lib/db";
 // (gestion, cuisine centrale, HACCP) sont intégrés ici, sans changer d'application.
 export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte; site: SiteGestion }) {
   const directeur = u.role === "DIRECTEUR";
-  const autres = u.role === "ADMIN" || directeur ? await db.siteGestion.findMany({ where: { actif: true, ...(directeur ? { directeurId: u.id } : {}) }, orderBy: { code: "asc" }, select: { id: true, code: true, nom: true } }) : [];
+  // Compte de l'équipe à qui l'administrateur a attribué ce code (chef gérant…)
+  const equipe = u.role === "CUISINE";
+  const autres = u.role === "ADMIN" ? await db.siteGestion.findMany({ where: { actif: true }, orderBy: { code: "asc" }, select: { id: true, code: true, nom: true } }) : directeur || equipe ? await sitesAttribues(u) : [];
   const b = `/gestion/${site.id}`;
   const m = (cle: string) => site.modules.includes(cle);
   // Le directeur pilote la gestion : il n'ouvre ni la cuisine centrale ni le HACCP de ses sites
-  const cuisine = site.accesCuisineCentrale && !directeur;
+  const cuisine = site.accesCuisineCentrale && !directeur && !equipe;
+  const voitHaccp = site.modules.includes("haccp") && !directeur && (!equipe || u.droits.includes("haccp"));
   // Un site qui a la cuisine centrale tient le HACCP de la cuisine (production, réceptions, livraisons)
   const espaceHaccp = cuisine ? "cuisine" : String(site.id);
   const h = `/haccp/${espaceHaccp}`;
   const [nbMenus, nc] = await Promise.all([
     db.carteMenu.count({ where: { siteId: site.id } }),
-    m("haccp") && !directeur ? db.haccpNonConformite.count({ where: { espace: espaceHaccp, statut: "OUVERTE" } }) : 0,
+    voitHaccp ? db.haccpNonConformite.count({ where: { espace: espaceHaccp, statut: "OUVERTE" } }) : 0,
   ]);
   return (
     <nav className="menu gs-menu">
-      <div className="marque"><div className="logo gs-logo">€</div><div><strong>Espace gestion</strong><span>{site.code}</span></div></div>
-      <div className="gs-site"><strong>{site.nom}</strong><span>{site.type}</span></div>
+      <div className="gs-code-bloc">
+        <span className="gs-code-titre">Code de gestion</span>
+        <strong className="gs-code">{site.code}</strong>
+        <span className="gs-code-nom">{site.nom}</span>
+        <span className="gs-code-type">{site.type}</span>
+      </div>
       {directeur && <Link href="/direction" className="retour-admin">← Direction</Link>}
-      {(u.role === "ADMIN" || directeur) && (
+      {equipe && aDroitCuisine(u.droits) && <Link href="/" className="retour-admin">← Cuisine centrale</Link>}
+      {(u.role === "ADMIN" || directeur || (equipe && autres.length > 1)) && (
         <details className="gs-changer">
           <summary>Changer de site</summary>
-          {directeur ? <Link href="/direction">Tableau de bord du secteur</Link> : <><Link href="/admin">Retour à l&apos;administration</Link>
-          <Link href="/gestion">Vue consolidée (tous les sites)</Link></>}
+          {directeur ? <Link href="/direction">Tableau de bord du secteur</Link> : u.role === "ADMIN" ? <><Link href="/admin">Retour à l&apos;administration</Link>
+          <Link href="/gestion">Vue consolidée (tous les sites)</Link></> : null}
           {autres.filter((a) => a.id !== site.id).map((a) => <Link key={a.id} href={`/gestion/${a.id}`}>{a.code} · {a.nom}</Link>)}
         </details>
       )}
@@ -71,20 +80,20 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
         </>
       )}
       {/* Modules Fiches et référentiels / Commandes fournisseurs sur un site sans cuisine centrale */}
-      {!cuisine && !directeur && m("referentiels") && (
+      {!cuisine && !directeur && !equipe && m("referentiels") && (
         <GroupeMenu id="gs-referentiels" titre="Fiches et référentiels" chemins={["/admin/recettes", "/admin/produits", "/admin/fournisseurs", "/admin/convives"]}>
             <LienMenu href="/admin/recettes" icone="recettes">Fiches recettes</LienMenu>
             <LienMenu href="/admin/produits" icone="produits">Catalogue produits</LienMenu>
             <LienMenu href="/admin/fournisseurs" icone="fournisseurs">Fournisseurs</LienMenu>
             <LienMenu href="/admin/convives" icone="convives">Types de convives</LienMenu>
           </GroupeMenu>)}
-      {!cuisine && !directeur && m("fournisseurs") && (
+      {!cuisine && !directeur && !equipe && m("fournisseurs") && (
         <GroupeMenu id="gs-fournisseurs" titre="Commandes fournisseurs" ouvertParDefaut chemins={["/commandes-fournisseurs"]}>
         <LienMenu href="/commandes-fournisseurs" icone="panier" exact>Tableau de bord achats</LienMenu>
         <LienMenu href="/commandes-fournisseurs/commandes" icone="commandes">Bons de commande</LienMenu>
         <LienMenu href="/commandes-fournisseurs/mercuriale" icone="euro">Mercuriale</LienMenu>
       </GroupeMenu>)}
-      {m("haccp") && !directeur && (
+      {voitHaccp && (
         <GroupeMenu id="gs-haccp" titre={`HACCP${nc ? ` (${nc} NC)` : ""}`} chemins={[h]}>
           <LienMenu href={h} icone="accueil" exact>Tableau de bord HACCP</LienMenu>
           <LienMenu href={`${h}/receptions`} icone="panier">Réception et lots</LienMenu>
@@ -117,11 +126,12 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
       {m("pilotage") && <LienMenu href={`${b}/rapport`} icone="recettes">Rapport et EGalim</LienMenu>}
       <LienMenu href={`${b}/reglages`} icone="parametres">Réglages du site</LienMenu>
       <div className="pied">
-        <div className="nom">{u.role === "ADMIN" || directeur ? u.nom : site.responsable ?? site.nom}</div>
-        <div className="role">{u.role === "ADMIN" ? "Administrateur" : directeur ? "Directeur" : `Code ${site.code}`}</div>
+        <div className="nom">{u.role === "ADMIN" || directeur || equipe ? u.nom : site.responsable ?? site.nom}</div>
+        <div className="role">{u.role === "ADMIN" ? "Administrateur" : directeur || equipe ? libelleFonction(u.fonction) ?? (directeur ? "Directeur" : "Équipe") : `Code ${site.code}`}</div>
         <div className="actions">
           {u.role === "ADMIN" && <Link href="/admin">Administration</Link>}
           {directeur && <Link href="/direction">Direction</Link>}
+          {equipe && <Link href="/compte">Mon compte</Link>}
           <form action={deconnexion}><button className="lien-bouton">Se déconnecter</button></form>
         </div>
       </div>

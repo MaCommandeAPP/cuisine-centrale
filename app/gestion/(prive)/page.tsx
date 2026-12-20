@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { exigerRole } from "@/lib/auth";
+import { exigerRole, sitesAttribues } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { deconnexion } from "@/lib/actions-auth";
 import { moisValide } from "@/lib/gestion";
@@ -10,8 +10,9 @@ export const dynamic = "force-dynamic";
 
 // Vue consolidée de l'administrateur : tous les codes de gestion côte à côte
 export default async function Page({ searchParams }: { searchParams: Promise<{ mois?: string; cumul?: string }> }) {
-  const u = await exigerRole("ADMIN", "GESTION", "DIRECTEUR");
+  const u = await exigerRole("ADMIN", "GESTION", "DIRECTEUR", "CUISINE");
   if (u.role === "DIRECTEUR") redirect("/direction");
+  if (u.role === "CUISINE") { const [s1] = await sitesAttribues(u); redirect(s1 ? `/gestion/${s1.id}` : "/"); }
   if (u.role === "GESTION") {
     const s = await db.siteGestion.findUnique({ where: { utilisateurId: u.id } });
     redirect(s ? `/gestion/${s.id}` : "/gestion/connexion");

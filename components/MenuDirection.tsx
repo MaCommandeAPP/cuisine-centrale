@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 export default async function MenuDirection({ u }: { u: UtilisateurConnecte }) {
   const [moi, sites, aViser] = await Promise.all([
     db.utilisateur.findUnique({ where: { id: u.id } }),
-    db.siteGestion.findMany({ where: { directeurId: u.id }, orderBy: [{ actif: "desc" }, { code: "asc" }], select: { id: true, code: true, nom: true, actif: true } }),
+    db.siteGestion.findMany({ where: { OR: [{ directeurId: u.id }, { equipe: { some: { id: u.id } } }] }, orderBy: [{ actif: "desc" }, { code: "asc" }], select: { id: true, code: true, nom: true, actif: true } }),
     db.envoiDecade.count({ where: { statut: "ENVOYE", site: { directeurId: u.id } } }),
   ]);
   return (
@@ -23,7 +23,7 @@ export default async function MenuDirection({ u }: { u: UtilisateurConnecte }) {
       </GroupeMenu>
       {aDroitCuisine(u.droits) && <LienMenu href="/" icone="production" exact>Cuisine centrale</LienMenu>}
       <GroupeMenu id="d-sites" titre={`Mes sites (${sites.length})`} ouvertParDefaut chemins={sites.map((s) => `/gestion/${s.id}`)}>
-        {sites.map((s) => <LienMenu key={s.id} href={`/gestion/${s.id}`} icone="etablissements">{s.nom}{s.actif ? "" : " (suspendu)"}</LienMenu>)}
+        {sites.map((s) => <LienMenu key={s.id} href={`/gestion/${s.id}`} icone="etablissements"><span className="code-gestion">{s.code}</span> {s.nom}{s.actif ? "" : " (suspendu)"}</LienMenu>)}
         {!sites.length && <span className="muted" style={{ padding: "4px 10px", display: "block" }}>Aucun site pour l&apos;instant</span>}
       </GroupeMenu>
       <div className="pied">

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { exigerRole, utilisateurConnecte, type UtilisateurConnecte } from "./auth";
+import { exigerRole, utilisateurConnecte, type UtilisateurConnecte, sitesAttribues } from "./auth";
 import { aujourdhuiISO, versDate } from "./dates";
 
 // ---------- Référentiels par défaut ----------
@@ -94,12 +94,12 @@ export async function referentielsGestion() {
 // ---------- Accès ----------
 export async function exigerSiteGestion(siteId: number, module?: string): Promise<{ u: UtilisateurConnecte; site: NonNullable<Awaited<ReturnType<typeof db.siteGestion.findUnique>>> }> {
   if (!(await utilisateurConnecte())) redirect("/gestion/connexion");
-  const u = await exigerRole("ADMIN", "GESTION", "DIRECTEUR");
+  const u = await exigerRole("ADMIN", "GESTION", "DIRECTEUR", "CUISINE");
   const site = await db.siteGestion.findUnique({ where: { id: siteId } });
   if (!site) redirect("/gestion");
   if (u.role === "GESTION" && (site.utilisateurId !== u.id || !site.actif)) redirect("/gestion");
-  // Un directeur ouvre les sites de son secteur
-  if (u.role === "DIRECTEUR" && site.directeurId !== u.id) redirect("/direction");
+  // Directeur : les sites de son secteur ; autre compte de l'équipe : les codes que l'administrateur lui a attribués
+  if ((u.role === "DIRECTEUR" || u.role === "CUISINE") && !(await sitesAttribues(u)).some((s) => s.id === site.id)) redirect(u.role === "DIRECTEUR" ? "/direction" : "/");
   // Module non ouvert par ce code de gestion : retour au tableau de bord du site
   if (module && !site.modules.includes(module)) redirect(`/gestion/${site.id}?module=ferme`);
   return { u, site };

@@ -65,6 +65,24 @@ export function accueilDe(role: Role): string {
   return role === "ETABLISSEMENT" ? "/client" : role === "CHAUFFEUR" ? "/chauffeur" : role === "GESTION" ? "/gestion" : role === "ADMIN" ? "/admin" : role === "DIRECTEUR" ? "/direction" : "/";
 }
 
+/** Codes de gestion ouverts à un compte de l'équipe : sites attribués par l'administrateur (et sites dirigés). */
+export async function sitesAttribues(u: { id: number; role: Role }) {
+  if (u.role !== "CUISINE" && u.role !== "DIRECTEUR") return [];
+  return db.siteGestion.findMany({
+    where: { actif: true, OR: [{ equipe: { some: { id: u.id } } }, ...(u.role === "DIRECTEUR" ? [{ directeurId: u.id }] : [])] },
+    orderBy: { code: "asc" }, select: { id: true, code: true, nom: true },
+  });
+}
+
+/** Page d'arrivée d'un compte : selon son rôle, ses droits et les codes de gestion qui lui sont attribués. */
+export async function accueilUtilisateur(u: { id: number; role: Role; droits: string[] }): Promise<string> {
+  if (u.role !== "CUISINE") return accueilDe(u.role);
+  // Avec des codes de gestion attribués : la gestion de son premier site (lien vers la cuisine centrale dans le menu)
+  const sites = await sitesAttribues(u);
+  if (sites.length) return `/gestion/${sites[0].id}`;
+  return aDroitCuisine(u.droits) ? "/" : "/compte";
+}
+
 export async function exigerRole(...roles: Role[]): Promise<UtilisateurConnecte> {
   const u = await utilisateurConnecte();
   if (!u) redirect("/connexion");
@@ -95,7 +113,7 @@ export async function exigerDroit(...droits: DroitCuisine[]): Promise<Utilisateu
     const ok = droits.length ? droits.some((d) => u.droits.includes(d)) : u.role === "CUISINE" || aDroitCuisine(u.droits);
     if (ok) return u;
     if (aDroitCuisine(u.droits)) redirect(`/?refuse=${droits[0] ?? ""}`);
-    redirect(u.role === "CUISINE" ? "/compte" : "/direction");
+    redirect(u.role === "CUISINE" ? await accueilUtilisateur(u) : "/direction");
   }
   redirect(accueilDe(u.role));
 }

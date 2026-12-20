@@ -1,4 +1,4 @@
-import { exigerDroit, peut } from "@/lib/auth";
+import { exigerDroit, peut, accueilUtilisateur } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { aDroitCuisine, DROITS } from "@/lib/droits";
 import Link from "next/link";
@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ refuse?: string }> }) {
   const u = await exigerDroit();
   // Compte sans aucun droit sur la cuisine centrale : seulement « Mon compte »
-  if ((u.role === "CUISINE" || u.role === "DIRECTEUR") && !aDroitCuisine(u.droits)) redirect(u.role === "CUISINE" ? "/compte" : "/direction");
+  if ((u.role === "CUISINE" || u.role === "DIRECTEUR") && !aDroitCuisine(u.droits)) redirect(await accueilUtilisateur(u));
   const { refuse } = await searchParams;
   const refuseLib = refuse !== undefined ? DROITS.find((d) => d.cle === refuse)?.libelle ?? "cette page" : null;
   await verrouillerCommandesEchues();

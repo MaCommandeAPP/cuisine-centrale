@@ -948,3 +948,20 @@ body:not(.theme-classique) .onglet-menu.actif, body:not(.theme-classique) .ongle
 .bon-commande tfoot td { border:none; }
 @media (max-width: 960px) { .bc-colonnes { grid-template-columns: 1fr; } }
 .reception-bc { overflow-x:auto; }
+
+/* Code de gestion bien visible en haut à gauche du menu */
+.gs-code-bloc { margin:10px 10px 12px; padding:12px 14px; border-radius:8px; background:linear-gradient(135deg, #ef7d22, #d9650f); color:#fff; display:flex; flex-direction:column; gap:2px; box-shadow:0 4px 14px rgba(239,125,34,.35); }
+.gs-code-titre { font-size:10.5px; text-transform:uppercase; letter-spacing:.12em; opacity:.85; font-weight:700; }
+.gs-code { font-size:26px; line-height:1.1; font-weight:800; letter-spacing:.04em; font-family:ui-monospace, "SF Mono", Menlo, monospace; }
+.gs-code-nom { font-size:13.5px; font-weight:600; }
+.gs-code-type { font-size:12px; opacity:.85; }
+body.theme-classique .gs-code-bloc { background:linear-gradient(135deg, #1e3a8a, #2563eb); box-shadow:0 4px 14px rgba(37,99,235,.3); }
+body.menu-replie nav.menu .gs-code-bloc { margin:8px 6px; padding:8px 4px; align-items:center; }
+body.menu-replie nav.menu .gs-code-bloc > span { display:none; }
+body.menu-replie nav.menu .gs-code { font-size:11px; letter-spacing:0; }
+.code-gestion { display:inline-block; font-family:ui-monospace, "SF Mono", Menlo, monospace; font-weight:700; font-size:12px; padding:1px 7px; border-radius:4px; background:#fdf1e1; color:#a8520a; border:1px solid #f6d3a6; }
+.sites-attribues { margin-top:10px; border:none; padding:0; }
+.sites-attribues legend { font-weight:600; margin-bottom:6px; padding:0; }
+.sites-attribues input[type=search] { width:100%; margin-bottom:6px; }
+.sites-attribues label.coche-site { display:inline-flex; align-items:center; gap:6px; }
+.sites-attribues label[hidden] { display:none !important; }

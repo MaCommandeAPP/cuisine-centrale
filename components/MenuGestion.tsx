@@ -21,7 +21,7 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
   const cuisine = site.accesCuisineCentrale && !directeur && (!equipe || aDroitCuisine(u.droits));
   // Droit sur un module (l'équipe ne voit que ce que l'administrateur lui a donné)
   const d = (cle: string) => !equipe || u.droits.includes(cle);
-  const voitHaccp = site.modules.includes("haccp") && !directeur;
+  const voitHaccp = site.modules.includes("haccp") && !directeur && (!equipe || u.droits.includes("haccp") || (!site.accesCuisineCentrale && u.droits.includes("haccp_site")));
   // Un site qui a la cuisine centrale tient le HACCP de la cuisine (production, réceptions, livraisons)
   const espaceHaccp = cuisine ? "cuisine" : String(site.id);
   const h = `/haccp/${espaceHaccp}`;

@@ -62,14 +62,18 @@ export async function utilisateurConnecte(): Promise<UtilisateurConnecte | null>
 /**
  * Droits d'un membre de l'équipe : ceux cochés sur son compte, plus les modules des codes de gestion qui lui sont attribués.
  * Un code « cuisine centrale » ouvre toute la cuisine (production, livraisons, clients, fiches, commandes fournisseurs,
- * et le HACCP de la cuisine si le code a le module HACCP) ; un autre code ouvre ses modules Fiches / Commandes fournisseurs.
+ * et le HACCP de la cuisine si le code a le module HACCP) ; un autre code ouvre ses modules Fiches / Commandes fournisseurs / HACCP.
+ * Si des droits cuisine sont cochés sur le compte, ce sont eux qui s'appliquent (ils limitent les modules des codes).
  */
 async function droitsAvecCodes(id: number, droits: string[]) {
+  // Des droits cuisine cochés limitent l'accès à ces seules parties (ex. chargé de clientèle : clients et production)
+  if (aDroitCuisine(droits)) return droits;
   const sites = await db.siteGestion.findMany({ where: { actif: true, equipe: { some: { id } } }, select: { accesCuisineCentrale: true, modules: true } });
   const r = new Set(droits);
   for (const s of sites) {
     if (s.accesCuisineCentrale) { for (const d of ["production", "livraisons", "clients", "referentiels", "fournisseurs"]) r.add(d); if (s.modules.includes("haccp")) r.add("haccp"); }
     for (const d of ["referentiels", "fournisseurs"]) if (s.modules.includes(d)) r.add(d);
+    if (!s.accesCuisineCentrale && s.modules.includes("haccp")) r.add("haccp_site"); // HACCP de ses sites, pas celui de la cuisine
   }
   return [...r];
 }

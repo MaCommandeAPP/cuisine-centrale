@@ -42,7 +42,7 @@ export default function FormUtilisateur({ u, estMoi, modules, smtp, sites }: { u
       </p>
       {!droits.includes("admin") && (
         <fieldset className="coches sites-attribues">
-          <legend>Codes de gestion attribués <span className="muted">({droits.includes("direction") ? "il en devient le directeur" : "il ouvre la gestion de ces sites et tous leurs modules, cuisine centrale comprise"})</span></legend>
+          <legend>Codes de gestion attribués <span className="muted">({droits.includes("direction") ? "il en devient le directeur" : "il ouvre la gestion de ces sites ; sans droit cuisine coché, tous les modules du code lui sont ouverts"})</span></legend>
           {sites.length > 8 && <input type="search" placeholder="Filtrer les codes…" value={filtreSite} onChange={(e) => setFiltreSite(e.target.value)} aria-label="Filtrer les codes de gestion" />}
           {sites.map((x) => (
             <label key={x.id} className="coche-site" hidden={Boolean(filtreSite) && !`${x.code} ${x.nom}`.toLowerCase().includes(filtreSite.toLowerCase())}>

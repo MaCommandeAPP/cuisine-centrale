@@ -44,7 +44,7 @@ export async function exigerEspaceHaccp(espace: string): Promise<ContexteHaccp> 
   const site = await db.siteGestion.findUnique({ where: { id: Number(espace) || 0 }, include: { equipe: { select: { id: true } } } });
   if (!site) redirect("/");
   // Compte de l'équipe : code de gestion attribué qui a le module HACCP
-  if (u.role === "CUISINE" && (!site.equipe.some((x) => x.id === u.id) || !site.modules.includes("haccp"))) redirect("/");
+  if (u.role === "CUISINE" && (!site.equipe.some((x) => x.id === u.id) || !site.modules.includes("haccp") || !(u.droits.includes("haccp") || u.droits.includes("haccp_site")))) redirect("/");
   // Un site qui a la cuisine centrale n'a qu'un HACCP : celui de la cuisine centrale
   if (site.accesCuisineCentrale) redirect("/haccp/cuisine");
   if (u.role === "GESTION" && (site.utilisateurId !== u.id || !site.actif || !site.modules.includes("haccp"))) redirect("/gestion");

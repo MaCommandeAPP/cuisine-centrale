@@ -1,7 +1,7 @@
 import { db } from "./db";
 import type { Prisma, Repas } from "@prisma/client";
 import { COMPOSANTES } from "./constantes";
-import { FORMATS_GN, REGLES_DEFAUT, choisirGn, type Choix, type Regle } from "./conditionnement-calcul";
+import { FORMATS_GN, REGLES_DEFAUT, choisirGn, contenance, type Choix, type Regle } from "./conditionnement-calcul";
 
 const rang = (c: string) => { const i = COMPOSANTES.indexOf(c); return i < 0 ? 99 : i; };
 
@@ -15,7 +15,7 @@ export async function initialiserConditionnement() {
     if (await tx.gnRegle.count()) return;
     const formats = await tx.gnFormat.findMany();
     for (const r of REGLES_DEFAUT) {
-      await tx.gnRegle.create({ data: { composante: r.composante, min: r.min, max: r.max, profondeur: r.profondeur, formatId: formats.find((f) => f.code === r.format)?.id ?? null } });
+      await tx.gnRegle.create({ data: { composante: r.composante, min: r.min, max: r.max, profondeur: r.profondeur, portionsParBac: r.portionsParBac, formatId: formats.find((f) => f.code === r.format)?.id ?? null } });
     }
   });
 }
@@ -28,16 +28,20 @@ export async function lireFormats() {
 export async function lireRegles(): Promise<Regle[]> {
   await initialiserConditionnement();
   const r = await db.gnRegle.findMany({ include: { format: true }, orderBy: [{ composante: "asc" }, { min: "asc" }] });
-  return r.map((x) => ({ id: x.id, composante: x.composante, min: x.min, max: x.max, format: x.format?.code ?? null, profondeur: x.profondeur }));
+  return r.map((x) => ({
+    id: x.id, composante: x.composante, min: x.min, max: x.max, format: x.format?.code ?? null, profondeur: x.profondeur, portionsParBac: x.portionsParBac,
+    contenanceL: x.format && x.profondeur ? contenance(x.format.longueur, x.format.largeur, x.profondeur) : null,
+  }));
 }
 
 export type Lot = {
   etablissementId: number; client: string; tournee: string | null;
-  recette: string; composante: string; texture: string;
+  recette: string; composante: string; texture: string; convive: string;
+  grammage: number; // grammage d'une portion (fiche recette, ce convive)
   portions: number; poids: number; choix: Choix;
 };
 
-/** Poids à conditionner par client, plat et texture pour un service, et bacs GN correspondants. */
+/** Pour chaque client, plat, texture et type de convive : grammage d'une portion (fiche recette), portions et bacs GN. */
 export async function planConditionnement(date: Date, repas: Repas, filtre: Prisma.CommandeWhereInput = {}) {
   const regles = await lireRegles();
   const commandes = await db.commande.findMany({
@@ -72,11 +76,11 @@ export async function planConditionnement(date: Date, repas: Repas, filtre: Pris
           if (ing.produit.uniteBase === "g" || ing.produit.uniteBase === "ml") portion += g.quantite;
         }
         if (portion === 0) alertes.add(`« ${rec.nom} » (${l.typeConvive.nom}) : aucun grammage en g ou ml, poids inconnu.`);
-        const cle = `${c.etablissementId}|${rec.id}|${l.texture}`;
+        const cle = `${c.etablissementId}|${rec.id}|${l.texture}|${l.typeConviveId}`;
         const lot = lots.get(cle) ?? {
           etablissementId: c.etablissementId, client: c.etablissement.nom, tournee: c.etablissement.tournee?.nom ?? null,
           recette: rec.id === l.recetteId ? rec.nom : `${rec.nom} (avec ${l.recette.nom})`, composante: l.recette.composante, texture: l.texture,
-          portions: 0, poids: 0,
+          convive: l.typeConvive.nom, grammage: Math.round(portion), portions: 0, poids: 0,
         };
         lot.portions += l.quantite;
         lot.poids += l.quantite * portion * c.etablissement.coefficient;
@@ -85,8 +89,8 @@ export async function planConditionnement(date: Date, repas: Repas, filtre: Pris
     }
   }
 
-  const liste: Lot[] = [...lots.values()].map((x) => ({ ...x, poids: Math.round(x.poids), choix: choisirGn(regles, x.composante, x.poids) }))
-    .sort((a, b) => rang(a.composante) - rang(b.composante) || a.recette.localeCompare(b.recette) || a.texture.localeCompare(b.texture) || b.poids - a.poids);
+  const liste: Lot[] = [...lots.values()].map((x) => ({ ...x, poids: Math.round(x.poids), choix: choisirGn(regles, x.composante, x.grammage, x.portions) }))
+    .sort((a, b) => rang(a.composante) - rang(b.composante) || a.recette.localeCompare(b.recette) || a.texture.localeCompare(b.texture) || a.client.localeCompare(b.client) || a.grammage - b.grammage);
 
   // Totaux par format et profondeur (bacs et couvercles à sortir)
   const totaux = new Map<string, { format: string; profondeur: number | null; bacs: number }>();
@@ -115,6 +119,7 @@ export async function planConditionnement(date: Date, repas: Repas, filtre: Pris
     plats: [...plats.values()],
     totaux: [...totaux.values()].sort((a, b) => ordre(a.format) - ordre(b.format) || (a.profondeur ?? 0) - (b.profondeur ?? 0)),
     sansRegle: liste.filter((l) => l.choix.hors === "SANS_REGLE").length,
+    sansPoids: liste.filter((l) => l.choix.hors === "SANS_POIDS").length,
     alertes: [...alertes],
   };
 }

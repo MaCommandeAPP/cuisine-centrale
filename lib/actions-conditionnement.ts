@@ -25,7 +25,9 @@ function lireRegle(f: FormData, s: string, retour: string) {
   if (min === null) err(retour, "Indiquez un poids minimum (en grammes) pour chaque tranche.");
   if (maxTxt !== "" && max === null) err(retour, `Poids maximum incorrect : « ${maxTxt} ».`);
   if (max !== null && max <= min!) err(retour, `La tranche ${min} → ${max} g est vide : le maximum doit être supérieur au minimum.`);
-  return { composante: COMPOSANTES.includes(comp) ? comp : null, min: min!, max, ...lireGn(txt(f, `gn${s}`)), commentaire: txt(f, `commentaire${s}`) || null };
+  const ppbTxt = txt(f, `ppb${s}`), ppb = ppbTxt === "" ? null : entier(ppbTxt);
+  if (ppbTxt !== "" && (ppb === null || ppb < 1)) err(retour, `Portions par bac incorrectes : « ${ppbTxt} ».`);
+  return { composante: COMPOSANTES.includes(comp) ? comp : null, min: min!, max, portionsParBac: ppb, ...lireGn(txt(f, `gn${s}`)), commentaire: txt(f, `commentaire${s}`) || null };
 }
 
 export async function enregistrerRegles(f: FormData) {
@@ -54,7 +56,7 @@ export async function reinitialiserRegles() {
   const formats = await db.gnFormat.findMany();
   await db.$transaction([
     db.gnRegle.deleteMany({}),
-    ...REGLES_DEFAUT.map((r) => db.gnRegle.create({ data: { composante: r.composante, min: r.min, max: r.max, profondeur: r.profondeur, formatId: formats.find((x) => x.code === r.format)?.id ?? null } })),
+    ...REGLES_DEFAUT.map((r) => db.gnRegle.create({ data: { composante: r.composante, min: r.min, max: r.max, profondeur: r.profondeur, portionsParBac: r.portionsParBac, formatId: formats.find((x) => x.code === r.format)?.id ?? null } })),
   ]);
   revalidatePath("/conditionnement", "layout");
   redirect("/conditionnement/regles?ok=defaut");

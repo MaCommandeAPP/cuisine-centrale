@@ -19,6 +19,7 @@ CREATE TABLE "GnRegle" (
     "max" INTEGER,
     "formatId" INTEGER,
     "profondeur" INTEGER,
+    "portionsParBac" INTEGER,
     "commentaire" TEXT,
 
     CONSTRAINT "GnRegle_pkey" PRIMARY KEY ("id")

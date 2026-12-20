@@ -14,17 +14,19 @@ export const FORMATS_GN: { code: string; longueur: number; largeur: number; prof
   { code: "1/9", longueur: 176, largeur: 108, profondeurs: [65, 100], actif: true },
 ];
 
-/** Règles proposées au départ (modifiables) : poids total à conditionner par client et par plat. */
-export const REGLES_DEFAUT: { composante: string | null; min: number; max: number | null; format: string | null; profondeur: number | null }[] = [
-  { composante: null, min: 0, max: 80, format: "1/9", profondeur: 65 },
-  { composante: null, min: 80, max: 300, format: "1/6", profondeur: 65 },
-  { composante: null, min: 300, max: 700, format: "1/4", profondeur: 65 },
-  { composante: null, min: 700, max: 1200, format: "1/3", profondeur: 65 },
-  { composante: null, min: 1200, max: 2000, format: "1/2", profondeur: 65 },
-  { composante: null, min: 2000, max: 4000, format: "1/1", profondeur: 65 },
-  { composante: null, min: 4000, max: 7000, format: "1/1", profondeur: 100 },
-  { composante: "Fromage / laitage", min: 0, max: null, format: null, profondeur: null },
-  { composante: "Pain", min: 0, max: null, format: null, profondeur: null },
+/**
+ * Règles proposées au départ (modifiables) : grammage d'une portion d'après la fiche recette, selon le convive.
+ * portionsParBac vide : calculé d'après la contenance du bac (bac rempli à 90 %, 1 ml compté 1 g).
+ */
+export const REGLES_DEFAUT: { composante: string | null; min: number; max: number | null; format: string | null; profondeur: number | null; portionsParBac: number | null }[] = [
+  { composante: null, min: 0, max: 80, format: "1/9", profondeur: 65, portionsParBac: null },
+  { composante: null, min: 80, max: 120, format: "1/6", profondeur: 65, portionsParBac: null },
+  { composante: null, min: 120, max: 160, format: "1/4", profondeur: 65, portionsParBac: null },
+  { composante: null, min: 160, max: 220, format: "1/3", profondeur: 65, portionsParBac: null },
+  { composante: null, min: 220, max: 300, format: "1/2", profondeur: 65, portionsParBac: null },
+  { composante: null, min: 300, max: null, format: "1/1", profondeur: 65, portionsParBac: null },
+  { composante: "Fromage / laitage", min: 0, max: null, format: null, profondeur: null, portionsParBac: null },
+  { composante: "Pain", min: 0, max: null, format: null, profondeur: null, portionsParBac: null },
 ];
 
 /** Contenance utile approximative d'un bac (litres), parois et bord déduits. */
@@ -32,13 +34,24 @@ export function contenance(longueur: number, largeur: number, profondeur: number
   return Math.max(0, ((longueur - 30) * (largeur - 30) * (profondeur - 5)) / 1e6);
 }
 
-export type Regle = { id: number; composante: string | null; min: number; max: number | null; format: string | null; profondeur: number | null };
+/** Portions qui tiennent dans un bac : bac rempli à 90 %, 1 ml compté 1 g (au moins 1). */
+export function portionsAuto(contenanceL: number | null, grammage: number) {
+  if (!contenanceL || grammage <= 0) return null;
+  return Math.max(1, Math.floor((contenanceL * 1000 * 0.9) / grammage));
+}
+
+export type Regle = {
+  id: number; composante: string | null; min: number; max: number | null;
+  format: string | null; profondeur: number | null;
+  portionsParBac: number | null; // vide : calculé d'après la contenance
+  contenanceL: number | null; // contenance du bac de la règle
+};
 export type Choix = {
-  regle: Regle | null; // null : aucune règle ne couvre ce poids
+  regle: Regle | null; // null : aucune règle ne couvre ce grammage
   format: string | null; profondeur: number | null;
   bacs: number; // nombre de bacs (0 si conditionnement individuel ou sans règle)
-  parBac: number; // poids par bac (g)
-  hors: "SANS_REGLE" | "INDIVIDUEL" | null;
+  parBac: number; // portions par bac retenues
+  hors: "SANS_REGLE" | "INDIVIDUEL" | "SANS_POIDS" | null;
 };
 
 /** Règles qui s'appliquent à une composante : les siennes si elle en a, sinon les règles générales. */
@@ -48,23 +61,17 @@ export function reglesPour(regles: Regle[], composante: string) {
 }
 
 /**
- * Choisit le conditionnement d'un poids (g) : la tranche min ≤ poids < max.
- * Au-delà de la dernière tranche, le poids est réparti en plusieurs bacs du plus grand format, sans dépasser son maximum.
+ * Choisit le conditionnement d'après le grammage d'une portion (g, fiche recette du convive) : la tranche min ≤ grammage < max.
+ * Le nombre de bacs suit le nombre de portions et les portions par bac de la règle.
  */
-export function choisirGn(regles: Regle[], composante: string, poids: number): Choix {
-  const liste = reglesPour(regles, composante);
-  const p = Math.max(0, poids);
-  const r = liste.find((x) => p >= x.min && (x.max === null || p < x.max));
-  if (r) {
-    if (!r.format) return { regle: r, format: null, profondeur: null, bacs: 0, parBac: p, hors: "INDIVIDUEL" };
-    return { regle: r, format: r.format, profondeur: r.profondeur, bacs: 1, parBac: p, hors: null };
-  }
-  const plusGrande = liste.filter((x) => x.max !== null && x.format).sort((a, b) => b.max! - a.max!)[0];
-  if (plusGrande && p >= plusGrande.max!) {
-    const bacs = Math.ceil(p / plusGrande.max!);
-    return { regle: plusGrande, format: plusGrande.format, profondeur: plusGrande.profondeur, bacs, parBac: p / bacs, hors: null };
-  }
-  return { regle: null, format: null, profondeur: null, bacs: 0, parBac: p, hors: "SANS_REGLE" };
+export function choisirGn(regles: Regle[], composante: string, grammage: number, portions: number): Choix {
+  const g = Math.max(0, grammage);
+  const r = reglesPour(regles, composante).find((x) => g >= x.min && (x.max === null || g < x.max));
+  if (!r) return { regle: null, format: null, profondeur: null, bacs: 0, parBac: 0, hors: "SANS_REGLE" };
+  if (!r.format) return { regle: r, format: null, profondeur: null, bacs: 0, parBac: 0, hors: "INDIVIDUEL" };
+  if (g <= 0) return { regle: r, format: null, profondeur: null, bacs: 0, parBac: 0, hors: "SANS_POIDS" };
+  const parBac = r.portionsParBac ?? portionsAuto(r.contenanceL, g) ?? Math.max(1, portions);
+  return { regle: r, format: r.format, profondeur: r.profondeur, bacs: portions > 0 ? Math.ceil(portions / parBac) : 0, parBac, hors: null };
 }
 
 /** Contrôle des tranches d'une composante : trous et chevauchements. */

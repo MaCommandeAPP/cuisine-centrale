@@ -65,7 +65,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="ligne">
           <label className="champ large">Nom<input name="nom" defaultValue={e?.nom} required /></label>
           <label className="champ">Type<select name="type" defaultValue={e?.type}>{TYPES_ETABLISSEMENT.map((t) => <option key={t}>{t}</option>)}</select></label>
-          <label className="champ">Code de gestion<select name="siteId" defaultValue={e?.siteId ?? (codes ? codes[0].id : "")} required={codes !== null}>{codes === null && <option value="">Aucun</option>}{choixCodes.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nom}</option>)}{e?.siteId && !choixCodes.some((c) => c.id === e.siteId) && <option value={e.siteId}>Code inactif</option>}</select></label>
+          {codes !== null && codes.length === 1
+            ? <label className="champ">Code de gestion<input type="hidden" name="siteId" value={codes[0].id} /><span className="badge bleu" style={{ alignSelf: "start" }}>{codes[0].code} · {codes[0].nom}</span></label>
+            : <label className="champ">Code de gestion<select name="siteId" defaultValue={e?.siteId ?? (codes ? codes[0].id : "")} required={codes !== null}>{codes === null && <option value="">Aucun</option>}{choixCodes.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nom}</option>)}{e?.siteId && !choixCodes.some((c) => c.id === e.siteId) && <option value={e.siteId}>Code inactif</option>}</select></label>}
           <label className="champ">Tournée<select name="tourneeId" defaultValue={e?.tourneeId ?? ""}><option value="">Aucune</option>{tournees.map((t) => <option key={t.id} value={t.id}>{t.nom}</option>)}</select></label>
         </div>
         <div className="ligne">

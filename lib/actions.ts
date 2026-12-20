@@ -386,6 +386,19 @@ export async function enregistrerParametres(f: FormData) {
   redirect("/admin/parametres?ok=1");
 }
 
+// Rattachement en masse des clients à un code de gestion (administrateur)
+export async function rattacherClients(f: FormData) {
+  await exigerRole("ADMIN");
+  const siteId = num(f, "siteId") || null;
+  const tousSansCode = f.get("mode") === "sansCode";
+  const ids = liste(f, "ids").map(Number).filter(Boolean);
+  if (siteId && !(await db.siteGestion.findUnique({ where: { id: siteId }, select: { id: true } }))) redirect("/admin/etablissements");
+  const where = tousSansCode ? { siteId: null } : { id: { in: ids } };
+  const n = tousSansCode || ids.length ? (await db.etablissement.updateMany({ where, data: { siteId } })).count : 0;
+  revalidatePath("/admin/etablissements");
+  redirect(`/admin/etablissements?rattaches=${n}`);
+}
+
 // ---------- Accès client d'un établissement ----------
 export async function ajouterAccesEmail(f: FormData) {
   const u = await exigerDroit("clients");

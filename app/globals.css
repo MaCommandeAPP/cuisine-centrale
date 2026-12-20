@@ -931,3 +931,20 @@ body:not(.theme-classique) .onglet-menu.actif, body:not(.theme-classique) .ongle
 .supprimer-compte { margin-top:6px; }
 .supprimer-compte > summary { cursor:pointer; color:var(--rouge); font-size:13px; font-weight:600; }
 .supprimer-compte form { margin-top:8px; align-items:center; }
+
+/* Commandes fournisseurs */
+.etapes-bc { display:flex; gap:0; list-style:none; padding:0; margin:0 0 16px; counter-reset:e; }
+.etapes-bc li { flex:1; padding:8px 12px; border:1px solid var(--bord); background:var(--blanc); color:var(--texte-2); font-size:13px; font-weight:600; position:relative; }
+.etapes-bc li::before { counter-increment:e; content:counter(e) ". "; }
+.etapes-bc li.faite { background:var(--vert-clair); color:var(--vert); border-color:#bfe3c8; }
+.etapes-bc li.en-cours { background:var(--primaire); color:#fff; border-color:var(--primaire); }
+.bc-colonnes { grid-template-columns: minmax(0, 1fr) 300px; align-items:start; }
+.reception-bc table input { font-size:13px; padding:5px 7px; }
+.reception-bc td { vertical-align:middle; }
+.proposition table { margin-top:10px; }
+.barre-action { position:sticky; bottom:12px; box-shadow:0 6px 24px rgba(0,0,0,.12); }
+.texte-rouge { color:var(--rouge); font-weight:600; }
+.bon-commande { max-width:960px; margin:auto; background:var(--blanc); padding:24px; }
+.bon-commande tfoot td { border:none; }
+@media (max-width: 960px) { .bc-colonnes { grid-template-columns: 1fr; } }
+.reception-bc { overflow-x:auto; }

@@ -62,8 +62,28 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
             <LienMenu href="/admin/fournisseurs" icone="fournisseurs">Fournisseurs</LienMenu>
             <LienMenu href="/admin/convives" icone="convives">Types de convives</LienMenu>
           </GroupeMenu>
+          <GroupeMenu id="gs-fournisseurs" titre="Commandes fournisseurs" ouvertParDefaut chemins={["/commandes-fournisseurs"]}>
+        <LienMenu href="/commandes-fournisseurs" icone="panier" exact>Tableau de bord achats</LienMenu>
+        <LienMenu href="/commandes-fournisseurs/besoins" icone="analyse">Besoins et propositions</LienMenu>
+        <LienMenu href="/commandes-fournisseurs/commandes" icone="commandes">Bons de commande</LienMenu>
+        <LienMenu href="/commandes-fournisseurs/mercuriale" icone="euro">Mercuriale</LienMenu>
+      </GroupeMenu>
         </>
       )}
+      {/* Modules Fiches et référentiels / Commandes fournisseurs sur un site sans cuisine centrale */}
+      {!cuisine && !directeur && m("referentiels") && (
+        <GroupeMenu id="gs-referentiels" titre="Fiches et référentiels" chemins={["/admin/recettes", "/admin/produits", "/admin/fournisseurs", "/admin/convives"]}>
+            <LienMenu href="/admin/recettes" icone="recettes">Fiches recettes</LienMenu>
+            <LienMenu href="/admin/produits" icone="produits">Catalogue produits</LienMenu>
+            <LienMenu href="/admin/fournisseurs" icone="fournisseurs">Fournisseurs</LienMenu>
+            <LienMenu href="/admin/convives" icone="convives">Types de convives</LienMenu>
+          </GroupeMenu>)}
+      {!cuisine && !directeur && m("fournisseurs") && (
+        <GroupeMenu id="gs-fournisseurs" titre="Commandes fournisseurs" ouvertParDefaut chemins={["/commandes-fournisseurs"]}>
+        <LienMenu href="/commandes-fournisseurs" icone="panier" exact>Tableau de bord achats</LienMenu>
+        <LienMenu href="/commandes-fournisseurs/commandes" icone="commandes">Bons de commande</LienMenu>
+        <LienMenu href="/commandes-fournisseurs/mercuriale" icone="euro">Mercuriale</LienMenu>
+      </GroupeMenu>)}
       {m("haccp") && !directeur && (
         <GroupeMenu id="gs-haccp" titre={`HACCP${nc ? ` (${nc} NC)` : ""}`} chemins={[h]}>
           <LienMenu href={h} icone="accueil" exact>Tableau de bord HACCP</LienMenu>

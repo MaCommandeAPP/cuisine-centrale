@@ -111,7 +111,7 @@ Ouvrez **http://localhost:3000** dans votre navigateur. Pour arrêter : `Ctrl + 
 | Directeur de secteur | directeur@demo.fr | demo-directeur-2026 |
 | Site en gestion (page http://localhost:3000/gestion/connexion) | code GES-0001, GES-0002 ou GES-0003 (cuisine centrale) | demo-gestion-2026 |
 
-Les comptes de l'équipe se créent ensuite dans **Administration > Utilisateurs** : choisissez la fonction, ajustez les droits cochés et laissez le mot de passe vide pour obtenir un **lien de connexion** à remettre à la personne (valable 7 jours) ; elle y choisit son mot de passe. Le compte de démonstration chef@demo.fr (Chef de cuisine) n'est pas encore activé : cliquez « Générer le lien de connexion » sur sa fiche pour essayer.
+Les comptes de l'équipe se créent ensuite dans **Administration > Utilisateurs** : choisissez la fonction, ajustez les droits cochés et laissez le mot de passe vide pour obtenir un **lien de connexion** à remettre à la personne (valable 7 jours) ; elle y choisit son mot de passe. Le module **Commandes fournisseurs** (menu de la cuisine centrale) contient des bons de démonstration : BC-2026-0002 est envoyé en EDI (bouton « Fichier EDI »), et « Besoins et propositions » calcule les commandes à partir des commandes clients des jours suivants. Le compte de démonstration chef@demo.fr (Chef de cuisine) n'est pas encore activé : cliquez « Générer le lien de connexion » sur sa fiche pour essayer.
 
 **Organisation de l'application**
 

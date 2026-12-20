@@ -39,6 +39,17 @@ Le plan s'affiche en onglets et peut être **enregistré** : il est figé tel qu
 
 **Lien de connexion** : en créant un compte sans mot de passe, l'administrateur obtient un lien (`/invitation/…`, valable 7 jours, une seule fois) à remettre à la personne. Elle choisit son mot de passe et arrive directement dans son espace. Le même bouton sert pour un mot de passe oublié (un nouveau lien annule le précédent). « Supprimer ce compte » (avec confirmation) supprime définitivement un compte ; pour une absence temporaire, décochez plutôt « Compte actif ». Avec un serveur SMTP configuré, le lien peut aussi partir par e-mail.
 
+## Module Commandes fournisseurs
+
+Relié au module **Fiches et référentiels** (catalogue produits, fournisseurs, fiches recettes), au **HACCP** et aux **achats** des codes de gestion.
+
+- **Besoins et propositions** (cuisine centrale) : commandes des clients × fiches recettes × grammages par type de convive (+ taux de perte), moins le stock et ce qui est déjà commandé, plus le réassort des produits sous leur stock minimum. Un bon de commande brouillon par fournisseur, avec la date de livraison calculée (délai, jours de livraison, heure limite, production à J-1) et l'alerte de franco.
+- **Bons de commande** : création manuelle ou depuis les besoins, ajout de produits du catalogue, frais de port sous le franco, duplication, annulation, bon imprimable (PDF).
+- **Envoi** selon la fiche fournisseur : e-mail avec le bon de commande (SMTP), **EDI** (fichier EDIFACT ORDERS D96A avec GLN et EAN, à déposer sur la plateforme EDI du fournisseur), portail ou téléphone. Accusé de réception du fournisseur (n° de confirmation, date confirmée).
+- **Réception** : quantités et prix facturés, n° de lot, DLC, température, refus avec motif. Elle met à jour le stock et les prix du catalogue (historique : **mercuriale**), crée la réception et les lots dans le HACCP (traçabilité, non-conformité pour chaque refus) et, pour un code de gestion avec le module Achats, la facture d'achat de denrées (par famille, avec la catégorie EGalim).
+- **Fiches et référentiels → commandes** : sur la fiche fournisseur, mode d'envoi, e-mail de commande, franco, frais de port, jours de livraison, heure limite, n° client, GLN ; sur la fiche produit, référence, EAN, TVA, stock minimum, plus l'historique des prix et des commandes.
+- **Droits** : droit « Commandes fournisseurs » pour les comptes de l'équipe ; modules « Fiches et référentiels » et « Commandes fournisseurs » cochables sur chaque code de gestion (un site commande pour lui-même ; les besoins calculés restent à la cuisine centrale). GLN de la cuisine dans Administration › Paramètres.
+
 Mots de passe hachés (scrypt), sessions de 14 jours en cookie `httpOnly`, blocage de 15 minutes après 5 essais ratés. Chaque page et chaque action vérifie le rôle côté serveur. Au premier lancement (base vide), la page de connexion crée le compte administrateur.
 
 Les établissements n'ont pas de mot de passe : chaque établissement a un lien d'accès (`/acces/…`, régénérable). L'administrateur y autorise des adresses e-mail. Le client reçoit un lien de connexion à usage unique valable 15 minutes (envoi SMTP via `SMTP_URL` et `MAIL_FROM`). Une adresse peut être autorisée sur plusieurs sites. Les menus s'impriment en PDF depuis « Menus à imprimer », avec allergènes et produits en option.

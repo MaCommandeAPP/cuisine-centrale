@@ -30,6 +30,7 @@ export default function MenuAdmin({ u }: { u: UtilisateurConnecte }) {
       </GroupeMenu>
       <GroupeMenu id="a-modules" titre="Ouvrir un module" ouvertParDefaut chemins={[]}>
         <LienMenu href="/" icone="production" exact>Cuisine centrale</LienMenu>
+        <LienMenu href="/commandes-fournisseurs" icone="panier">Commandes fournisseurs</LienMenu>
         <LienMenu href="/haccp/cuisine" icone="alerte">HACCP</LienMenu>
         <LienMenu href="/chauffeur" icone="telephone" nouvelOnglet>Espace chauffeur</LienMenu>
       </GroupeMenu>

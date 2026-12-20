@@ -35,7 +35,7 @@ export async function exigerEspaceHaccp(espace: string): Promise<ContexteHaccp> 
     const u = await exigerDroit("haccp");
     if (u.role === "GESTION") {
       const s = await db.siteGestion.findUnique({ where: { utilisateurId: u.id } });
-      if (!s?.modules.includes("haccp")) redirect(s ? `/gestion/${s.id}` : "/");
+      if (!s?.modules.includes("haccp") || !s.accesCuisineCentrale) redirect(s ? `/gestion/${s.id}` : "/");
     }
     const p = await db.parametres.findUnique({ where: { id: 1 } });
     return { u, espace, nom: p?.nomCuisine ?? "Cuisine centrale", cuisine: true, siteId: null, auteur: u.nom };

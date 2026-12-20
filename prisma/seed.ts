@@ -10,6 +10,7 @@ const db = new PrismaClient();
 
 async function main() {
   await db.$transaction([
+    db.ligneCommandeFournisseur.deleteMany(), db.commandeFournisseur.deleteMany(), db.prixProduit.deleteMany(),
     db.siteGestion.deleteMany(), db.profilCharges.deleteMany(), db.tauxTva.deleteMany(), db.categorieGestion.deleteMany(),
     db.arretLivraison.deleteMany(), db.tourneeJour.deleteMany(), db.planProduction.deleteMany(), db.session.deleteMany(), db.utilisateur.deleteMany(), db.jetonConnexion.deleteMany(), db.accesEtablissement.deleteMany(),
     db.ligneCommande.deleteMany(), db.commande.deleteMany(), db.platMenu.deleteMany(), db.menu.deleteMany(), db.carteMenu.deleteMany(),
@@ -25,10 +26,10 @@ async function main() {
   const tc = await Promise.all(noms.map((nom, i) => db.typeConvive.create({ data: { nom, ordre: i + 1 } })));
   const [mat, elem, adu, pa] = tc;
 
-  const viande = await db.fournisseur.create({ data: { nom: "Boucherie du Centre", delaiJours: 2 } });
-  const primeur = await db.fournisseur.create({ data: { nom: "Primeurs Locaux", delaiJours: 1 } });
-  const epicerie = await db.fournisseur.create({ data: { nom: "Épicerie Pro", delaiJours: 3 } });
-  const laitier = await db.fournisseur.create({ data: { nom: "Laiterie Coopérative", delaiJours: 2 } });
+  const viande = await db.fournisseur.create({ data: { nom: "Boucherie du Centre", delaiJours: 2, contact: "Paul Morel", email: "commandes@boucherie-centre.example", telephone: "04 74 00 11 22", franco: 250, fraisPort: 25, joursLivraison: [1, 2, 3, 4, 5], heureLimite: "11:00", codeClient: "CC-4521", modeEnvoi: "EMAIL" } });
+  const primeur = await db.fournisseur.create({ data: { nom: "Primeurs Locaux", delaiJours: 1, contact: "Léa Bonnet", email: "pro@primeurs-locaux.example", franco: 120, fraisPort: 15, joursLivraison: [1, 2, 3, 4, 5, 6], heureLimite: "14:00", modeEnvoi: "EMAIL" } });
+  const epicerie = await db.fournisseur.create({ data: { nom: "Épicerie Pro", delaiJours: 3, email: "edi@epicerie-pro.example", franco: 400, fraisPort: 35, joursLivraison: [2, 4], heureLimite: "16:00", codeClient: "778812", gln: "3012345000017", modeEnvoi: "EDI" } });
+  const laitier = await db.fournisseur.create({ data: { nom: "Laiterie Coopérative", delaiJours: 2, email: "commandes@laiterie-coop.example", franco: 150, fraisPort: 12, joursLivraison: [1, 3, 5], heureLimite: "12:00", modeEnvoi: "PORTAIL" } });
 
   const P = async (nom: string, famille: string, f: number, cond: string, qte: number, prix: number, allergenes: string[] = [], labels: string[] = [], unite = "g") =>
     db.produit.create({ data: { nom, famille, fournisseurId: f, conditionnement: cond, qteParCond: qte, prixCond: prix, allergenes, labels, uniteBase: unite, origine: "France" } });
@@ -45,6 +46,17 @@ async function main() {
   const oeuf = await P("Œufs", "Épicerie", epicerie.id, "Plateau 30 pièces", 30, 7.5, ["Œufs"], ["Bio"], "pièce");
   const vinaigrette = await P("Vinaigrette moutarde", "Épicerie", epicerie.id, "Bidon 2 L", 2000, 9, ["Moutarde"], [], "ml");
   await db.produit.update({ where: { id: carotte.id }, data: { stock: 15000 } });
+  // Commandes fournisseurs : références, EAN, stock minimum et historique des prix (mercuriale)
+  let refN = 1;
+  for (const p of await db.produit.findMany({ orderBy: { id: "asc" } })) {
+    await db.produit.update({ where: { id: p.id }, data: { reference: `ART-${String(refN).padStart(4, "0")}`, ean: `30123450${String(10000 + refN).slice(1)}${refN % 10}`, tauxTva: 5.5 } });
+    await db.prixProduit.create({ data: { produitId: p.id, prixCond: p.id === boeuf.id ? 60 : p.id === creme.id ? 19.8 : p.prixCond, le: new Date(Date.now() - 40 * 86400000), source: "CATALOGUE" } });
+    if (p.id === boeuf.id || p.id === creme.id) await db.prixProduit.create({ data: { produitId: p.id, prixCond: p.prixCond, le: new Date(Date.now() - 6 * 86400000), source: "RECEPTION" } });
+    refN++;
+  }
+  await db.produit.update({ where: { id: pates.id }, data: { stockMini: 10000, stock: 4000 } });
+  await db.produit.update({ where: { id: yaourt.id }, data: { stockMini: 96, stock: 40 } });
+  await db.produit.update({ where: { id: salade.id }, data: { stockMini: 24, stock: 6 } });
 
   const R = async (nom: string, composante: string, perte: number, regimes: string[], textures: string[], ings: [number, number[]][]) => {
     const r = await db.recette.create({ data: { nom, composante, tauxPerte: perte, regimes, textures } });
@@ -183,9 +195,9 @@ async function main() {
 
   // Comptes de démonstration (à changer avant toute mise en ligne)
   await db.utilisateur.create({ data: { nom: "Administrateur démo", email: "admin@demo.fr", role: "ADMIN", fonction: "administrateur", droits: ["admin"], motDePasse: await hacherMotDePasse("demo-admin-2026") } });
-  await db.utilisateur.create({ data: { nom: "Marc Lefèvre", email: "cuisine@demo.fr", role: "CUISINE", fonction: "directeur_cuisine", droits: ["production", "livraisons", "clients", "referentiels", "haccp"], motDePasse: await hacherMotDePasse("demo-cuisine-2026") } });
+  await db.utilisateur.create({ data: { nom: "Marc Lefèvre", email: "cuisine@demo.fr", role: "CUISINE", fonction: "directeur_cuisine", droits: ["production", "livraisons", "clients", "referentiels", "fournisseurs", "haccp"], motDePasse: await hacherMotDePasse("demo-cuisine-2026") } });
   await db.utilisateur.create({ data: { nom: "Sophie Martin", email: "clientele@demo.fr", role: "CUISINE", fonction: "charge_clientele", droits: ["clients", "production"], motDePasse: await hacherMotDePasse("demo-clientele-2026") } });
-  await db.utilisateur.create({ data: { nom: "Julien Roche", email: "chef@demo.fr", role: "CUISINE", fonction: "chef_cuisine", droits: ["production", "referentiels", "haccp"] } }); // pas encore activé : lien de connexion à générer
+  await db.utilisateur.create({ data: { nom: "Julien Roche", email: "chef@demo.fr", role: "CUISINE", fonction: "chef_cuisine", droits: ["production", "referentiels", "fournisseurs", "haccp"] } }); // pas encore activé : lien de connexion à générer
   // Gestion des sites en autogestion : 2 sites, 4 mois d'activité (septembre à décembre)
   await initialiserParametresGestion();
   const profils = await db.profilCharges.findMany();
@@ -322,6 +334,16 @@ async function main() {
       }))) },
     } });
   }
+  // Modules Fiches et référentiels / Commandes fournisseurs : la cuisine centrale (GES-0003) et le restaurant scolaire (commandes du site)
+  await db.siteGestion.update({ where: { code: "GES-0003" }, data: { modules: { push: ["referentiels", "fournisseurs"] } } });
+  await db.siteGestion.update({ where: { id: scolaire.id }, data: { modules: { push: "fournisseurs" } } });
+  const jour = (n: number) => { const d = new Date(); d.setUTCHours(0, 0, 0, 0); return new Date(d.getTime() + n * 86400000); };
+  await db.commandeFournisseur.create({ data: { numero: "BC-2026-0001", fournisseurId: laitier.id, statut: "RECUE", origine: "BESOINS", dateLivraison: jour(-3), modeEnvoi: "PORTAIL", creePar: "Marc Lefèvre", creeLe: jour(-6), envoyeLe: jour(-6), envoyePar: "Marc Lefèvre", confirmeLe: jour(-5), referenceFournisseur: "LC-99812", recueLe: jour(-3), bonLivraison: "BL-55120",
+    lignes: { create: [{ produitId: creme.id, quantite: 6, prixCond: 19.8, quantiteRecue: 6, prixRecu: 19, numeroLot: "CR2612A", conforme: true }, { produitId: yaourt.id, quantite: 10, prixCond: 11.5, quantiteRecue: 10, prixRecu: 11.5, numeroLot: "YN4410", conforme: true }] } } });
+  await db.commandeFournisseur.create({ data: { numero: "BC-2026-0002", fournisseurId: epicerie.id, statut: "ENVOYEE", origine: "MANUELLE", dateLivraison: jour(2), modeEnvoi: "EDI", creePar: "Marc Lefèvre", envoyeLe: new Date(), envoyePar: "Marc Lefèvre",
+    lignes: { create: [{ produitId: pates.id, quantite: 8, prixCond: 8.2 }, { produitId: fond.id, quantite: 4, prixCond: 11 }, { produitId: oeuf.id, quantite: 10, prixCond: 7.5 }, { produitId: vinaigrette.id, quantite: 6, prixCond: 9 }] } } });
+  await db.commandeFournisseur.create({ data: { numero: "BC-2026-0003", fournisseurId: primeur.id, siteId: scolaire.id, statut: "BROUILLON", dateLivraison: jour(1), modeEnvoi: "EMAIL", creePar: "Mme Laurent",
+    lignes: { create: [{ produitId: pomme.id, quantite: 3, prixCond: 12 }, { produitId: salade.id, quantite: 4, prixCond: 9 }] } } });
   await parametresHaccp("cuisine");
   for (const e of await db.haccpEquipement.findMany({ where: { espace: "cuisine" } }))
     await db.haccpReleve.create({ data: { equipementId: e.id, le: new Date(hier.getTime() + 8 * 3600000), valeur: e.tMax !== null ? e.tMax - 1 : 2, conforme: true, auteur: "Équipe cuisine" } });

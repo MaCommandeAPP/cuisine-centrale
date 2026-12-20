@@ -85,7 +85,12 @@ export async function exigerDroit(...droits: DroitCuisine[]): Promise<Utilisateu
   const u = await utilisateurConnecte();
   if (!u) redirect("/connexion");
   if (u.role === "ADMIN") return u;
-  if (u.role === "GESTION") return exigerRole("ADMIN", "CUISINE");
+  if (u.role === "GESTION") {
+    // Code de gestion : la cuisine centrale donne tout ; sinon les modules Fiches et référentiels / Commandes fournisseurs cochés
+    const site = await db.siteGestion.findFirst({ where: { utilisateurId: u.id, actif: true } });
+    if (site && (site.accesCuisineCentrale || (droits.length > 0 && droits.some((d) => site.modules.includes(d))))) return u;
+    redirect(site ? `/gestion/${site.id}` : "/gestion/connexion");
+  }
   if (u.role === "CUISINE" || u.role === "DIRECTEUR") {
     const ok = droits.length ? droits.some((d) => u.droits.includes(d)) : u.role === "CUISINE" || aDroitCuisine(u.droits);
     if (ok) return u;
@@ -97,6 +102,13 @@ export async function exigerDroit(...droits: DroitCuisine[]): Promise<Utilisateu
 
 /** Droit cuisine pour l'affichage (menus, boutons) : même règle que exigerDroit, sans redirection. */
 export const peut = (u: UtilisateurConnecte, d: DroitCuisine) => u.role === "ADMIN" || u.role === "GESTION" || u.droits.includes(d);
+
+/** Espace de commande fournisseurs : la cuisine centrale (siteId null) ou le site du code de gestion. */
+export async function siteCommandes(u: UtilisateurConnecte): Promise<number | null> {
+  if (u.role !== "GESTION") return null;
+  const s = await db.siteGestion.findFirst({ where: { utilisateurId: u.id } });
+  return s && !s.accesCuisineCentrale ? s.id : null;
+}
 
 // Sites accessibles : tous pour la cuisine, ceux où l'adresse est autorisée pour un client (multi-sites)
 export async function sitesAccessibles(u: UtilisateurConnecte) {

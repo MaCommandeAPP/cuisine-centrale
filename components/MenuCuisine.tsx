@@ -50,6 +50,13 @@ export default async function MenuCuisine({ u }: { u: UtilisateurConnecte }) {
         <LienMenu href="/admin/fournisseurs" icone="fournisseurs">Fournisseurs</LienMenu>
         <LienMenu href="/admin/convives" icone="convives">Types de convives</LienMenu>
       </GroupeMenu>)}
+      {peut(u, "fournisseurs") && (
+      <GroupeMenu id="fournisseurs" titre="Commandes fournisseurs" ouvertParDefaut chemins={["/commandes-fournisseurs"]}>
+        <LienMenu href="/commandes-fournisseurs" icone="panier" exact>Tableau de bord achats</LienMenu>
+        <LienMenu href="/commandes-fournisseurs/besoins" icone="analyse">Besoins et propositions</LienMenu>
+        <LienMenu href="/commandes-fournisseurs/commandes" icone="commandes">Bons de commande</LienMenu>
+        <LienMenu href="/commandes-fournisseurs/mercuriale" icone="euro">Mercuriale</LienMenu>
+      </GroupeMenu>)}
       {peut(u, "haccp") && (
       <GroupeMenu id="hygiene" titre="Hygiène" ouvertParDefaut chemins={["/haccp/cuisine"]}>
         <LienMenu href="/haccp/cuisine" icone="alerte">HACCP et traçabilité</LienMenu>

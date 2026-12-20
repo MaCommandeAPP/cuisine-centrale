@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 
 // Recherche et filtres instantanés sur les lignes marquées data-texte / data-filtre dans un conteneur
-export default function FiltreTableau({ cible, filtres, placeholder = "Rechercher…" }: { cible: string; filtres: { valeur: string; libelle: string }[]; placeholder?: string }) {
+export default function FiltreTableau({ cible, filtres, placeholder = "Rechercher…", initial = "" }: { cible: string; filtres: { valeur: string; libelle: string }[]; placeholder?: string; initial?: string }) {
   const [texte, setTexte] = useState("");
-  const [filtre, setFiltre] = useState("");
+  const [filtre, setFiltre] = useState(initial);
   const [visibles, setVisibles] = useState<number | null>(null);
   useEffect(() => {
     const zone = document.getElementById(cible);

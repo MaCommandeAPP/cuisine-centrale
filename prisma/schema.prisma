@@ -43,6 +43,19 @@ model Fournisseur {
   telephone  String?
   delaiJours Int       @default(2)
   produits   Produit[]
+  // Commandes fournisseurs
+  emailCommande   String? // adresse qui reçoit les bons de commande (sinon email)
+  modeEnvoi       String   @default("EMAIL") // EMAIL, EDI, PORTAIL, TELEPHONE
+  franco          Float    @default(0) // minimum de commande HT pour être livré sans frais
+  fraisPort       Float    @default(0) // frais facturés sous le franco
+  joursLivraison  Int[]    @default([1, 2, 3, 4, 5]) // 1 = lundi … 7 = dimanche
+  heureLimite     String   @default("12:00") // heure limite de commande la veille du délai
+  codeClient      String? // notre numéro de client chez le fournisseur
+  gln             String? // identifiant GLN (EDI)
+  siret           String?
+  adresse         String?
+  notes           String?
+  commandes       CommandeFournisseur[]
 }
 
 // Catalogue produits (matières premières)
@@ -63,6 +76,68 @@ model Produit {
   actif           Boolean             @default(true)
   ingredients     IngredientRecette[]
   lots            HaccpLot[]
+  reference       String? // code article chez le fournisseur
+  ean             String? // code-barres EAN / GTIN (EDI)
+  tauxTva         Float               @default(5.5)
+  stockMini       Float               @default(0) // en unité de base : alerte et proposition de réapprovisionnement
+  lignesCommande  LigneCommandeFournisseur[]
+  historiquePrix  PrixProduit[]
+}
+
+// Historique des prix (mercuriale) : à chaque changement de prix du catalogue ou à la réception
+model PrixProduit {
+  id        Int      @id @default(autoincrement())
+  produitId Int
+  produit   Produit  @relation(fields: [produitId], references: [id], onDelete: Cascade)
+  prixCond  Float
+  le        DateTime @default(now())
+  source    String // CATALOGUE, RECEPTION
+  @@index([produitId, le])
+}
+
+// Bon de commande fournisseur
+model CommandeFournisseur {
+  id            Int          @id @default(autoincrement())
+  numero        String       @unique // BC-2026-0001
+  fournisseurId Int
+  fournisseur   Fournisseur  @relation(fields: [fournisseurId], references: [id])
+  siteId        Int? // code de gestion qui commande ; vide = cuisine centrale
+  site          SiteGestion? @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  statut        String       @default("BROUILLON") // BROUILLON, ENVOYEE, CONFIRMEE, PARTIELLE, RECUE, ANNULEE
+  origine       String       @default("MANUELLE") // MANUELLE, BESOINS (plan de production), STOCK (stock mini)
+  dateLivraison DateTime     @db.Date
+  modeEnvoi     String       @default("EMAIL")
+  note          String?
+  fraisPort     Float        @default(0)
+  creeLe        DateTime     @default(now())
+  creePar       String
+  envoyeLe      DateTime?
+  envoyePar     String?
+  confirmeLe    DateTime?
+  referenceFournisseur String? // n° de confirmation du fournisseur
+  recueLe       DateTime?
+  bonLivraison  String?
+  numeroFacture String?
+  lignes        LigneCommandeFournisseur[]
+  @@index([statut, dateLivraison])
+}
+
+model LigneCommandeFournisseur {
+  id            Int                 @id @default(autoincrement())
+  commandeId    Int
+  commande      CommandeFournisseur @relation(fields: [commandeId], references: [id], onDelete: Cascade)
+  produitId     Int
+  produit       Produit             @relation(fields: [produitId], references: [id])
+  quantite      Float // en conditionnements
+  prixCond      Float // prix HT d'un conditionnement au moment de la commande
+  besoin        Float? // besoin calculé (unité de base), pour mémoire
+  quantiteRecue Float? // en conditionnements
+  prixRecu      Float? // prix HT facturé par conditionnement
+  numeroLot     String?
+  dlc           DateTime?           @db.Date
+  temperature   Float?
+  conforme      Boolean             @default(true)
+  motif         String?
 }
 
 // Fiche recette (fiche technique)
@@ -348,6 +423,7 @@ model Parametres {
   routage              String  @default("ESTIMATION") // ESTIMATION (sans Internet) ou OSRM (itinéraires routiers)
   eviterPeages         Boolean @default(false) // choix par défaut de l'assistant de tournées
   adressePublique      String? // adresse de l'application vue depuis les téléphones (ex. http://192.168.1.20:3000)
+  gln                  String? // identifiant GLN de la cuisine (émetteur des commandes EDI)
 }
 
 // Adresses e-mail autorisées à utiliser le lien d'accès d'un établissement (une adresse peut avoir plusieurs sites)
@@ -511,6 +587,7 @@ model SiteGestion {
   cartes               CarteMenu[]
   directeurId          Int?
   directeur            Utilisateur?    @relation("DirecteurSite", fields: [directeurId], references: [id], onDelete: SetNull)
+  commandesFournisseurs CommandeFournisseur[]
 }
 
 // Profil de taux de charges (non-cadre, cadre, contrat aidé...) détaillé par cotisation

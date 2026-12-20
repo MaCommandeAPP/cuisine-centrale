@@ -42,7 +42,14 @@ export async function majConvive(f: FormData) {
 export async function enregistrerFournisseur(f: FormData) {
   await exigerDroit("referentiels");
   const id = num(f, "id");
-  const data = { nom: txt(f, "nom"), contact: opt(f, "contact"), email: opt(f, "email"), telephone: opt(f, "telephone"), delaiJours: num(f, "delaiJours", 2) };
+  const data = {
+    nom: txt(f, "nom"), contact: opt(f, "contact"), email: opt(f, "email"), telephone: opt(f, "telephone"), delaiJours: num(f, "delaiJours", 2),
+    // Paramètres de commande (module Commandes fournisseurs)
+    emailCommande: opt(f, "emailCommande"), modeEnvoi: ["EMAIL", "EDI", "PORTAIL", "TELEPHONE"].includes(txt(f, "modeEnvoi")) ? txt(f, "modeEnvoi") : "EMAIL",
+    franco: num(f, "franco"), fraisPort: num(f, "fraisPort"), heureLimite: /^\d{2}:\d{2}$/.test(txt(f, "heureLimite")) ? txt(f, "heureLimite") : "12:00",
+    joursLivraison: f.has("joursLivraisonForm") ? f.getAll("joursLivraison").map(Number).filter((j) => j >= 1 && j <= 7) : undefined,
+    codeClient: opt(f, "codeClient"), gln: opt(f, "gln"), siret: opt(f, "siret"), adresse: opt(f, "adresse"), notes: opt(f, "notes"),
+  };
   if (!data.nom) return;
   if (id) await db.fournisseur.update({ where: { id }, data });
   else await db.fournisseur.create({ data });
@@ -59,10 +66,13 @@ export async function enregistrerProduit(f: FormData) {
     qteParCond: num(f, "qteParCond", 1000), prixCond: num(f, "prixCond"), stock: num(f, "stock"),
     origine: opt(f, "origine"), allergenes: liste(f, "allergenes"), labels: liste(f, "labels"),
     actif: f.get("actif") === "on" || !id,
+    reference: opt(f, "reference"), ean: opt(f, "ean"), tauxTva: f.has("tauxTva") ? num(f, "tauxTva", 5.5) : undefined, stockMini: num(f, "stockMini"),
   };
   if (!data.nom) return;
-  if (id) await db.produit.update({ where: { id }, data });
-  else await db.produit.create({ data });
+  // Mercuriale : chaque changement de prix est historisé (utilisé par les commandes fournisseurs)
+  const avant = id ? await db.produit.findUnique({ where: { id } }) : null;
+  const pr = id ? await db.produit.update({ where: { id }, data }) : await db.produit.create({ data });
+  if (!avant || avant.prixCond !== pr.prixCond) await db.prixProduit.create({ data: { produitId: pr.id, prixCond: pr.prixCond, source: "CATALOGUE" } });
   revalidatePath("/admin/produits");
   redirect("/admin/produits");
 }
@@ -346,7 +356,7 @@ export async function enregistrerParametres(f: FormData) {
   await exigerRole("ADMIN");
   const data = {
     nomCuisine: txt(f, "nomCuisine") || "Cuisine centrale", adresse: opt(f, "adresse"), telephone: opt(f, "telephone"),
-    numeroAgrement: opt(f, "numeroAgrement"), conservation: txt(f, "conservation") || "À conserver entre 0 et 3 °C",
+    numeroAgrement: opt(f, "numeroAgrement"), gln: opt(f, "gln"), conservation: txt(f, "conservation") || "À conserver entre 0 et 3 °C",
     mentionEtiquette: opt(f, "mentionEtiquette"),
     latitude: coord(f, "latitude", 90), longitude: coord(f, "longitude", 180),
     dureeMaxTournee: Math.min(900, Math.max(60, Math.round(Number(txt(f, "dureeMaxHeures").replace(",", ".")) * 60) || 420)),

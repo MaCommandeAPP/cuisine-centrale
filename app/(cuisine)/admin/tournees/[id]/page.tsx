@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigerDroit } from "@/lib/auth";
+import { filtreClients } from "@/lib/contexte";
 import { db } from "@/lib/db";
 import { enregistrerTournee } from "@/lib/actions-livraisons";
 import ListeOrdonnable from "@/components/ListeOrdonnable";
@@ -8,15 +9,16 @@ import ListeOrdonnable from "@/components/ListeOrdonnable";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; erreur?: string }> }) {
-  await exigerDroit("livraisons");
+  const u = await exigerDroit("livraisons");
+  const fClients = await filtreClients(u); // seulement les clients de ses codes de gestion
   const { id } = await params;
   const sp = await searchParams;
-  const t = await db.tournee.findUnique({ where: { id: Number(id) || 0 }, include: { etablissements: { where: { actif: true }, orderBy: { ordreTournee: "asc" } } } });
+  const t = await db.tournee.findUnique({ where: { id: Number(id) || 0 }, include: { etablissements: { where: { ...fClients, actif: true }, orderBy: { ordreTournee: "asc" } } } });
   if (!t) notFound();
   const [chauffeurs, vehicules, tous] = await Promise.all([
     db.chauffeur.findMany({ where: { actif: true }, orderBy: { nom: "asc" } }),
     db.vehicule.findMany({ where: { actif: true }, orderBy: { nom: "asc" } }),
-    db.etablissement.findMany({ where: { actif: true }, include: { tournee: true }, orderBy: { nom: "asc" } }),
+    db.etablissement.findMany({ where: { ...fClients, actif: true }, include: { tournee: true }, orderBy: { nom: "asc" } }),
   ]);
   const vue = (e: { id: number; nom: string; type: string; adresse: string | null }) => ({ id: e.id, nom: e.nom, type: e.type, adresse: e.adresse });
   return (

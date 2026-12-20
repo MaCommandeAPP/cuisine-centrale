@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { exigerDroit } from "@/lib/auth";
+import { idsClientsVisibles } from "@/lib/contexte";
 import { db } from "@/lib/db";
 import { proposerTournees } from "@/lib/assistant-tournees";
 import { dureeLisible, joursConsommes } from "@/lib/livraisons";
@@ -26,8 +27,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   const sansPeage = sp.peage ? sp.peage === "sans" : !!prm?.eviterPeages;
   const listeTournees = await db.tournee.findMany({ where: { actif: true }, orderBy: { nom: "asc" }, select: { id: true, nom: true } });
   const tourneeId = listeTournees.find((t) => t.id === Number(sp.tournee))?.id ?? null;
-  const p = await proposerTournees(mode, date, depart, sansPeage, tourneeId);
-  const autre = await proposerTournees(mode, date, depart, !sansPeage, tourneeId); // comparaison avec / sans péage
+  const visibles = await idsClientsVisibles(u);
+  const p = await proposerTournees(mode, date, depart, sansPeage, tourneeId, visibles);
+  const autre = await proposerTournees(mode, date, depart, !sansPeage, tourneeId, visibles); // comparaison avec / sans péage
   const [conso, flotte] = await Promise.all([joursConsommes(date), db.vehicule.findMany({ where: { actif: true }, select: { energie: true } })]);
   const vehicules = flotte.length;
   // Raisons pour lesquelles une proposition sort des limites
@@ -38,7 +40,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
     capa && t.portions !== null && t.portions > capa && `trop chargée (${Math.round((t.portions / capa) * 100)} % du plus grand camion)`,
   ].filter(Boolean) as string[];
   const horsLimites = p.propositions.filter((t) => !t.faisable);
-  const planJour = mode === "jour" && horsLimites.length ? await planLivraisons(date) : null;
+  const planJour = mode === "jour" && horsLimites.length && !visibles ? await planLivraisons(date) : null;
   const tjChoisie = planJour && tourneeId ? planJour.tournees.find((t) => t.tourneeId === tourneeId)?.id ?? null : null;
   const totalAutre = autre.propositions.reduce((s, t) => ({ duree: s.duree + t.duree, km: s.km + t.km }), { duree: 0, km: 0 });
   const total = p.propositions.reduce((s, t) => ({ duree: s.duree + t.duree, km: s.km + t.km }), { duree: 0, km: 0 });

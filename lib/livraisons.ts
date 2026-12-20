@@ -102,8 +102,10 @@ export async function horairesTournee(depart: string, arrets: ArretHoraire[], re
 
 export type PortionsArret = { midi: number; soir: number; total: number };
 
-// Plan complet d'une date : tournées du jour, arrêts ordonnés avec portions et horaires, établissements à affecter
-export async function planLivraisons(date: Date) {
+// Plan complet d'une date : tournées du jour, arrêts ordonnés avec portions et horaires, établissements à affecter.
+// visibles : clients de la personne (codes de gestion) ; les horaires restent calculés sur la tournée entière,
+// mais seuls ses arrêts, ses tournées et ses clients à affecter sont renvoyés.
+export async function planLivraisons(date: Date, visibles: Set<number> | null = null) {
   await preparerLivraisons(date);
   const consommation = await joursConsommes(date);
   const [jours, commandes, chauffeurs, vehicules] = await Promise.all([
@@ -127,12 +129,12 @@ export async function planLivraisons(date: Date) {
   const places = new Set(jours.flatMap((j) => j.arrets.map((a) => a.etablissementId)));
   const vus = new Set<number>();
   const aAffecter = commandes
-    .filter((c) => (portions.get(c.etablissementId)?.total ?? 0) > 0 && !places.has(c.etablissementId) && !vus.has(c.etablissementId) && vus.add(c.etablissementId))
+    .filter((c) => (!visibles || visibles.has(c.etablissementId)) && (portions.get(c.etablissementId)?.total ?? 0) > 0 && !places.has(c.etablissementId) && !vus.has(c.etablissementId) && vus.add(c.etablissementId))
     .map((c) => ({ etablissement: c.etablissement, portions: portions.get(c.etablissementId)! }));
 
   const prm = await db.parametres.findUnique({ where: { id: 1 } });
   const dureeMax = prm?.dureeMaxTournee ?? 420;
-  const tournees = await Promise.all(jours.map(async (j) => {
+  const toutes = await Promise.all(jours.map(async (j) => {
     const h = await horairesTournee(j.heureDepart, j.arrets.map((a) => a.etablissement), j.tournee);
     const arrets = j.arrets.map((a, i) => ({
       ...a,
@@ -150,10 +152,12 @@ export async function planLivraisons(date: Date) {
     };
   }));
 
+  const tournees = !visibles ? toutes : toutes
+    .map((t) => { const arrets = t.arrets.filter((a) => visibles.has(a.etablissementId)); return { ...t, arrets, livres: arrets.filter((a) => a.livreLe).length, reserves: arrets.filter((a) => a.reserves || a.alerteTemperature).length }; });
   // Conflits : même chauffeur ou même véhicule sur deux tournées dont les créneaux se chevauchent
   const conflits: string[] = [];
   const actives = tournees.filter((t) => t.arrets.length);
-  for (let i = 0; i < actives.length; i++) for (let k = i + 1; k < actives.length; k++) {
+  if (!visibles) for (let i = 0; i < actives.length; i++) for (let k = i + 1; k < actives.length; k++) {
     const a = actives[i], b = actives[k];
     const chevauche = a.heureDepart < b.retourPrevu && b.heureDepart < a.retourPrevu;
     if (!chevauche) continue;
@@ -161,11 +165,12 @@ export async function planLivraisons(date: Date) {
     if (a.vehiculeId && a.vehiculeId === b.vehiculeId) conflits.push(`Le véhicule ${a.vehicule?.nom} est affecté à « ${a.tournee.nom} » et « ${b.tournee.nom} » sur des horaires qui se chevauchent.`);
   }
   for (const t of actives) {
+    for (const a of t.arrets) if (a.enRetard) conflits.push(`${a.etablissement.nom} serait livré à ${a.heurePrevue}, après son heure limite (${a.etablissement.livrerAvant}) : changez l'ordre de passage, l'heure de départ ou utilisez l'assistant sur cette tournée.`);
+    if (visibles) continue; // charge, durée, chauffeur et véhicule : tournée commune, gérée par la cuisine centrale
     if (t.capacitePortions && t.portions > t.capacitePortions) conflits.push(`« ${t.tournee.nom} » transporte ${t.portions} portions pour une capacité d'environ ${t.capacitePortions} dans ${t.vehicule?.nom} : répartissez la charge ou changez de véhicule.`);
     if (t.vehicule?.energie === "ELECTRIQUE" && t.vehicule.autonomieKm && t.kmPrevus !== null && t.kmPrevus > t.vehicule.autonomieKm * 0.9)
       conflits.push(`« ${t.tournee.nom} » fait environ ${Math.round(t.kmPrevus)} km pour une autonomie de ${t.vehicule.autonomieKm} km (${t.vehicule.nom}) : prévoyez une recharge (bornes affichées sur la carte) ou un véhicule thermique.`);
     if (t.depasse) conflits.push(`« ${t.tournee.nom} » dure ${dureeLisible(t.dureePrevue)}, au-delà du maximum de ${dureeLisible(dureeMax)} : utilisez l'assistant de tournées ou déplacez des arrêts.`);
-    for (const a of t.arrets) if (a.enRetard) conflits.push(`${a.etablissement.nom} serait livré à ${a.heurePrevue}, après son heure limite (${a.etablissement.livrerAvant}) : changez l'ordre de passage, l'heure de départ ou utilisez l'assistant sur cette tournée.`);
     if (!t.chauffeurId) conflits.push(`« ${t.tournee.nom} » n'a pas de chauffeur.`);
     if (!t.vehiculeId) conflits.push(`« ${t.tournee.nom} » n'a pas de véhicule.`);
   }

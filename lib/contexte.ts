@@ -52,3 +52,10 @@ export async function exigerClient(u: UtilisateurConnecte, etablissementId: numb
 export function filtrePlans(codes: { id: number }[] | null) {
   return codes === null ? {} : { codes: { hasSome: codes.map((c) => c.id) } };
 }
+
+/** Identifiants des clients visibles (null : tous). Sert aux livraisons, calculées sur toutes les tournées puis filtrées. */
+export async function idsClientsVisibles(u: UtilisateurConnecte): Promise<Set<number> | null> {
+  const f = await filtreClients(u);
+  if (!("siteId" in f)) return null;
+  return new Set((await db.etablissement.findMany({ where: f, select: { id: true } })).map((e) => e.id));
+}

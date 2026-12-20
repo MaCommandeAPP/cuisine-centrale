@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
+import { idsClientsVisibles } from "./contexte";
 import { exigerRole, hacherMotDePasse, motDePasseValide, type UtilisateurConnecte, exigerDroit } from "./auth";
 import { versDate } from "./dates";
 import { randomBytes } from "node:crypto";
@@ -107,9 +108,12 @@ export async function enregistrerTournee(f: FormData) {
 
 // Ordre de passage d'une tournée type (glisser-déposer)
 export async function ordonnerTournee(tourneeId: number, etablissementIds: number[]) {
-  await exigerDroit("livraisons");
+  const u = await exigerDroit("livraisons");
+  // Compte limité à ses codes : il ne range que ses clients, les autres restent dans la tournée
+  const visibles = await idsClientsVisibles(u);
+  if (visibles) etablissementIds = etablissementIds.filter((id) => visibles.has(id));
   await db.$transaction([
-    db.etablissement.updateMany({ where: { tourneeId, id: { notIn: etablissementIds } }, data: { tourneeId: null, ordreTournee: 0 } }),
+    db.etablissement.updateMany({ where: { tourneeId, id: { notIn: etablissementIds, ...(visibles ? { in: [...visibles] } : {}) } }, data: { tourneeId: null, ordreTournee: 0 } }),
     ...etablissementIds.map((id, i) => db.etablissement.update({ where: { id }, data: { tourneeId, ordreTournee: i + 1 } })),
   ]);
   revalidatePath(`/admin/tournees/${tourneeId}`);
@@ -119,7 +123,9 @@ export async function ordonnerTournee(tourneeId: number, etablissementIds: numbe
 // ---------- Plan de livraison du jour ----------
 // Déplace un établissement dans une tournée du jour, à une position donnée (null = retirer de toute tournée)
 export async function deplacerArret(dateISO: string, etablissementId: number, tourneeJourId: number | null, position: number) {
-  await exigerDroit("livraisons");
+  const u = await exigerDroit("livraisons");
+  const visibles = await idsClientsVisibles(u);
+  if (visibles && !visibles.has(etablissementId)) return { erreur: "Ce client n'est pas rattaché à vos codes de gestion." };
   const date = versDate(dateISO);
   const actuel = await db.arretLivraison.findFirst({ where: { etablissementId, tourneeJour: { date } } });
   if (actuel?.livreLe) return { erreur: "Cet établissement est déjà livré." };
@@ -253,10 +259,12 @@ export async function terminerTournee(f: FormData) {
 
 // ---------- Solutions proposées pour les tournées qui ne tiennent pas ----------
 export async function appliquerSolution(f: FormData) {
-  await exigerDroit("livraisons");
+  const u = await exigerDroit("livraisons");
   const dateISO = txt(f, "date");
   const demande = txt(f, "retour");
   const retour = demande.startsWith("/livraisons") ? demande : `/livraisons?date=${dateISO}`;
+  // Les réorganisations touchent les tournées de tous les clients : réservées à la vue complète
+  if (await idsClientsVisibles(u)) err(retour, "Réorganisation réservée à l'administrateur de la cuisine centrale.");
   const date = versDate(dateISO);
   const { solutions } = await solutionsTournees(date);
   const s = solutions[ent(f, "index") ?? -1];
@@ -320,7 +328,8 @@ export async function geolocaliserAdresses(f: FormData) {
 
 // Applique la proposition de l'assistant : au plan du jour (mode jour) ou aux tournées types (mode types)
 export async function appliquerProposition(f: FormData) {
-  await exigerDroit("livraisons");
+  const u = await exigerDroit("livraisons");
+  const visibles = await idsClientsVisibles(u);
   const mode = txt(f, "mode") === "types" ? "types" : "jour";
   const dateISO = txt(f, "date");
   const date = versDate(dateISO);
@@ -329,7 +338,7 @@ export async function appliquerProposition(f: FormData) {
   const tourneeId = ent(f, "tournee");
   const retour = `/livraisons/assistant?mode=${mode}&date=${dateISO}&depart=${depart}&peage=${sansPeage ? "sans" : "avec"}${tourneeId ? `&tournee=${tourneeId}` : ""}`;
   if (mode === "types") await exigerDroit("livraisons");
-  const p = await proposerTournees(mode, date, depart, sansPeage, tourneeId);
+  const p = await proposerTournees(mode, date, depart, sansPeage, tourneeId, visibles);
   if (!p.propositions.length) err(retour, "Aucune proposition à appliquer.");
   let couleur = p.tournees.length;
   const utilisees = new Set<number>();

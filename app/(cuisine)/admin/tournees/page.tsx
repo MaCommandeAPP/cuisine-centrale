@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { exigerDroit } from "@/lib/auth";
+import { filtreClients } from "@/lib/contexte";
 import { db } from "@/lib/db";
 import { enregistrerTournee } from "@/lib/actions-livraisons";
 import { heurePrevue, heureAjoutee } from "@/lib/livraisons";
@@ -7,11 +8,12 @@ import { heurePrevue, heureAjoutee } from "@/lib/livraisons";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string }> }) {
-  await exigerDroit("livraisons");
+  const u = await exigerDroit("livraisons");
   const sp = await searchParams;
+  const fClients = await filtreClients(u); // seulement les clients de ses codes de gestion
   const [tournees, sansTournee] = await Promise.all([
-    db.tournee.findMany({ orderBy: [{ actif: "desc" }, { nom: "asc" }], include: { chauffeur: true, vehicule: true, etablissements: { where: { actif: true }, orderBy: { ordreTournee: "asc" } } } }),
-    db.etablissement.findMany({ where: { actif: true, tourneeId: null }, orderBy: { nom: "asc" } }),
+    db.tournee.findMany({ orderBy: [{ actif: "desc" }, { nom: "asc" }], include: { chauffeur: true, vehicule: true, etablissements: { where: { ...fClients, actif: true }, orderBy: { ordreTournee: "asc" } } } }),
+    db.etablissement.findMany({ where: { ...fClients, actif: true, tourneeId: null }, orderBy: { nom: "asc" } }),
   ]);
   return (
     <>

@@ -1,5 +1,5 @@
 import { exigerDroit, peut, accueilUtilisateur } from "@/lib/auth";
-import { filtreClients, filtreCommandesClients } from "@/lib/contexte";
+import { filtreClients, filtreCommandesClients, idsClientsVisibles } from "@/lib/contexte";
 import { redirect } from "next/navigation";
 import { aDroitCuisine, DROITS } from "@/lib/droits";
 import Link from "next/link";
@@ -35,7 +35,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
   ]);
   const aujourdhui = versDate(aujourdhuiISO());
   const [livraisons, activite] = await Promise.all([
-    planLivraisons(aujourdhui),
+    planLivraisons(aujourdhui, await idsClientsVisibles(u)),
     db.commande.findMany({ where: { ...fCommandes, statut: { not: "BROUILLON" } }, orderBy: { majLe: "desc" }, take: 8, include: { etablissement: true, lignes: true } }),
   ]);
   const [ncHaccp, lotsDlc] = await Promise.all([

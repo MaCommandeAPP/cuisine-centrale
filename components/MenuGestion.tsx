@@ -66,7 +66,7 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
             <LienMenu href="/admin/chauffeurs" icone="chauffeurs">Chauffeurs</LienMenu>
             <LienMenu href="/admin/vehicules" icone="livraison">Véhicules</LienMenu>
           </GroupeMenu>}
-          {(d("production") || d("livraisons")) && <GroupeMenu id="gs-allotissement" titre="Allotissement" chemins={["/allotissement"]}>
+          {m("allotissement") && d("allotissement") && <GroupeMenu id="gs-allotissement" titre="Allotissement" chemins={["/allotissement"]}>
             <LienMenu href="/allotissement" icone="etageres" exact>Plan et vue 3D</LienMenu>
             <LienMenu href="/allotissement/controle" icone="alerte">Contrôle de fin d&apos;allot</LienMenu>
             <LienMenu href="/allotissement/ouverture" icone="etablissements">Nouvelle ouverture</LienMenu>

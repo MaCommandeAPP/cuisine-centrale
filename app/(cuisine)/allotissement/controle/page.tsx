@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 const hm = (d: Date) => new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: FUSEAU }).format(d);
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string; ok?: string; erreur?: string }> }) {
-  const u = await exigerDroit("production", "livraisons");
+  const u = await exigerDroit("allotissement");
   const sp = await searchParams;
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : aujourdhuiISO();
   const date = versDate(dateISO);

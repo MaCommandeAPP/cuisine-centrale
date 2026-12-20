@@ -195,7 +195,7 @@ async function main() {
 
   // Comptes de démonstration (à changer avant toute mise en ligne)
   await db.utilisateur.create({ data: { nom: "Administrateur démo", email: "admin@demo.fr", role: "ADMIN", fonction: "administrateur", droits: ["admin"], motDePasse: await hacherMotDePasse("demo-admin-2026") } });
-  await db.utilisateur.create({ data: { nom: "Marc Lefèvre", email: "cuisine@demo.fr", role: "CUISINE", fonction: "directeur_cuisine", droits: ["production", "livraisons", "clients", "referentiels", "fournisseurs", "haccp"], motDePasse: await hacherMotDePasse("demo-cuisine-2026") } });
+  await db.utilisateur.create({ data: { nom: "Marc Lefèvre", email: "cuisine@demo.fr", role: "CUISINE", fonction: "directeur_cuisine", droits: ["production", "livraisons", "clients", "referentiels", "fournisseurs", "haccp", "allotissement"], motDePasse: await hacherMotDePasse("demo-cuisine-2026") } });
   await db.utilisateur.create({ data: { nom: "Sophie Martin", email: "clientele@demo.fr", role: "CUISINE", fonction: "charge_clientele", droits: ["clients", "production"], motDePasse: await hacherMotDePasse("demo-clientele-2026") } });
   await db.utilisateur.create({ data: { nom: "Julien Roche", email: "chef@demo.fr", role: "CUISINE", fonction: "chef_cuisine", droits: ["production", "referentiels", "fournisseurs", "haccp"] } }); // pas encore activé : lien de connexion à générer
   // Gestion des sites en autogestion : 2 sites, 4 mois d'activité (septembre à décembre)

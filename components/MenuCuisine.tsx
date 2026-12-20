@@ -55,7 +55,7 @@ export default async function MenuCuisine({ u, profil }: { u: UtilisateurConnect
         <LienMenu href="/admin/vehicules" icone="livraison">Véhicules</LienMenu>
         <LienMenu href="/chauffeur" icone="telephone" nouvelOnglet>Espace chauffeur</LienMenu>
       </GroupeMenu>)}
-      {(peut(u, "production") || peut(u, "livraisons")) && (
+      {peut(u, "allotissement") && (
       <GroupeMenu id="allotissement" titre="Allotissement" chemins={["/allotissement"]}>
         <LienMenu href="/allotissement" icone="etageres" exact>Plan et vue 3D</LienMenu>
         <LienMenu href="/allotissement/controle" icone="alerte">Contrôle de fin d&apos;allot</LienMenu>

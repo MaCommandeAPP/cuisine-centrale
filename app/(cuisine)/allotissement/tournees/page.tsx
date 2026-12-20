@@ -6,7 +6,7 @@ import { enregistrerHeuresChargement } from "@/lib/actions-allotissement";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string }> }) {
-  await exigerDroit("production", "livraisons");
+  await exigerDroit("allotissement");
   const sp = await searchParams;
   const l = await lireLocal();
   const [tournees, etat, clients] = await Promise.all([tourneesAllot(), etatAllot(), clientsAllot(l)]);

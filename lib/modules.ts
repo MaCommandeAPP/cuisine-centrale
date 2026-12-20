@@ -1,5 +1,5 @@
 // Modules ouverts par un code de gestion (cochés par l'administrateur à la création du code)
-export const MODULE_CUISINE = { cle: "cuisine", libelle: "Cuisine centrale", detail: "commandes reçues, plan de production, menus, allotissement, livraisons, tournées, chauffeurs et véhicules" };
+export const MODULE_CUISINE = { cle: "cuisine", libelle: "Cuisine centrale", detail: "commandes reçues, plan de production, menus, livraisons, tournées, chauffeurs et véhicules" };
 
 export const MODULES_GESTION = [
   { cle: "effectifs", libelle: "Effectifs", detail: "saisie des effectifs par type de convive" },
@@ -9,6 +9,7 @@ export const MODULES_GESTION = [
   { cle: "ventes", libelle: "Ventes", detail: "recettes encaissées" },
   { cle: "factures", libelle: "Facturation", detail: "facture mensuelle des effectifs, factures exceptionnelles, MAD" },
   { cle: "pilotage", libelle: "Budget et rapport", detail: "budget, rapport mensuel, EGalim" },
+  { cle: "allotissement", libelle: "Allotissement", detail: "avec la cuisine centrale : local et étagères, place de chaque client, vue 3D, contrôle des NC au chargement" },
   { cle: "referentiels", libelle: "Fiches et référentiels", detail: "fiches recettes, catalogue produits, fournisseurs, types de convives" },
   { cle: "fournisseurs", libelle: "Commandes fournisseurs", detail: "bons de commande, envoi par e-mail ou EDI, réception reliée aux achats et au HACCP" },
   { cle: "haccp", libelle: "HACCP", detail: "réception et lots, températures, cuissons, plats témoins, nettoyage, traçabilité" },

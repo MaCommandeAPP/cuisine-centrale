@@ -7,7 +7,7 @@ import type { UtilisateurConnecte } from "@/lib/auth";
 import { db } from "@/lib/db";
 import MenuGestion from "@/components/MenuGestion";
 
-const LIBELLE_ROLE = { ADMIN: "Administrateur", CUISINE: "Équipe cuisine", ETABLISSEMENT: "Établissement", CHAUFFEUR: "Chauffeur", GESTION: "Code de gestion" };
+const LIBELLE_ROLE = { ADMIN: "Administrateur", CUISINE: "Équipe cuisine", ETABLISSEMENT: "Établissement", CHAUFFEUR: "Chauffeur", GESTION: "Code de gestion", DIRECTEUR: "Directeur" };
 
 // Menu latéral du module « Cuisine centrale »
 export default async function MenuCuisine({ u }: { u: UtilisateurConnecte }) {
@@ -33,6 +33,10 @@ export default async function MenuCuisine({ u }: { u: UtilisateurConnecte }) {
         <LienMenu href="/admin/chauffeurs" icone="chauffeurs">Chauffeurs</LienMenu>
         <LienMenu href="/admin/vehicules" icone="livraison">Véhicules</LienMenu>
         <LienMenu href="/chauffeur" icone="telephone" nouvelOnglet>Espace chauffeur</LienMenu>
+      </GroupeMenu>
+      <GroupeMenu id="clients" titre="Clients" ouvertParDefaut chemins={["/admin/etablissements"]}>
+        <LienMenu href="/admin/etablissements" icone="etablissements">Établissements clients</LienMenu>
+        <LienMenu href="/client" icone="client" nouvelOnglet>Site de commande des clients</LienMenu>
       </GroupeMenu>
       <GroupeMenu id="referentiels" titre="Fiches et référentiels" ouvertParDefaut chemins={["/admin/recettes", "/admin/produits", "/admin/fournisseurs", "/admin/convives"]}>
         <LienMenu href="/admin/recettes" icone="recettes">Fiches recettes</LienMenu>

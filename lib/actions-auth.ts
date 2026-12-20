@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { TOUS_MODULES } from "./modules";
 import { revalidatePath } from "next/cache";
 import { db } from "./db";
 import { hacherMotDePasse, verifierMotDePasse, motDePasseValide, ouvrirSession, fermerSession, exigerRole, empreinteJeton, accueilDe, utilisateurConnecte } from "./auth";
@@ -53,7 +54,7 @@ export async function creerPremierAdmin(f: FormData) {
 export async function changerMotDePasse(f: FormData) {
   const moi = await exigerRole();
   if (moi.role === "GESTION") redirect("/gestion");
-  const retour = moi.role === "ETABLISSEMENT" ? "/client/compte" : "/compte";
+  const retour = moi.role === "ETABLISSEMENT" ? "/client/compte" : moi.role === "DIRECTEUR" ? "/direction/compte" : "/compte";
   const u = await db.utilisateur.findUniqueOrThrow({ where: { id: moi.id } });
   if (!u.motDePasse) err(retour, "Votre compte se connecte par lien e-mail : il n'a pas de mot de passe.");
   if (!(await verifierMotDePasse(txt(f, "actuel"), u.motDePasse))) err(retour, "Mot de passe actuel incorrect.");
@@ -70,10 +71,15 @@ export async function changerMotDePasse(f: FormData) {
 export async function enregistrerUtilisateur(f: FormData) {
   const moi = await exigerRole("ADMIN");
   const id = Number(txt(f, "id")) || 0;
-  const role = (txt(f, "role") === "ADMIN" ? "ADMIN" : "CUISINE") as Role;
+  const role = (["ADMIN", "DIRECTEUR"].includes(txt(f, "role")) ? txt(f, "role") : "CUISINE") as Role;
   const mdp = txt(f, "motDePasse");
   if (mdp) { const pb = motDePasseValide(mdp); if (pb) err("/admin/utilisateurs", pb); }
-  const data = { email: txt(f, "email").toLowerCase(), nom: txt(f, "nom"), role, actif: id === moi.id || !id || f.get("actif") === "on" };
+  const data = {
+    email: txt(f, "email").toLowerCase(), nom: txt(f, "nom"), role, actif: id === moi.id || !id || f.get("actif") === "on",
+    // Directeur : son secteur et les modules qu'il peut ouvrir sur ses codes de gestion
+    secteur: role === "DIRECTEUR" ? txt(f, "secteur") || null : null,
+    modulesAutorises: role === "DIRECTEUR" ? f.getAll("modulesAutorises").map(String).filter((m) => ["cuisine", ...TOUS_MODULES].includes(m)) : [],
+  };
   if (!data.email || !data.nom) err("/admin/utilisateurs", "Nom et adresse e-mail obligatoires.");
   if (id === moi.id && role !== "ADMIN") err("/admin/utilisateurs", "Vous ne pouvez pas retirer votre propre rôle d'administrateur.");
   try {
@@ -151,5 +157,5 @@ export async function renommerMoi(f: FormData) {
   const moi = await exigerRole();
   const nom = txt(f, "nom");
   if (nom) await db.utilisateur.update({ where: { id: moi.id }, data: { nom } });
-  redirect(moi.role === "ETABLISSEMENT" ? "/client/compte?ok=nom" : "/compte?ok=nom");
+  redirect(moi.role === "ETABLISSEMENT" ? "/client/compte?ok=nom" : moi.role === "DIRECTEUR" ? "/direction/compte?ok=nom" : "/compte?ok=nom");
 }

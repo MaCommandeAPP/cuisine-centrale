@@ -266,6 +266,7 @@ enum Role {
   ETABLISSEMENT // client : commandes de son établissement uniquement
   CHAUFFEUR // livreur : ses tournées uniquement (espace téléphone)
   GESTION // site en autogestion : sa gestion uniquement (connexion par code de gestion)
+  DIRECTEUR // directeur de secteur : crée et pilote les codes de gestion de son secteur
 }
 
 model Utilisateur {
@@ -280,7 +281,11 @@ model Utilisateur {
   sessions          Session[]
   plans             PlanProduction[]
   chauffeur         Chauffeur?
-  siteGestion       SiteGestion?
+  siteGestion       SiteGestion?     @relation("CompteSite")
+  // Directeur de secteur
+  secteur           String?
+  modulesAutorises  String[]         @default([]) // modules qu'il peut ouvrir sur ses codes de gestion
+  sitesDiriges      SiteGestion[]    @relation("DirecteurSite")
 }
 
 model Session {
@@ -477,7 +482,7 @@ model SiteGestion {
   actif                Boolean         @default(true)
   creeLe               DateTime        @default(now())
   utilisateurId        Int             @unique // compte de connexion (rôle GESTION)
-  utilisateur          Utilisateur     @relation(fields: [utilisateurId], references: [id])
+  utilisateur          Utilisateur     @relation("CompteSite", fields: [utilisateurId], references: [id])
   salaries             Salarie[]
   variablesPaie        VariablePaie[]
   frequentations       Frequentation[]
@@ -488,6 +493,8 @@ model SiteGestion {
   factures             Facture[]
   envois               EnvoiDecade[]
   cartes               CarteMenu[]
+  directeurId          Int?
+  directeur            Utilisateur?    @relation("DirecteurSite", fields: [directeurId], references: [id], onDelete: SetNull)
 }
 
 // Profil de taux de charges (non-cadre, cadre, contrat aidé...) détaillé par cotisation
@@ -688,7 +695,9 @@ model EnvoiDecade {
   site        SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
   mois        String // AAAA-MM
   decade      Int
-  statut      String      @default("ENVOYE") // ENVOYE, CONTROLE, A_CORRIGER
+  statut      String      @default("ENVOYE") // ENVOYE, VISE (contrôlée par le directeur), CONTROLE (siège), A_CORRIGER
+  viseLe      DateTime? // contrôle du directeur du secteur
+  visePar     String?
   envoyeLe    DateTime    @default(now())
   controleLe  DateTime?
   commentaire String? // remarque du siège (à corriger…)

@@ -9,26 +9,29 @@ import { db } from "@/lib/db";
 // Menu latéral unique d'un code de gestion : tous les modules ouverts par le code
 // (gestion, cuisine centrale, HACCP) sont intégrés ici, sans changer d'application.
 export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte; site: SiteGestion }) {
-  const autres = u.role === "ADMIN" ? await db.siteGestion.findMany({ where: { actif: true }, orderBy: { code: "asc" }, select: { id: true, code: true, nom: true } }) : [];
+  const directeur = u.role === "DIRECTEUR";
+  const autres = u.role === "ADMIN" || directeur ? await db.siteGestion.findMany({ where: { actif: true, ...(directeur ? { directeurId: u.id } : {}) }, orderBy: { code: "asc" }, select: { id: true, code: true, nom: true } }) : [];
   const b = `/gestion/${site.id}`;
   const m = (cle: string) => site.modules.includes(cle);
-  const cuisine = site.accesCuisineCentrale;
+  // Le directeur pilote la gestion : il n'ouvre ni la cuisine centrale ni le HACCP de ses sites
+  const cuisine = site.accesCuisineCentrale && !directeur;
   // Un site qui a la cuisine centrale tient le HACCP de la cuisine (production, réceptions, livraisons)
   const espaceHaccp = cuisine ? "cuisine" : String(site.id);
   const h = `/haccp/${espaceHaccp}`;
   const [nbMenus, nc] = await Promise.all([
     db.carteMenu.count({ where: { siteId: site.id } }),
-    m("haccp") ? db.haccpNonConformite.count({ where: { espace: espaceHaccp, statut: "OUVERTE" } }) : 0,
+    m("haccp") && !directeur ? db.haccpNonConformite.count({ where: { espace: espaceHaccp, statut: "OUVERTE" } }) : 0,
   ]);
   return (
     <nav className="menu gs-menu">
       <div className="marque"><div className="logo gs-logo">€</div><div><strong>Espace gestion</strong><span>{site.code}</span></div></div>
       <div className="gs-site"><strong>{site.nom}</strong><span>{site.type}</span></div>
-      {u.role === "ADMIN" && (
+      {directeur && <Link href="/direction" className="retour-admin">← Direction</Link>}
+      {(u.role === "ADMIN" || directeur) && (
         <details className="gs-changer">
           <summary>Changer de site</summary>
-          <Link href="/admin">Retour à l&apos;administration</Link>
-          <Link href="/gestion">Vue consolidée (tous les sites)</Link>
+          {directeur ? <Link href="/direction">Tableau de bord du secteur</Link> : <><Link href="/admin">Retour à l&apos;administration</Link>
+          <Link href="/gestion">Vue consolidée (tous les sites)</Link></>}
           {autres.filter((a) => a.id !== site.id).map((a) => <Link key={a.id} href={`/gestion/${a.id}`}>{a.code} · {a.nom}</Link>)}
         </details>
       )}
@@ -49,6 +52,10 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
             <LienMenu href="/admin/chauffeurs" icone="chauffeurs">Chauffeurs</LienMenu>
             <LienMenu href="/admin/vehicules" icone="livraison">Véhicules</LienMenu>
           </GroupeMenu>
+          <GroupeMenu id="gs-clients" titre="Clients" ouvertParDefaut chemins={["/admin/etablissements"]}>
+            <LienMenu href="/admin/etablissements" icone="etablissements">Établissements clients</LienMenu>
+            <LienMenu href="/client" icone="client" nouvelOnglet>Site de commande des clients</LienMenu>
+          </GroupeMenu>
           <GroupeMenu id="gs-referentiels" titre="Fiches et référentiels" chemins={["/admin/recettes", "/admin/produits", "/admin/fournisseurs", "/admin/convives"]}>
             <LienMenu href="/admin/recettes" icone="recettes">Fiches recettes</LienMenu>
             <LienMenu href="/admin/produits" icone="produits">Catalogue produits</LienMenu>
@@ -57,7 +64,7 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
           </GroupeMenu>
         </>
       )}
-      {m("haccp") && (
+      {m("haccp") && !directeur && (
         <GroupeMenu id="gs-haccp" titre={`HACCP${nc ? ` (${nc} NC)` : ""}`} chemins={[h]}>
           <LienMenu href={h} icone="accueil" exact>Tableau de bord HACCP</LienMenu>
           <LienMenu href={`${h}/receptions`} icone="panier">Réception et lots</LienMenu>
@@ -84,16 +91,17 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
           {m("factures") && <LienMenu href={`${b}/factures`} icone="recettes">Factures et MAD</LienMenu>}
         </GroupeMenu>
       )}
-      {nbMenus > 0 && !cuisine && <><div className="groupe">Menus</div><LienMenu href={`${b}/menus`} icone="menus">Menus du site</LienMenu></>}
+      {nbMenus > 0 && !cuisine && !directeur && <><div className="groupe">Menus</div><LienMenu href={`${b}/menus`} icone="menus">Menus du site</LienMenu></>}
       <div className="groupe">Pilotage</div>
       {m("pilotage") && <LienMenu href={`${b}/budget`} icone="budget">Budget</LienMenu>}
       {m("pilotage") && <LienMenu href={`${b}/rapport`} icone="recettes">Rapport et EGalim</LienMenu>}
       <LienMenu href={`${b}/reglages`} icone="parametres">Réglages du site</LienMenu>
       <div className="pied">
-        <div className="nom">{u.role === "ADMIN" ? u.nom : site.responsable ?? site.nom}</div>
-        <div className="role">{u.role === "ADMIN" ? "Administrateur" : `Code ${site.code}`}</div>
+        <div className="nom">{u.role === "ADMIN" || directeur ? u.nom : site.responsable ?? site.nom}</div>
+        <div className="role">{u.role === "ADMIN" ? "Administrateur" : directeur ? "Directeur" : `Code ${site.code}`}</div>
         <div className="actions">
           {u.role === "ADMIN" && <Link href="/admin">Administration</Link>}
+          {directeur && <Link href="/direction">Direction</Link>}
           <form action={deconnexion}><button className="lien-bouton">Se déconnecter</button></form>
         </div>
       </div>

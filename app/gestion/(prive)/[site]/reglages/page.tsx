@@ -1,6 +1,7 @@
 import { ChoixModules } from "@/components/FormCodeGestion";
 import { exigerSiteGestion, SERVICES_GESTION, TYPES_SITE, referentielsGestion } from "@/lib/gestion";
 import { enregistrerReglagesSite } from "@/lib/actions-gestion";
+import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { site: id } = await params;
   const { u, site } = await exigerSiteGestion(Number(id) || 0);
   const sp = await searchParams;
-  const admin = u.role === "ADMIN";
+  // L'administrateur, ou le directeur du secteur dans la limite de ses droits, règle l'identité et les modules du code
+  const admin = u.role === "ADMIN" || u.role === "DIRECTEUR";
+  const autorises = u.role === "DIRECTEUR" ? (await db.utilisateur.findUnique({ where: { id: u.id } }))?.modulesAutorises ?? [] : undefined;
+  const directeurs = u.role === "ADMIN" ? await db.utilisateur.findMany({ where: { role: "DIRECTEUR" }, select: { id: true, nom: true, secteur: true }, orderBy: { nom: "asc" } }) : [];
   const { convives } = await referentielsGestion();
   const listeConvives = [...new Set([...site.convives, ...convives])];
   return (
@@ -20,6 +24,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <label className="champ">Nom du site<input name="nom" defaultValue={site.nom} disabled={!admin} /></label>
         <label className="champ">Type<select name="type" defaultValue={site.type} disabled={!admin}>{TYPES_SITE.map((t) => <option key={t}>{t}</option>)}</select></label>
         {!admin && <p className="muted">Le nom, le type et le code de gestion ({site.code}) sont gérés par l'administrateur.</p>}
+        {u.role === "ADMIN" && <label className="champ">Directeur du secteur<select name="directeurId" defaultValue={site.directeurId ?? ""}><option value="">Aucun (suivi par le siège)</option>{directeurs.map((d) => <option key={d.id} value={d.id}>{d.nom}{d.secteur ? ` · ${d.secteur}` : ""}</option>)}</select></label>}
         <label className="champ">Adresse<input name="adresse" defaultValue={site.adresse ?? ""} /></label>
         <label className="champ">Responsable<input name="responsable" defaultValue={site.responsable ?? ""} /></label>
         <fieldset className="coches"><legend>Services assurés</legend>
@@ -28,7 +33,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <fieldset className="coches"><legend>Convives servis (colonnes des effectifs){!admin && " : réglés par l'administrateur"}</legend>
           {listeConvives.map((c) => <label key={c} className="coche"><input type="checkbox" name="convives" value={c} defaultChecked={site.convives.includes(c)} disabled={!admin} /> {c}</label>)}
         </fieldset>
-        <ChoixModules cuisine={site.accesCuisineCentrale} estCuisine={site.type === "Cuisine centrale"} modules={site.modules} desactive={!admin} />
+        <ChoixModules cuisine={site.accesCuisineCentrale} estCuisine={site.type === "Cuisine centrale"} modules={site.modules} desactive={!admin} autorises={autorises} />
         {!admin && <p className="muted">Les modules ouverts par votre code sont choisis par l&apos;administrateur.</p>}
         <label className="champ">Objectif de coût denrées par repas (€ HT)<input name="coutDenreeCible" inputMode="decimal" defaultValue={site.coutDenreeCible !== null ? String(site.coutDenreeCible).replace(".", ",") : ""} className="moyen" /></label>
         <h3>Facturation</h3>

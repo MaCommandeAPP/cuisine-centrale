@@ -49,8 +49,22 @@ async function codeLibre() {
 
 export type ResultatCode = { ok?: boolean; erreur?: string; code?: string; motDePasse?: string; nom?: string };
 
+/** Administrateur (tous les codes) ou directeur (les codes de son secteur) ; renvoie aussi les modules qu'il peut ouvrir. */
+async function gestionnaireDeCodes() {
+  const u = await exigerRole("ADMIN", "DIRECTEUR");
+  if (u.role === "ADMIN") return { u, autorises: ["cuisine", ...TOUS_MODULES], directeurId: null as number | null };
+  const d = await db.utilisateur.findUnique({ where: { id: u.id } });
+  return { u, autorises: d?.modulesAutorises ?? [], directeurId: u.id };
+}
+async function siteDuGestionnaire(id: number) {
+  const g = await gestionnaireDeCodes();
+  const site = await db.siteGestion.findFirst({ where: { id, ...(g.directeurId ? { directeurId: g.directeurId } : {}) } });
+  return { ...g, site };
+}
+function revaliderCodes() { revalidatePath("/admin/gestion"); revalidatePath("/direction", "layout"); revalidatePath("/gestion"); }
+
 export async function creerSiteGestion(_: ResultatCode, f: FormData): Promise<ResultatCode> {
-  await exigerRole("ADMIN");
+  const g = await gestionnaireDeCodes();
   const nom = txt(f, "nom");
   if (!nom) return { erreur: "Le nom du site est obligatoire." };
   const code = txt(f, "code").toUpperCase() || (await codeLibre());
@@ -64,23 +78,23 @@ export async function creerSiteGestion(_: ResultatCode, f: FormData): Promise<Re
   if (!convives.length) return { erreur: "Cochez au moins un type de convive : ce seront les colonnes de la saisie des effectifs." };
   if (!services.length) return { erreur: "Cochez au moins un service (petit-déjeuner, déjeuner…)." };
   const type = txt(f, "type") || "Autre";
-  const modules = f.getAll("modules").map(String).filter((m) => TOUS_MODULES.includes(m));
-  const accesCuisineCentrale = type === "Cuisine centrale" || f.get("accesCuisineCentrale") === "on";
+  const modules = f.getAll("modules").map(String).filter((m) => TOUS_MODULES.includes(m) && g.autorises.includes(m));
+  const accesCuisineCentrale = g.autorises.includes("cuisine") && (type === "Cuisine centrale" || f.get("accesCuisineCentrale") === "on");
+  // Rattachement : le directeur crée pour son secteur ; l'administrateur peut choisir un directeur
+  const directeurId = g.directeurId ?? (ent(f, "directeurId") || null);
   if (!modules.length && !accesCuisineCentrale) return { erreur: "Cochez au moins un module : c'est ce que le code de gestion ouvrira." };
   await db.siteGestion.create({
     data: {
-      code, nom, type, responsable: opt(f, "responsable"), convives, services, modules, accesCuisineCentrale,
-      utilisateur: { create: { email: `${code.toLowerCase()}@code-gestion`, nom, role: "GESTION", motDePasse: await hacherMotDePasse(motDePasse) } },
+      code, nom, type, responsable: opt(f, "responsable"), convives, services, modules, accesCuisineCentrale, ...(directeurId ? { directeur: { connect: { id: directeurId } } } : {}),
+      utilisateur: { create: { email: `${code.toLowerCase()}@code-gestion`, nom, role: "GESTION" as const, motDePasse: await hacherMotDePasse(motDePasse) } },
     },
   });
-  revalidatePath("/admin/gestion");
-  revalidatePath("/gestion");
+  revaliderCodes();
   return { ok: true, code, motDePasse, nom };
 }
 
 export async function reinitialiserCodeGestion(_: ResultatCode, f: FormData): Promise<ResultatCode> {
-  await exigerRole("ADMIN");
-  const site = await db.siteGestion.findUnique({ where: { id: ent(f, "id") ?? 0 } });
+  const { site } = await siteDuGestionnaire(ent(f, "id") ?? 0);
   if (!site) return { erreur: "Site introuvable." };
   const motDePasse = motDePasseAleatoire();
   await db.utilisateur.update({ where: { id: site.utilisateurId }, data: { motDePasse: await hacherMotDePasse(motDePasse) } });
@@ -89,19 +103,19 @@ export async function reinitialiserCodeGestion(_: ResultatCode, f: FormData): Pr
 }
 
 export async function basculerSiteGestion(f: FormData) {
-  await exigerRole("ADMIN");
-  const site = await db.siteGestion.findUnique({ where: { id: ent(f, "id") ?? 0 } });
+  const { site } = await siteDuGestionnaire(ent(f, "id") ?? 0);
   if (!site) return;
   await db.siteGestion.update({ where: { id: site.id }, data: { actif: !site.actif } });
   await db.utilisateur.update({ where: { id: site.utilisateurId }, data: { actif: !site.actif } });
   if (site.actif) await db.session.deleteMany({ where: { utilisateurId: site.utilisateurId } });
-  revalidatePath("/admin/gestion");
+  revaliderCodes();
 }
 
 // Réglages d'un site : le gestionnaire règle ses services et objectifs ; nom, type et statut restent à l'administrateur
 export async function enregistrerReglagesSite(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  const { u } = await exigerSiteGestion(siteId);
+  const { u, site } = await exigerSiteGestion(siteId);
+  const autorises = u.role === "ADMIN" ? ["cuisine", ...TOUS_MODULES] : u.role === "DIRECTEUR" ? (await db.utilisateur.findUnique({ where: { id: u.id } }))?.modulesAutorises ?? [] : null;
   const services = f.getAll("services").map(String).filter((s) => SERVICES_GESTION.includes(s));
   const convives = f.getAll("convives").map(String).filter(Boolean);
   const type = txt(f, "type") || "Autre";
@@ -110,15 +124,18 @@ export async function enregistrerReglagesSite(f: FormData) {
     data: {
       adresse: opt(f, "adresse"), responsable: opt(f, "responsable"), services: services.length ? services : ["Déjeuner"], coutDenreeCible: decf(f, "coutDenreeCible"),
       raisonSociale: opt(f, "raisonSociale"), siret: opt(f, "siret"), tvaIntra: opt(f, "tvaIntra"), iban: opt(f, "iban"), delaiPaiement: ent(f, "delaiPaiement") ?? 30,
-      // Identité, convives et accès à la cuisine centrale : choisis par l'administrateur
-      ...(u.role === "ADMIN" && txt(f, "nom") ? {
-        nom: txt(f, "nom"), type, accesCuisineCentrale: type === "Cuisine centrale" || f.get("accesCuisineCentrale") === "on",
-        modules: f.getAll("modules").map(String).filter((m) => TOUS_MODULES.includes(m)),
+      // Identité, convives et modules : choisis par l'administrateur ou par le directeur du secteur (dans la limite de ses droits)
+      ...(autorises && txt(f, "nom") ? {
+        nom: txt(f, "nom"), type,
+        accesCuisineCentrale: autorises.includes("cuisine") ? type === "Cuisine centrale" || f.get("accesCuisineCentrale") === "on" : site.accesCuisineCentrale,
+        modules: [...f.getAll("modules").map(String).filter((m) => TOUS_MODULES.includes(m) && autorises.includes(m)), ...site.modules.filter((m) => !autorises.includes(m))],
         ...(convives.length ? { convives } : {}),
+        ...(u.role === "ADMIN" ? { directeurId: ent(f, "directeurId") || null } : {}),
       } : {}),
     },
   });
   revalidatePath(`/gestion/${siteId}`, "layout");
+  revaliderCodes();
   redirect(`/gestion/${siteId}/reglages?ok=1`);
 }
 
@@ -544,7 +561,7 @@ export async function envoyerDecade(f: FormData) {
   await db.$transaction(async (tx) => {
     const e = await tx.envoiDecade.upsert({
       where: { siteId_mois_decade: { siteId, mois, decade } },
-      update: { statut: "ENVOYE", envoyeLe: new Date(), controleLe: null, nbFactures: depenses.length, totalHT, totalTTC },
+      update: { statut: "ENVOYE", envoyeLe: new Date(), controleLe: null, viseLe: null, visePar: null, nbFactures: depenses.length, totalHT, totalTTC },
       create: { siteId, mois, decade, nbFactures: depenses.length, totalHT, totalTTC },
     });
     await tx.depense.updateMany({ where: { envoiId: e.id }, data: { envoiId: null } });
@@ -559,14 +576,24 @@ export async function envoyerDecade(f: FormData) {
 export async function controlerEnvoi(f: FormData) { return traiterEnvoi(f, false); }
 export async function renvoyerEnvoi(f: FormData) { return traiterEnvoi(f, true); }
 async function traiterEnvoi(f: FormData, aCorriger: boolean) {
-  await exigerRole("ADMIN");
-  const envoi = await db.envoiDecade.findUnique({ where: { id: ent(f, "id") ?? 0 } });
-  if (!envoi) redirect("/admin/gestion/envois");
-  if (aCorriger && !txt(f, "commentaire")) err(`/admin/gestion/envois/${envoi.id}`, "Indiquez au site ce qu'il doit corriger.");
-  await db.envoiDecade.update({ where: { id: envoi.id }, data: aCorriger ? { statut: "A_CORRIGER", commentaire: txt(f, "commentaire"), controleLe: null } : { statut: "CONTROLE", controleLe: new Date(), commentaire: opt(f, "commentaire") } });
+  const u = await exigerRole("ADMIN", "DIRECTEUR");
+  const directeur = u.role === "DIRECTEUR";
+  const base = directeur ? "/direction/envois" : "/admin/gestion/envois";
+  const envoi = await db.envoiDecade.findFirst({ where: { id: ent(f, "id") ?? 0, ...(directeur ? { site: { directeurId: u.id } } : {}) } });
+  if (!envoi) redirect(base);
+  // Le directeur vise les envois de son secteur ; le siège contrôle ensuite (ou directement si le site n'a pas de directeur)
+  if (directeur && envoi.statut !== "ENVOYE") redirect(`${base}/${envoi.id}`);
+  if (aCorriger && !txt(f, "commentaire")) err(`${base}/${envoi.id}`, "Indiquez au site ce qu'il doit corriger.");
+  await db.envoiDecade.update({
+    where: { id: envoi.id },
+    data: aCorriger ? { statut: "A_CORRIGER", commentaire: `${directeur ? "Directeur" : "Siège"} : ${txt(f, "commentaire")}`, controleLe: null, viseLe: null, visePar: null }
+      : directeur ? { statut: "VISE", viseLe: new Date(), visePar: u.nom, commentaire: opt(f, "commentaire") ?? envoi.commentaire }
+      : { statut: "CONTROLE", controleLe: new Date(), commentaire: opt(f, "commentaire") ?? envoi.commentaire },
+  });
   revalidatePath("/admin/gestion/envois");
+  revalidatePath("/direction", "layout");
   revalidatePath(`/gestion/${envoi.siteId}`, "layout");
-  redirect(`/admin/gestion/envois?mois=${envoi.mois}&ok=1`);
+  redirect(`${base}?mois=${envoi.mois}&ok=1`);
 }
 
 // ---------- Inventaire détaillé par produit ----------

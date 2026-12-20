@@ -906,3 +906,7 @@ body:not(.theme-classique) a.carte:hover { border-color: var(--accent); }
 body:not(.theme-classique) .onglet-menu.actif, body:not(.theme-classique) .onglets a.actif { border-bottom-color: var(--accent); }
 @media (max-width: 960px) { body:not(.theme-classique) nav.menu { box-shadow: 0 0 30px rgba(0,0,0,.3); } }
 @media print { body:not(.theme-classique) main h2 { border-left: 0; padding-left: 0; } body:not(.theme-classique) tbody tr:nth-child(even) td { background: none; } }
+.logo-direction { background:linear-gradient(135deg, #7c3aed, #a855f7) !important; color:#fff; }
+.carte-ajout { border-style:dashed !important; justify-content:center !important; text-align:center; color:var(--primaire) !important; }
+.droits-directeur { flex-basis:100%; } .droits-directeur summary { cursor:pointer; color:var(--texte-2); font-size:13px; margin:4px 0; }
+.cartes-sites { margin:0 0 24px; } .cartes-sites .carte-site { min-height:150px; }

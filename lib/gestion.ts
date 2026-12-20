@@ -94,10 +94,12 @@ export async function referentielsGestion() {
 // ---------- Accès ----------
 export async function exigerSiteGestion(siteId: number, module?: string): Promise<{ u: UtilisateurConnecte; site: NonNullable<Awaited<ReturnType<typeof db.siteGestion.findUnique>>> }> {
   if (!(await utilisateurConnecte())) redirect("/gestion/connexion");
-  const u = await exigerRole("ADMIN", "GESTION");
+  const u = await exigerRole("ADMIN", "GESTION", "DIRECTEUR");
   const site = await db.siteGestion.findUnique({ where: { id: siteId } });
   if (!site) redirect("/gestion");
   if (u.role === "GESTION" && (site.utilisateurId !== u.id || !site.actif)) redirect("/gestion");
+  // Un directeur ouvre les sites de son secteur
+  if (u.role === "DIRECTEUR" && site.directeurId !== u.id) redirect("/direction");
   // Module non ouvert par ce code de gestion : retour au tableau de bord du site
   if (module && !site.modules.includes(module)) redirect(`/gestion/${site.id}?module=ferme`);
   return { u, site };
@@ -305,8 +307,8 @@ export function bornesDecade(mois: string, decade: number) {
   return { debut, fin: new Date(finIncluse.getTime() + 86400000), finIncluse, libelle: `du ${premier === 1 ? "1er" : premier} au ${dernier}` };
 }
 export const decadeTerminee = (mois: string, decade: number) => bornesDecade(mois, decade).finIncluse.toISOString().slice(0, 10) < aujourdhuiISO();
-export const LIBELLE_ENVOI: Record<string, string> = { ENVOYE: "Envoyée", CONTROLE: "Contrôlée", A_CORRIGER: "À corriger" };
-export const COULEUR_ENVOI: Record<string, string> = { ENVOYE: "bleu", CONTROLE: "vert", A_CORRIGER: "orange" };
+export const LIBELLE_ENVOI: Record<string, string> = { ENVOYE: "Envoyée", VISE: "Visée par le directeur", CONTROLE: "Contrôlée", A_CORRIGER: "À corriger" };
+export const COULEUR_ENVOI: Record<string, string> = { ENVOYE: "bleu", VISE: "violet", CONTROLE: "vert", A_CORRIGER: "orange" };
 
 // Une facture fournisseur ne se modifie plus une fois envoyée au siège (sauf retour « à corriger »)
 export async function envoiBloquant(siteId: number, dateISO: string) {

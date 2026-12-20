@@ -8,7 +8,7 @@ import { JOURS, TYPES_ETABLISSEMENT } from "@/lib/constantes";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cree?: string; acces?: string; nouveauLien?: string }> }) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const { id } = await params;
   const sp = await searchParams;
   const e = id === "nouveau" ? null : await db.etablissement.findUnique({ where: { id: Number(id) }, include: { services: true, convives: true, acces: { orderBy: { email: "asc" } } } });

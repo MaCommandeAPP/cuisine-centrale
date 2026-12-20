@@ -6,17 +6,18 @@ import BoutonCopier from "./BoutonCopier";
 import { MODULE_CUISINE, MODULES_GESTION } from "@/lib/modules";
 
 /** Modules ouverts par un code de gestion (création et réglages du site) */
-export function ChoixModules({ cuisine, setCuisine, estCuisine, modules, desactive }: {
-  cuisine: boolean; setCuisine?: (v: boolean) => void; estCuisine: boolean; modules: string[]; desactive?: boolean;
+export function ChoixModules({ cuisine, setCuisine, estCuisine, modules, desactive, autorises }: {
+  cuisine: boolean; setCuisine?: (v: boolean) => void; estCuisine: boolean; modules: string[]; desactive?: boolean; autorises?: string[];
 }) {
+  const ok = (cle: string) => !autorises || autorises.includes(cle);
   return (
     <fieldset className="coches modules-code">
       <legend>Modules ouverts par ce code</legend>
-      <label className="coche module">
+      {ok("cuisine") && <label className="coche module">
         <input type="checkbox" name="accesCuisineCentrale" {...(setCuisine ? { checked: estCuisine || cuisine, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setCuisine(e.target.checked) } : { defaultChecked: estCuisine || cuisine })} disabled={desactive || estCuisine} />
         <span><strong>{MODULE_CUISINE.libelle}</strong><small>{MODULE_CUISINE.detail}{estCuisine && " (inclus pour une cuisine centrale)"}</small></span>
-      </label>
-      {MODULES_GESTION.map((m) => (
+      </label>}
+      {MODULES_GESTION.filter((m) => ok(m.cle)).map((m) => (
         <label key={m.cle} className="coche module">
           <input type="checkbox" name="modules" value={m.cle} defaultChecked={modules.includes(m.cle)} disabled={desactive} />
           <span><strong>{m.libelle}</strong><small>{m.detail}</small></span>
@@ -40,9 +41,10 @@ function Identifiants({ r }: { r: ResultatCode }) {
   );
 }
 
-export function FormNouveauCode({ types, convives, services }: { types: string[]; convives: string[]; services: string[] }) {
+export function FormNouveauCode({ types, convives, services, autorises, directeurs }: { types: string[]; convives: string[]; services: string[]; autorises?: string[]; directeurs?: { id: number; nom: string; secteur: string | null }[] }) {
   const [r, action, enCours] = useActionState(creerSiteGestion, {} as ResultatCode);
-  const [type, setType] = useState(types[1] ?? types[0]);
+  const typesOk = autorises && !autorises.includes("cuisine") ? types.filter((t) => t !== "Cuisine centrale") : types;
+  const [type, setType] = useState(typesOk.includes("Restaurant scolaire") ? "Restaurant scolaire" : typesOk[0]);
   const [cuisine, setCuisine] = useState(false);
   const estCuisine = type === "Cuisine centrale";
   return (
@@ -50,7 +52,8 @@ export function FormNouveauCode({ types, convives, services }: { types: string[]
       <h3 style={{ marginTop: 0 }}>Nouveau site en gestion</h3>
       <div className="ligne">
         <label className="champ large">Nom du site<input name="nom" required placeholder="Restaurant scolaire de …" /></label>
-        <label className="champ">Type<select name="type" value={type} onChange={(e) => setType(e.target.value)}>{types.map((t) => <option key={t}>{t}</option>)}</select></label>
+        <label className="champ">Type<select name="type" value={type} onChange={(e) => setType(e.target.value)}>{typesOk.map((t) => <option key={t}>{t}</option>)}</select></label>
+        {directeurs && directeurs.length > 0 && <label className="champ">Directeur<select name="directeurId" defaultValue=""><option value="">Aucun (suivi par le siège)</option>{directeurs.map((d) => <option key={d.id} value={d.id}>{d.nom}{d.secteur ? ` · ${d.secteur}` : ""}</option>)}</select></label>}
         <label className="champ">Responsable<input name="responsable" placeholder="facultatif" /></label>
       </div>
       <fieldset className="coches">
@@ -61,7 +64,7 @@ export function FormNouveauCode({ types, convives, services }: { types: string[]
         <legend>Services assurés</legend>
         {services.map((s) => <label key={s} className="coche"><input type="checkbox" name="services" value={s} defaultChecked={s === "Déjeuner"} /> {s}</label>)}
       </fieldset>
-      <ChoixModules cuisine={cuisine} setCuisine={setCuisine} estCuisine={estCuisine} modules={MODULES_GESTION.map((m) => m.cle)} />
+      <ChoixModules cuisine={cuisine} setCuisine={setCuisine} estCuisine={estCuisine} modules={MODULES_GESTION.map((m) => m.cle)} autorises={autorises} />
       <div className="ligne">
         <label className="champ">Code de gestion<input name="code" placeholder="généré si vide" className="moyen" /></label>
         <label className="champ">Mot de passe<input name="motDePasse" placeholder="généré si vide" className="moyen" autoComplete="off" /></label>

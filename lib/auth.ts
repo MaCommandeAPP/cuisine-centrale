@@ -61,7 +61,7 @@ export async function utilisateurConnecte(): Promise<UtilisateurConnecte | null>
 // À appeler en tête de chaque page et de chaque action protégée
 // Page d'arrivée selon le rôle
 export function accueilDe(role: Role): string {
-  return role === "ETABLISSEMENT" ? "/client" : role === "CHAUFFEUR" ? "/chauffeur" : role === "GESTION" ? "/gestion" : role === "ADMIN" ? "/admin" : "/";
+  return role === "ETABLISSEMENT" ? "/client" : role === "CHAUFFEUR" ? "/chauffeur" : role === "GESTION" ? "/gestion" : role === "ADMIN" ? "/admin" : role === "DIRECTEUR" ? "/direction" : "/";
 }
 
 export async function exigerRole(...roles: Role[]): Promise<UtilisateurConnecte> {

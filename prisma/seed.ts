@@ -196,6 +196,10 @@ async function main() {
       utilisateur: { create: { email: `${code.toLowerCase()}@code-gestion`, nom, role: "GESTION", motDePasse: await hacherMotDePasse("demo-gestion-2026") } } } });
   const scolaire = await creerSite("GES-0001", "Restaurant scolaire Les Tilleuls", "Restaurant scolaire", "Mme Laurent", 2.3, ["Maternelle", "Élémentaire", "Adultes"], ["Déjeuner", "Goûter"], "123 456 789 00012");
   const rie = await creerSite("GES-0002", "Restaurant d'entreprise Martin", "Restaurant d'entreprise", "M. Garnier", 2.9, ["Personnel", "Extérieurs"], ["Petit-déjeuner", "Déjeuner"], "987 654 321 00021");
+  // Directeur de secteur : pilote GES-0001 et GES-0002 (modules de gestion, sans cuisine centrale ni HACCP)
+  const directeur = await db.utilisateur.create({ data: { nom: "Claire Dumont", email: "directeur@demo.fr", role: "DIRECTEUR", secteur: "Rhône Nord", motDePasse: await hacherMotDePasse("demo-directeur-2026"),
+    modulesAutorises: ["effectifs", "achats", "frais", "personnel", "ventes", "factures", "pilotage"] } });
+  await db.siteGestion.updateMany({ where: { id: { in: [scolaire.id, rie.id] } }, data: { directeurId: directeur.id } });
   await creerSite("GES-0003", "Cuisine centrale Val de Saône", "Cuisine centrale", "M. Maille", 2.5, ["Maternelle", "Élémentaire", "Personnes âgées", "Personnel"], ["Petit-déjeuner", "Déjeuner", "Goûter", "Dîner"], "555 666 777 00030");
   const moisDemo = ["2026-09", "2026-10", "2026-11", "2026-12"];
   const remplir = async (site: { id: number }, cfg: { jours: number[]; convives: [string, number, string?][]; panier: number; personnel: [string, string, number, number, number][]; frais: [string, number][]; ventes: (repas: Record<string, number>) => [string, number | null, number, number][] }) => {
@@ -324,7 +328,7 @@ async function main() {
   const acces: [string, number][] = [["ecole@demo.fr", ecole.id], ["ehpad@demo.fr", ehpad.id], ["entreprise@demo.fr", entreprise.id], ["direction@demo.fr", ecole.id], ["direction@demo.fr", ehpad.id]];
   await db.accesEtablissement.createMany({ data: acces.map(([email, etablissementId]) => ({ email, etablissementId })) });
   const liens = await db.etablissement.findMany({ select: { nom: true, lienAcces: true } });
-  console.log("Données d'exemple créées.\nCuisine : admin@demo.fr / demo-admin-2026, cuisine@demo.fr / demo-cuisine-2026\nChauffeur : chauffeur@demo.fr / demo-chauffeur-2026\nEspace gestion (/gestion/connexion) : GES-0001, GES-0002 ou GES-0003 (cuisine centrale) / demo-gestion-2026");
+  console.log("Données d'exemple créées.\nCuisine : admin@demo.fr / demo-admin-2026, cuisine@demo.fr / demo-cuisine-2026\nChauffeur : chauffeur@demo.fr / demo-chauffeur-2026\nDirecteur de secteur : directeur@demo.fr / demo-directeur-2026\nEspace gestion (/gestion/connexion) : GES-0001, GES-0002 ou GES-0003 (cuisine centrale) / demo-gestion-2026");
   // Horaires de réception (exemple)
   await db.etablissement.updateMany({ where: { nom: "EHPAD d'Arnas" }, data: { livrerApres: "15:00", livrerAvant: "18:30" } });
   for (const l of liens) console.log(`Lien client ${l.nom} : /acces/${l.lienAcces}`);

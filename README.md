@@ -29,6 +29,7 @@ Le plan s'affiche en onglets et peut être **enregistré** : il est figé tel qu
 | Rôle | Accès |
 | --- | --- |
 | Administrateur | Tout, dont la gestion des utilisateurs |
+| Directeur de secteur | Espace Direction (`/direction`) : crée et règle les codes de gestion de son secteur (dans la limite des modules que l'administrateur lui ouvre), ouvre la gestion de ses sites, analyse consolidée du secteur, vise les envois de factures avant le contrôle du siège ; ni cuisine centrale ni HACCP |
 | Équipe cuisine | Module cuisine centrale : commandes (y compris corrections après l'heure limite), menus, production, livraisons, fiches recettes et référentiels, HACCP |
 | Chauffeur | Uniquement ses tournées, depuis son téléphone |
 | Site en gestion | La gestion de son site, connexion par code de gestion ; plus l'application cuisine si l'option « cuisine centrale » est cochée |

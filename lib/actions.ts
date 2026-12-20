@@ -131,7 +131,7 @@ export async function enregistrerGrammages(f: FormData) {
 const hhmm = (f: FormData, k: string) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(txt(f, k)) ? txt(f, k) : null);
 
 export async function enregistrerEtablissement(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const id = num(f, "id");
   const data = {
     nom: txt(f, "nom"), type: txt(f, "type") || "Autre", adresse: opt(f, "adresse"), contact: opt(f, "contact"), email: opt(f, "email"),
@@ -370,7 +370,7 @@ export async function enregistrerParametres(f: FormData) {
 
 // ---------- Accès client d'un établissement ----------
 export async function ajouterAccesEmail(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const etablissementId = num(f, "etablissementId");
   const emails = txt(f, "emails").toLowerCase().split(/[\s,;]+/).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
   for (const email of emails) {
@@ -379,7 +379,7 @@ export async function ajouterAccesEmail(f: FormData) {
   redirect(`/admin/etablissements/${etablissementId}?acces=${emails.length}#acces`);
 }
 export async function retirerAccesEmail(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const etablissementId = num(f, "etablissementId");
   const email = txt(f, "email");
   await db.accesEtablissement.deleteMany({ where: { email, etablissementId } });
@@ -389,7 +389,7 @@ export async function retirerAccesEmail(f: FormData) {
   redirect(`/admin/etablissements/${etablissementId}#acces`);
 }
 export async function regenererLien(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerRole("ADMIN", "CUISINE");
   const id = num(f, "etablissementId");
   await db.etablissement.update({ where: { id }, data: { lienAcces: nouveauJeton() } });
   redirect(`/admin/etablissements/${id}?nouveauLien=1#acces`);

@@ -1049,3 +1049,4 @@ body.menu-replie nav.menu .selecteur-site, body.menu-replie nav.menu .lien-conso
 tr.allot-rouge td { background:var(--rouge-clair) !important; }
 .allot-ouvertures td { padding:6px 8px; }
 .allot-ouvertures input[type=number] { width:80px; }
+body:has(nav[data-espace="editeur"]) .bouton-profil { display: none; } /* espace éditeur : pas de profil */

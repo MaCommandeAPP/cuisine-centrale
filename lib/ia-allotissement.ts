@@ -1,7 +1,7 @@
 // Avis de l'IA (API Claude) sur la place proposée pour une nouvelle ouverture.
 // L'assistant de placement calcule la proposition ; l'IA la juge et dit s'il vaut mieux déplacer une autre crèche.
 import Anthropic from "@anthropic-ai/sdk";
-import { MODELE_IA, ErreurIA } from "./ia-recettes";
+import { MODELE_IA, ErreurIA, clientIa } from "./ia-recettes";
 import { libellePlace } from "./allotissement-calcul";
 import type { propositionPour } from "./allotissement";
 
@@ -32,7 +32,7 @@ export async function avisIAPlacement(d: Donnees): Promise<string> {
     ...p.explications,
   ].join("\n\n");
 
-  const client = new Anthropic({ maxRetries: 2, timeout: 2 * 60 * 1000 });
+  const client = await clientIa(2 * 60 * 1000);
   let reponse;
   try {
     reponse = await client.beta.messages.create({
@@ -45,7 +45,7 @@ export async function avisIAPlacement(d: Donnees): Promise<string> {
       messages: [{ role: "user", content: texte }],
     });
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) throw new ErreurIA("La clé de l'API Claude est refusée : vérifiez ANTHROPIC_API_KEY dans le fichier .env.");
+    if (e instanceof Anthropic.AuthenticationError) throw new ErreurIA("La clé de l'API Claude est refusée : vérifiez la clé dans Administration › Paramètres (ou ANTHROPIC_API_KEY dans le fichier .env).");
     if (e instanceof Anthropic.APIConnectionError) throw new ErreurIA("Impossible de joindre l'API Claude (connexion Internet ?).");
     if (e instanceof Anthropic.APIError) throw new ErreurIA(`L'API Claude a répondu une erreur (${e.status ?? "?"}).`);
     if (e instanceof Error && /api ?key|auth/i.test(e.message)) throw new ErreurIA("L'IA n'est pas encore branchée : ajoutez ANTHROPIC_API_KEY dans le fichier .env, puis redémarrez.");

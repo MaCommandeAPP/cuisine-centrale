@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { exigerRole } from "@/lib/auth";
+import { multiSocietes } from "@/lib/hote";
 import { demanderMiseAJour } from "@/lib/actions-mise-a-jour";
 import { versionActuelle, nouveautes, lireEtatMaj, lireJournal, superviseur } from "@/lib/mise-a-jour";
 import SuiviMiseAJour from "@/components/SuiviMiseAJour";
@@ -8,6 +10,8 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ lancee?: string; deja?: string; fin?: string; verifier?: string }> }) {
   await exigerRole("ADMIN");
+  // Plusieurs sociétés : l'éditeur met à jour l'application pour toutes les sociétés depuis son espace
+  if (multiSocietes()) redirect("/admin");
   const sp = await searchParams;
   const [version, etat, journal] = await Promise.all([versionActuelle(), lireEtatMaj(), lireJournal()]);
   const enCours = etat?.etat === "en_cours" || (etat?.etat !== undefined && etat.redemarrage === "en_cours");

@@ -39,7 +39,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <h3 style={{ marginTop: 0 }}>Accès client</h3>
           <p className="muted" style={{ marginTop: -6 }}>Envoyez ce lien à l'établissement. Seules les adresses ci-dessous peuvent s'en servir : elles reçoivent un lien de connexion par e-mail, sans mot de passe.</p>
           {sp.nouveauLien && <div className="ok">Nouveau lien généré : l'ancien ne fonctionne plus.</div>}
-          {!smtpConfigure() && <div className="alerte">Aucun serveur d'e-mail configuré (SMTP_URL) : en test, le lien de connexion s'affiche à l'écran au lieu d'être envoyé.</div>}
+          {!(await smtpConfigure()) && <div className="alerte">Aucun serveur d'e-mail configuré (Paramètres › Envoi des e-mails) : en test, le lien de connexion s'affiche à l'écran au lieu d'être envoyé.</div>}
           <div className="lien-acces"><code>{url}</code><BoutonCopier texte={url} />
             <form action={regenererLien}><input type="hidden" name="etablissementId" value={e.id} /><button className="second">Générer un nouveau lien</button></form>
           </div>

@@ -1,10 +1,8 @@
 // Rédaction d'une fiche recette par l'IA (API Claude d'Anthropic).
 // Rien n'est enregistré ici : la proposition est gardée en brouillon et relue avant enregistrement.
 import Anthropic from "@anthropic-ai/sdk";
-import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { db } from "@/lib/db";
+import { reglagesIa } from "@/lib/reglages-societe";
 import { ALLERGENES, COMPOSANTES, REGIMES, TEXTURES, UNITES } from "@/lib/constantes";
 
 export const MODELE_IA = "claude-opus-5-5";
@@ -133,8 +131,8 @@ export async function genererFicheIA(intitule: string, precisions: string | null
     parentNom ? `Cette fiche sera associée à la fiche « ${parentNom} » et servie avec elle.` : null,
   ].filter(Boolean).join("\n");
 
-  // Identifiants : variable ANTHROPIC_API_KEY du fichier .env, ou connexion faite avec « ant auth login »
-  const client = new Anthropic({ maxRetries: 2, timeout: 5 * 60 * 1000 });
+  // Identifiants : clé de la société (Paramètres), sinon ANTHROPIC_API_KEY du fichier .env ou connexion « ant auth login »
+  const client = await clientIa(5 * 60 * 1000);
   let reponse;
   try {
     reponse = await client.beta.messages.create({
@@ -151,13 +149,13 @@ export async function genererFicheIA(intitule: string, precisions: string | null
       messages: [{ role: "user", content: `${contexte}\n\n${demande}` }],
     });
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) throw new ErreurIA("La clé de l'API Claude est refusée : vérifiez ANTHROPIC_API_KEY dans le fichier .env.");
+    if (e instanceof Anthropic.AuthenticationError) throw new ErreurIA("La clé de l'API Claude est refusée : vérifiez la clé dans Administration › Paramètres (ou ANTHROPIC_API_KEY dans le fichier .env).");
     if (e instanceof Anthropic.PermissionDeniedError) throw new ErreurIA("Le compte Anthropic n'a pas accès à ce modèle ou n'a plus de crédit.");
     if (e instanceof Anthropic.RateLimitError) throw new ErreurIA("Trop de demandes en même temps à l'IA : réessayez dans une minute.");
     if (e instanceof Anthropic.APIConnectionError) throw new ErreurIA("Impossible de joindre l'API Claude (connexion Internet ?).");
     if (e instanceof Anthropic.APIError) throw new ErreurIA(`L'API Claude a répondu une erreur (${e.status ?? "?"}) : ${e.message}`);
     if (e instanceof Error && /api ?key|auth/i.test(e.message)) {
-      throw new ErreurIA("L'IA n'est pas encore branchée : ajoutez ANTHROPIC_API_KEY dans le fichier .env (voir Paramètres › Assistant IA), puis redémarrez.");
+      throw new ErreurIA("L'IA n'est pas encore branchée : ajoutez la clé de l'API Claude dans Administration › Paramètres › Assistant IA.");
     }
     throw e;
   }
@@ -208,11 +206,14 @@ export function nettoyer(f: FicheIA, convives: string[], produits: string[], rec
   };
 }
 
-/** L'IA est-elle branchée ? (clé dans .env ou connexion « ant auth login » sur ce Mac) */
-export function iaConfiguree() {
-  if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) return "cle";
-  // Connexion « ant auth login » : on regarde seulement si le profil existe (sans le lire)
-  const dossier = process.env.ANTHROPIC_CONFIG_DIR ?? join(homedir(), ".config", "anthropic");
-  if (existsSync(join(dossier, "credentials", "default.json"))) return "connexion";
-  return null;
+/** L'IA est-elle branchée ? (clé de la société, clé dans .env ou connexion « ant auth login » sur ce Mac) */
+export async function iaConfiguree() {
+  return (await reglagesIa())?.mode ?? null;
+}
+
+/** Client de l'API Claude avec les identifiants de la société. */
+export async function clientIa(timeout: number) {
+  const source = await reglagesIa();
+  if (!source) throw new ErreurIA("L'IA n'est pas encore branchée : ajoutez la clé de l'API Claude dans Administration › Paramètres › Assistant IA.");
+  return new Anthropic({ ...(source.mode === "cle" && source.apiKey ? { apiKey: source.apiKey } : {}), maxRetries: 2, timeout });
 }

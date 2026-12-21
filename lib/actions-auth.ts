@@ -5,6 +5,7 @@ import { TOUS_MODULES } from "./modules";
 import { revalidatePath } from "next/cache";
 import { db } from "./db";
 import { hacherMotDePasse, verifierMotDePasse, motDePasseValide, ouvrirSession, fermerSession, exigerRole, empreinteJeton, accueilUtilisateur, utilisateurConnecte } from "./auth";
+import { multiSocietes } from "./hote";
 import { nouveauJeton, urlBase, envoyerEmail, smtpConfigure } from "./acces";
 import type { Role } from "@prisma/client";
 import { DROITS, FONCTIONS, roleDesDroits } from "./droits";
@@ -42,7 +43,7 @@ export async function deconnexion() {
 
 // Uniquement possible tant qu'aucun compte n'existe (premier lancement)
 export async function creerPremierAdmin(f: FormData) {
-  if ((await db.utilisateur.count()) > 0) err("/connexion", "Un compte administrateur existe déjà.");
+  if (multiSocietes() || (await db.utilisateur.count()) > 0) err("/connexion", "Un compte administrateur existe déjà.");
   const mdp = txt(f, "motDePasse");
   const pb = motDePasseValide(mdp);
   if (pb) err("/connexion", pb);
@@ -125,7 +126,7 @@ async function lienInvitation(utilisateurId: number, envoyer: boolean): Promise<
   const expireLe = new Date(Date.now() + JOURS_INVITATION * 86400000);
   await db.invitationCompte.create({ data: { id: empreinteJeton(jeton), utilisateurId, expireLe } });
   let envoye = false;
-  if (envoyer && smtpConfigure()) {
+  if (envoyer && (await smtpConfigure())) {
     const url = `${await urlBase()}/invitation/${jeton}`;
     const prm = await db.parametres.findUnique({ where: { id: 1 } });
     const cuisine = prm?.nomCuisine ?? "Cuisine centrale";
@@ -216,7 +217,7 @@ export async function demanderLienConnexion(f: FormData) {
         <p style="margin:28px 0"><a href="${url}" style="background:#0f766e;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">Accéder à mon espace</a></p>
         <p style="font-size:13px;color:#5b6573">Ce lien est valable 15 minutes et ne fonctionne qu'une fois. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.</p>
       </div>`);
-    if (!smtpConfigure() && process.env.NODE_ENV !== "production") lienDev = `&dev=${encodeURIComponent(url)}`;
+    if (!(await smtpConfigure()) && process.env.NODE_ENV !== "production") lienDev = `&dev=${encodeURIComponent(url)}`;
   }
   // Même réponse que l'adresse soit autorisée ou non (on ne révèle pas la liste des adresses)
   redirect(`${retour}?envoye=${encodeURIComponent(email)}${lienDev}`);

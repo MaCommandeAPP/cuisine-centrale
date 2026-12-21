@@ -13,7 +13,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const parent = sp.parentId ? await db.recette.findUnique({ where: { id: Number(sp.parentId) } }) : null;
   const cible = sp.cibleId ? await db.recette.findUnique({ where: { id: Number(sp.cibleId) }, include: { _count: { select: { ingredients: true } } } }) : null;
   const brouillons = await db.brouillonRecetteIA.findMany({ orderBy: { creeLe: "desc" }, take: 10 });
-  const configuree = iaConfiguree();
+  const configuree = await iaConfiguree();
   return (
     <>
       <p className="muted"><Link href="/admin/recettes">← Fiches recettes</Link></p>
@@ -22,7 +22,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
       {!configuree && (
         <div className="alerte"><div>
-          <strong>L'IA n'est peut-être pas encore branchée.</strong> Il faut une clé de l'API Claude dans le fichier <code>.env</code> (ligne <code>ANTHROPIC_API_KEY=…</code>), puis redémarrer l'application. Tout est expliqué dans <Link href="/admin/parametres#ia">Paramètres › Assistant IA</Link>. Si vous vous êtes connecté avec <code>ant auth login</code> sur ce Mac, vous pouvez essayer directement.
+          <strong>L'IA n'est pas encore branchée.</strong> Il faut une clé de l'API Claude : l'administrateur la colle dans <Link href="/admin/parametres#ia">Paramètres › Assistant IA</Link>, où tout est expliqué.
         </div></div>
       )}
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}

@@ -463,6 +463,12 @@ model Parametres {
   eviterPeages         Boolean      @default(false) // choix par défaut de l'assistant de tournées
   adressePublique      String? // adresse de l'application vue depuis les téléphones (ex. http://192.168.1.20:3000)
   gln                  String? // identifiant GLN de la cuisine (émetteur des commandes EDI)
+  // Réglages de la société (ligne id = 1 seulement)
+  nomSociete           String? // raison sociale de la société utilisatrice
+  smtpUrl              String? // serveur d'envoi des e-mails de la société (sinon : aucun envoi)
+  mailFrom             String? // expéditeur des e-mails, ex. Cuisine Dupont <commandes@dupont.fr>
+  cleIa                String? // clé de l'API Claude de la société (fiches recettes et allotissement par IA)
+  premiersPasLe        DateTime? // assistant de premier paramétrage terminé
 }
 
 // Adresses e-mail autorisées à utiliser le lien d'accès d'un établissement (une adresse peut avoir plusieurs sites)

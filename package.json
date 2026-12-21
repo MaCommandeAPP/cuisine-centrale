@@ -9,6 +9,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:vider": "tsx scripts/vider-base.ts",
+    "editeur": "tsx scripts/editeur.ts",
     "verrouillage": "tsx scripts/verrouillage.ts",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",

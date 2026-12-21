@@ -1,5 +1,6 @@
 // Conditionnements par modèle (Mes conditionnements, Mes modèles, Attribution condi.) et récapitulatifs de production.
 import { db } from "./db";
+import { partsDuGrammage } from "./grammage-partage";
 import type { Prisma, Repas } from "@prisma/client";
 import { COMPOSANTES } from "./constantes";
 import { lireRegles, lireFormats } from "./conditionnement";
@@ -100,6 +101,7 @@ export async function genererConditionnements(du: Date, au: Date, repas: Repas[]
   const cmds: LigneCmd[] = [];
   for (const c of commandes) {
     const date = versISO(c.date);
+    const parts = partsDuGrammage(c.lignes);
     for (const l of c.lignes) {
       for (const rec of [l.recette as Rec, ...l.recette.liees.map((x) => x.enfant as Rec)]) {
         let portion = 0;
@@ -107,6 +109,7 @@ export async function genererConditionnements(du: Date, au: Date, repas: Repas[]
           const g = ing.grammages.find((x) => x.typeConviveId === l.typeConviveId);
           if (g && (ing.produit.uniteBase === "g" || ing.produit.uniteBase === "ml")) portion += g.quantite;
         }
+        portion *= parts.get(l.id) ?? 1; // deux garnitures ensemble : chacune une part du grammage
         const poids = l.quantite * portion * c.etablissement.coefficient;
         const composante = rec.id === l.recetteId ? l.recette.composante : rec.composante;
         const atelier = atelierDe({ atelier: rec.atelier, composante });

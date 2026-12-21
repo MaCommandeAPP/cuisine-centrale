@@ -5,6 +5,7 @@ import { ajouterPlatMenu, retirerPlatMenu, publierMenu, dupliquerSemaine, enregi
 import { cartesAccessibles, droitsMenus, peutComposer } from "@/lib/menus";
 import { aujourdhuiISO, versDate, versISO, lundiDe, ajouterJours, formatDate } from "@/lib/dates";
 import { COMPOSANTES } from "@/lib/constantes";
+import { COMPOSANTES_PARTAGEES } from "@/lib/grammage-partage";
 
 /** Éditeur des menus : onglet par menu (Menu principal, Menu EHPAD…), semaine par semaine. */
 export default async function EditeurMenus({ u, base, carte: carteDemandee, semaine, erreur, ok, site }: {
@@ -36,8 +37,10 @@ export default async function EditeurMenus({ u, base, carte: carteDemandee, sema
   const refProposee = carte && !carte.reference ? references.find((r) => r.typeConviveId && r.typeConviveId === carte.typeConviveId) ?? references[0] : undefined;
   const sansMenu = convives.filter((t) => !cartes.some((c) => c.typeConviveId === t.id));
   // Menu d'un type de convive : poids brut de la portion, d'après les grammages de la fiche
-  const portion = (r: { ingredients: { grammages: { quantite: number }[] }[] }) => {
+  // Plusieurs garnitures le même repas (ex. légumes + féculent) : chacune une part du grammage en production
+  const portion = (r: { ingredients: { grammages: { quantite: number }[] }[] }, part = 1) => {
     const g = r.ingredients.reduce((t, i) => t + (i.grammages[0]?.quantite ?? 0), 0);
+    if (part < 1) return <small className="muted" title="Plusieurs garnitures : le grammage est partagé en production"> · {carte?.typeConviveId && g > 0 ? `${Math.round(g * part)} g (` : "("}1/{Math.round(1 / part)} portion)</small>;
     return carte?.typeConviveId && g > 0 ? <small className="muted"> · {Math.round(g)} g</small> : null;
   };
   const ordre = (c: string) => { const i = COMPOSANTES.indexOf(c); return i < 0 ? 99 : i; };
@@ -163,6 +166,8 @@ export default async function EditeurMenus({ u, base, carte: carteDemandee, sema
                 {jours.map((d) => {
                   const m = menus.find((x) => versISO(x.date) === versISO(d) && x.repas === repas);
                   const plats = [...(m?.plats ?? [])].sort((a, b) => ordre(a.composante) - ordre(b.composante));
+                  const nb = (c: string) => plats.filter((p) => p.composante === c).length;
+                  const part = (c: string) => (COMPOSANTES_PARTAGEES.includes(c) && nb(c) > 1 ? 1 / nb(c) : 1);
                   const caches = (
                     <><input type="hidden" name="date" value={versISO(d)} /><input type="hidden" name="repas" value={repas} /><input type="hidden" name="carteId" value={carte.id} /><input type="hidden" name="retour" value={retour} /></>
                   );
@@ -174,10 +179,10 @@ export default async function EditeurMenus({ u, base, carte: carteDemandee, sema
                         composer ? (
                         <form key={p.id} action={retirerPlatMenu} className="plat-menu">
                           <input type="hidden" name="platId" value={p.id} /><input type="hidden" name="retour" value={retour} />
-                          <span><span className="comp">{p.composante}</span>{p.recette.nom}{portion(p.recette)}</span>
+                          <span><span className="comp">{p.composante}</span>{p.recette.nom}{portion(p.recette, part(p.composante))}</span>
                           <button className="danger" title="Retirer">×</button>
                         </form>
-                        ) : <div key={p.id} className="plat-menu"><span><span className="comp">{p.composante}</span>{p.recette.nom}{portion(p.recette)}</span></div>
+                        ) : <div key={p.id} className="plat-menu"><span><span className="comp">{p.composante}</span>{p.recette.nom}{portion(p.recette, part(p.composante))}</span></div>
                       ))}
                       {composer && <form action={ajouterPlatMenu} style={{ marginTop: 6 }}>
                         {caches}

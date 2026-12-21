@@ -37,6 +37,7 @@ export default function MenuAdmin({ u }: { u: UtilisateurConnecte }) {
           <LienMenu href="/admin/fournisseurs" icone="fournisseurs">Fournisseurs</LienMenu>
         </>}
         <LienMenu href="/admin/convives" icone="convives">Types de convives</LienMenu>
+        {(v("menus") || v("cuisine")) && <LienMenu href="/admin/menus" icone="menus">Menus par convive</LienMenu>}
       </GroupeMenu>
       <GroupeMenu id="a-reglages" titre="Réglages" chemins={["/admin/premiers-pas", "/admin/utilisateurs", "/admin/parametres", "/admin/mise-a-jour", "/admin/vider"]}>
         <LienMenu href="/admin/premiers-pas" icone="accueil">Premiers pas</LienMenu>

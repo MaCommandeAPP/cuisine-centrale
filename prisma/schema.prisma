@@ -33,6 +33,7 @@ model TypeConvive {
   grammages      Grammage[]
   etablissements EtablissementConvive[]
   lignes         LigneCommande[]
+  cartes         CarteMenu[]
 }
 
 model Fournisseur {
@@ -306,6 +307,8 @@ model CarteMenu {
   description    String?
   siteId         Int?
   site           SiteGestion?    @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  typeConviveId  Int? // menu composé pour un type de convive (maternelle, élémentaire, adulte…)
+  typeConvive    TypeConvive?    @relation(fields: [typeConviveId], references: [id], onDelete: SetNull)
   ordre          Int             @default(0)
   actif          Boolean         @default(true)
   menus          Menu[]

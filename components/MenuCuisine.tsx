@@ -42,6 +42,7 @@ export default async function MenuCuisine({ u, profil }: { u: UtilisateurConnect
         <LienMenu href="/production" icone="production">Plan de production</LienMenu>
         <LienMenu href="/production/historique" icone="historique">Plans enregistrés</LienMenu>
       </GroupeMenu>)}
+      {!peut(u, "production") && u.droits.includes("menus") && peut(u, "menus") && <LienMenu href="/admin/menus" icone="menus">Menus par convive</LienMenu>}
       {peut(u, "production") && (
       <GroupeMenu id="conditionnement" titre="Conditionnement" chemins={["/conditionnement"]}>
         <LienMenu href="/conditionnement" icone="production" exact>Plan de conditionnement</LienMenu>

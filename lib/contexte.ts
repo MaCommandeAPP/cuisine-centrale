@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./db";
+import type { Prisma } from "@prisma/client";
 import { sitesAttribues, type UtilisateurConnecte } from "./auth";
 
 export const COOKIE_GESTION = "gestion";
@@ -30,16 +31,22 @@ export async function codesClients(u: UtilisateurConnecte): Promise<{ id: number
   return sitesAttribues(u);
 }
 
-/** Filtre Prisma des clients visibles par la personne. */
-export async function filtreClients(u: UtilisateurConnecte) {
+/**
+ * Filtre Prisma des clients visibles par la personne : ceux rattachés à ses codes,
+ * plus ceux que livrent ses codes « cuisine centrale » (« Cuisine qui livre » sur la fiche client).
+ */
+export async function filtreClients(u: UtilisateurConnecte): Promise<Prisma.EtablissementWhereInput> {
   const codes = await codesClients(u);
-  return codes === null ? {} : { siteId: { in: codes.map((c) => c.id) } };
+  if (codes === null) return {};
+  const ids = codes.map((c) => c.id);
+  const cuisines = (await db.siteGestion.findMany({ where: { id: { in: ids }, accesCuisineCentrale: true }, select: { id: true } })).map((c) => c.id);
+  return cuisines.length ? { OR: [{ siteId: { in: ids } }, { cuisineId: { in: cuisines } }] } : { siteId: { in: ids } };
 }
 
 /** Filtre Prisma des commandes visibles : celles des clients de ses codes. */
-export async function filtreCommandesClients(u: UtilisateurConnecte) {
+export async function filtreCommandesClients(u: UtilisateurConnecte): Promise<Prisma.CommandeWhereInput> {
   const f = await filtreClients(u);
-  return "siteId" in f ? { etablissement: f } : {};
+  return Object.keys(f).length ? { etablissement: f } : {};
 }
 
 /** Vérifie que le client appartient à l'un des codes de la personne (sinon retour à la liste). */
@@ -56,7 +63,7 @@ export function filtrePlans(codes: { id: number }[] | null) {
 /** Identifiants des clients visibles (null : tous). Sert aux livraisons, calculées sur toutes les tournées puis filtrées. */
 export async function idsClientsVisibles(u: UtilisateurConnecte): Promise<Set<number> | null> {
   const f = await filtreClients(u);
-  if (!("siteId" in f)) return null;
+  if (!Object.keys(f).length) return null;
   return new Set((await db.etablissement.findMany({ where: f, select: { id: true } })).map((e) => e.id));
 }
 

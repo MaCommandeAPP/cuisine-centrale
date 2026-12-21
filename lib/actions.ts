@@ -139,6 +139,10 @@ export async function enregistrerGrammages(f: FormData) {
 }
 
 // ---------- Établissements ----------
+async function cuisineValide(id: number | null) {
+  if (!id) return null;
+  return (await db.siteGestion.findFirst({ where: { id, accesCuisineCentrale: true }, select: { id: true } }))?.id ?? null;
+}
 const hhmm = (f: FormData, k: string) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(txt(f, k)) ? txt(f, k) : null);
 
 export async function enregistrerEtablissement(f: FormData) {
@@ -158,6 +162,8 @@ export async function enregistrerEtablissement(f: FormData) {
     fermeDebut: hhmm(f, "fermeDebut") && hhmm(f, "fermeFin") ? hhmm(f, "fermeDebut") : null, fermeFin: hhmm(f, "fermeDebut") && hhmm(f, "fermeFin") ? hhmm(f, "fermeFin") : null, dureeArret: Math.min(120, Math.max(1, num(f, "dureeArret", 10) || 10)),
     latitude: coord(f, "latitude", 90), longitude: coord(f, "longitude", 180), carteId: num(f, "carteId") || null,
     siteId,
+    // Cuisine centrale qui livre : un code de gestion « cuisine centrale » actif
+    cuisineId: await cuisineValide(num(f, "cuisineId") || null),
   };
   // Position GPS : saisie à la main, sinon calculée depuis l'adresse (nouvelle adresse ou position inconnue)
   const ancien = id ? await db.etablissement.findUnique({ where: { id }, select: { adresse: true, latitude: true, longitude: true } }) : null;

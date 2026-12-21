@@ -22,6 +22,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const url = e ? `${await urlBase()}/acces/${await lienAcces(e.id)}` : "";
   const autresSites = e ? await db.accesEtablissement.groupBy({ by: ["email"], where: { email: { in: e.acces.map((a) => a.email) } }, _count: true }) : [];
   const convives = await db.typeConvive.findMany({ where: { actif: true }, orderBy: { ordre: "asc" } });
+  // Cuisines centrales (codes de gestion « cuisine centrale ») qui peuvent livrer ce client
+  const cuisines = await db.siteGestion.findMany({ where: { accesCuisineCentrale: true, actif: true }, orderBy: { code: "asc" }, select: { id: true, code: true, nom: true } });
+  const choixCodesCuisine = new Set(choixCodes.map((c) => c.id));
+  const cuisineDefaut = e ? e.cuisineId : (choixCodes.find((c) => cuisines.some((k) => k.id === c.id) && (codes === null || choixCodesCuisine.has(c.id)))?.id ?? (cuisines.length === 1 ? cuisines[0].id : null));
   const tournees = await db.tournee.findMany({ where: { actif: true }, orderBy: { nom: "asc" } });
   const cartes = await db.carteMenu.findMany({ where: { actif: true }, orderBy: [{ ordre: "asc" }, { id: "asc" }] });
   const a = (jour: number, repas: string) => e ? e.services.some((s) => s.jour === jour && s.repas === repas) : jour <= 5 && repas === "MIDI";
@@ -68,6 +72,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {codes !== null && codes.length === 1
             ? <label className="champ">Code de gestion<input type="hidden" name="siteId" value={codes[0].id} /><span className="badge bleu" style={{ alignSelf: "start" }}>{codes[0].code} · {codes[0].nom}</span></label>
             : <label className="champ">Code de gestion<select name="siteId" defaultValue={e?.siteId ?? (codes ? codes[0].id : "")} required={codes !== null}>{codes === null && <option value="">Aucun</option>}{choixCodes.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nom}</option>)}{e?.siteId && !choixCodes.some((c) => c.id === e.siteId) && <option value={e.siteId}>Code inactif</option>}</select></label>}
+          <label className="champ">Cuisine qui livre<select name="cuisineId" defaultValue={cuisineDefaut ?? ""}><option value="">{cuisines.length ? "À choisir" : "Cuisine par défaut"}</option>{cuisines.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nom}</option>)}</select></label>
           <label className="champ">Tournée<select name="tourneeId" defaultValue={e?.tourneeId ?? ""}><option value="">Aucune</option>{tournees.map((t) => <option key={t.id} value={t.id}>{t.nom}</option>)}</select></label>
         </div>
         <div className="ligne">

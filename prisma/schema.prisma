@@ -247,6 +247,8 @@ model Etablissement {
   carte              CarteMenu?             @relation(fields: [carteId], references: [id], onDelete: SetNull)
   siteId             Int? // code de gestion de rattachement : seuls les comptes qui ont ce code voient ce client
   site               SiteGestion?           @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  cuisineId          Int? // cuisine centrale qui livre ce client (code de gestion « cuisine centrale ») ; vide : cuisine par défaut
+  cuisine            SiteGestion?           @relation("CuisineClients", fields: [cuisineId], references: [id], onDelete: SetNull)
   berceaux           Int? // agrément (berceaux) ou couverts servis : taille du client à l'allotissement
   allotRecontrole    Boolean                @default(false) // option : client à recontrôler après allotissement
   allotPlace         AllotEmplacement?
@@ -254,6 +256,7 @@ model Etablissement {
   allotControles     AllotControle[]
 
   @@index([siteId])
+  @@index([cuisineId])
 }
 
 // Jours et repas servis (7j/7, midi et/ou soir)
@@ -611,6 +614,7 @@ model SiteGestion {
   equipe                Utilisateur[]         @relation("AccesSites")
   clients               Etablissement[]
   parametresCuisine     Parametres?
+  clientsLivres         Etablissement[]       @relation("CuisineClients")
 }
 
 // Profil de taux de charges (non-cadre, cadre, contrat aidé...) détaillé par cotisation

@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { exigerSiteGestion, euros, moisCourant, moisValide, moisSuivant, libelleMois, repasAFacturer } from "@/lib/gestion";
+import { exigerSiteGestion, euros, moisCourant, moisValide, moisSuivant, libelleMois, repasAFacturer, livraisonsAFacturer } from "@/lib/gestion";
 import { aujourdhuiISO } from "@/lib/dates";
-import { creerFacture, genererFactureRepas } from "@/lib/actions-gestion";
+import { creerFacture, genererFactureRepas, genererFacturesClients } from "@/lib/actions-gestion";
 import { totauxFacture, LIBELLE_TYPE_FACTURE, LIBELLE_STATUT_FACTURE, COULEUR_STATUT_FACTURE } from "@/lib/factures";
 
 export const dynamic = "force-dynamic";
 const fmt = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC" });
 
-export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ annee?: string; mois?: string; erreur?: string; ok?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ annee?: string; mois?: string; erreur?: string; ok?: string; n?: string }> }) {
   const { site: id } = await params;
   const { site } = await exigerSiteGestion(Number(id) || 0, "factures");
   const sp = await searchParams;
@@ -27,6 +27,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const moisRepas = sp.mois ? moisValide(sp.mois) : moisDefaut;
   const repas = await repasAFacturer(site, moisRepas);
   const totalRepas = repas.lignes.reduce((n, l) => n + l.nb, 0);
+  const livres = site.accesCuisineCentrale ? await livraisonsAFacturer(site, moisRepas) : null;
+  const navMois = (
+    <div className="ligne">
+      <Link className="bouton second" href={`${b}?mois=${moisSuivant(moisRepas, -1)}`} aria-label="Mois précédent">←</Link>
+      <strong>{libelleMois(moisRepas)}</strong>
+      <Link className="bouton second" href={`${b}?mois=${moisSuivant(moisRepas)}`} aria-label="Mois suivant">→</Link>
+    </div>
+  );
   const formulaire = (type: "EXCEPTIONNELLE" | "MAD", titre: string, aide: string) => (
     <form action={creerFacture} className="carte formulaire">
       <input type="hidden" name="siteId" value={site.id} /><input type="hidden" name="type" value={type} />
@@ -44,6 +52,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <p className="sous">Facture mensuelle des repas d&apos;après les effectifs, factures exceptionnelles (prestation, repas de fête, location…) et refacturation de personnel mis à disposition. Une facture émise reçoit un numéro définitif et ne se modifie plus : pour l'annuler, on établit un avoir.</p>
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
       {sp.ok === "supprimee" && <div className="ok">Brouillon supprimé.</div>}
+      {sp.ok === "clients" && <div className="ok">{sp.n} brouillon(s) de facture préparé(s) d&apos;après les commandes. Vérifiez-les puis émettez-les.</div>}
       {!site.siret && <div className="alerte">Complétez la raison sociale, le SIRET et le numéro de TVA dans <Link href={`/gestion/${site.id}/reglages`}>Réglages du site</Link> : ce sont des mentions obligatoires des factures.</div>}
       <section className="carte facture-mensuelle">
         <div className="entete-page">
@@ -80,6 +89,45 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         )}
         <p className="muted" style={{ margin: 0 }}>Les repas facturés ici comptent dans le chiffre d&apos;affaires : ne les saisissez pas en plus dans « Ventes ».</p>
       </section>
+      {livres && (
+        <section className="carte facture-mensuelle" id="clients-livres">
+          <div className="entete-page">
+            <div><h3 style={{ margin: 0 }}>Factures des clients livrés</h3><p className="muted" style={{ margin: 0 }}>Une facture par client livré par cette cuisine centrale : repas commandés du mois jusqu&apos;à aujourd&apos;hui, pas encore facturés, × prix par repas. À l&apos;émission, ces commandes passent au statut « Facturée » ; les jours suivants iront sur une prochaine facture.</p></div>
+            <Link className="bouton second" href={`${b}/tarifs`}>Tarifs</Link>
+          </div>
+          {navMois}
+          {livres.clients.length ? (
+            <div className="tableau"><table className="table-gestion">
+              <thead><tr><th>Client</th><th>Facturé à</th><th className="n">Commandes à facturer</th><th className="n">Repas</th><th className="n">Total HT</th><th>Factures</th><th></th></tr></thead>
+              <tbody>
+                {livres.clients.map((c) => (
+                  <tr key={c.etab.id}>
+                    <td><strong>{c.etab.nom}</strong><div className="muted">{c.lignes.map((l) => `${l.nb.toLocaleString("fr-FR")} ${l.service.toLowerCase()} ${l.convive}`).join(" · ")}</div></td>
+                    <td>{c.etab.factureNom ?? c.etab.nom}</td>
+                    <td className="n">{c.nbCommandes}</td>
+                    <td className="n">{c.lignes.reduce((n, l) => n + l.nb, 0).toLocaleString("fr-FR")}</td>
+                    <td className="n">{c.manquants.length ? <span className="badge orange">tarif manquant</span> : c.lignes.length ? euros(c.totalHT, 2) : "—"}</td>
+                    <td>{[...c.emises, ...(c.facture ? [c.facture] : [])].map((x) => (
+                      <div key={x.id}><Link href={`${b}/${x.id}`}>{x.numero ?? "Brouillon"}</Link> <span className={`badge ${COULEUR_STATUT_FACTURE[x.statut]}`}>{LIBELLE_STATUT_FACTURE[x.statut]}</span></div>
+                    ))}{!c.emises.length && !c.facture && <span className="muted">—</span>}</td>
+                    <td>{c.lignes.length > 0 && !c.manquants.length && (
+                      <form action={genererFacturesClients}><input type="hidden" name="siteId" value={site.id} /><input type="hidden" name="mois" value={moisRepas} /><input type="hidden" name="etablissementId" value={c.etab.id} />
+                        <button className="second">{c.facture ? "Mettre à jour" : "Préparer"}</button></form>
+                    )}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table></div>
+          ) : <p className="muted">Aucune commande à facturer en {libelleMois(moisRepas).toLowerCase()}.</p>}
+          {livres.clients.some((c) => c.lignes.length) && (
+            <form action={genererFacturesClients} className="ligne">
+              <input type="hidden" name="siteId" value={site.id} /><input type="hidden" name="mois" value={moisRepas} />
+              <button>Préparer toutes les factures de {libelleMois(moisRepas).toLowerCase()}</button>
+              {livres.clients.some((c) => c.manquants.length) && <span className="muted">Des tarifs manquent : complétez les <Link href={`${b}/tarifs`}>tarifs</Link>.</span>}
+            </form>
+          )}
+        </section>
+      )}
       <div className="deux-colonnes">
         {formulaire("EXCEPTIONNELLE", "Nouvelle facture exceptionnelle", "Lignes libres : désignation, quantité, prix unitaire HT et TVA.")}
         {formulaire("MAD", "Nouvelle facture de mise à disposition (MAD)", "Refacturation d'un salarié au coût horaire chargé, calculé depuis sa fiche personnel, avec une majoration facultative.")}

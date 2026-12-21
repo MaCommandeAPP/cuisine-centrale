@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { exigerSiteGestion, SERVICES_GESTION } from "@/lib/gestion";
+import { exigerSiteGestion, SERVICES_GESTION, SERVICE_DU_REPAS } from "@/lib/gestion";
 import { enregistrerTarifsRepas } from "@/lib/actions-gestion";
 
 export const dynamic = "force-dynamic";
@@ -15,14 +15,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     db.tauxTva.findMany({ where: { actif: true }, orderBy: { taux: "asc" } }),
     db.frequentation.findMany({ where: { siteId: site.id }, distinct: ["categorie"], select: { categorie: true } }),
   ]);
-  const services = SERVICES_GESTION.filter((s) => site.services.includes(s));
-  const convives = [...new Set([...site.convives, ...saisis.map((x) => x.categorie)])];
+  // Cuisine centrale : les repas livrés aux clients se facturent par repas (déjeuner, dîner) et type de convive des commandes
+  const typesConvives = site.accesCuisineCentrale ? (await db.typeConvive.findMany({ orderBy: { ordre: "asc" }, select: { nom: true } })).map((t) => t.nom) : [];
+  const services = SERVICES_GESTION.filter((s) => site.services.includes(s) || (site.accesCuisineCentrale && Object.values(SERVICE_DU_REPAS).includes(s)));
+  const convives = [...new Set([...site.convives, ...saisis.map((x) => x.categorie), ...typesConvives])];
   const tarif = (s: string, c: string) => tarifs.find((t) => t.service === s && t.convive === c);
   return (
     <>
       <Link href={`/gestion/${site.id}/factures`}>← Factures</Link>
       <h2>Tarifs et client de la facture mensuelle</h2>
       <p className="sous">Chaque mois, la facture des repas reprend les effectifs saisis (un repas par convive et par service) et les multiplie par ces prix. Laissez vide un prix qui ne se facture pas.</p>
+      {site.accesCuisineCentrale && <p className="sous">Cuisine centrale : les mêmes prix servent aux factures des clients livrés (repas du midi = Déjeuner, du soir = Dîner, par type de convive des commandes). Le nom et l&apos;adresse de facturation de chaque client se règlent sur sa fiche client.</p>}
       {sp.ok && <div className="ok">Tarifs enregistrés.</div>}
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
       <form action={enregistrerTarifsRepas} className="carte formulaire">

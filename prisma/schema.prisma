@@ -242,6 +242,11 @@ model Etablissement {
   tournee            Tournee?               @relation(fields: [tourneeId], references: [id], onDelete: SetNull)
   ordreTournee       Int                    @default(0)
   consignesLivraison String? // code d'accès, horaires, quai, contact sur place
+  factureNom         String? // facturation des repas livrés : payeur (mairie, association…) ; sinon le nom du client
+  factureAdresse     String? // adresse de facturation ; sinon l'adresse du client
+  factureSiret       String?
+  factureTva         String?
+  factures           Facture[]
   latitude           Float? // position (géocodée depuis l'adresse ou saisie)
   longitude          Float?
   dureeArret         Int                    @default(10) // minutes de déchargement sur place
@@ -341,6 +346,8 @@ model Commande {
   envoyeeLe        DateTime?
   verrouilleeLe    DateTime?
   modifApresLimite Boolean         @default(false)
+  factureId        Int? // facture des repas livrés qui l'a facturée
+  facture          Facture?        @relation(fields: [factureId], references: [id], onDelete: SetNull)
   lignes           LigneCommande[]
   creeLe           DateTime        @default(now())
   majLe            DateTime        @updatedAt
@@ -787,7 +794,10 @@ model Facture {
   id               Int            @id @default(autoincrement())
   siteId           Int
   site             SiteGestion    @relation(fields: [siteId], references: [id], onDelete: Cascade)
-  type             String         @default("EXCEPTIONNELLE") // REPAS (mensuelle d'après les effectifs), EXCEPTIONNELLE, MAD, AVOIR
+  type             String         @default("EXCEPTIONNELLE") // REPAS (mensuelle d'après les effectifs), LIVRAISONS (repas livrés à un client de la cuisine centrale), EXCEPTIONNELLE, MAD, AVOIR
+  etablissementId  Int? // facture LIVRAISONS : client livré
+  etablissement    Etablissement? @relation(fields: [etablissementId], references: [id], onDelete: SetNull)
+  commandes        Commande[]
   mois             String? // AAAA-MM pour une facture mensuelle des repas
   numero           String? // attribué à l'émission, chronologique et sans trou
   statut           String         @default("BROUILLON") // BROUILLON, EMISE, PAYEE, ANNULEE

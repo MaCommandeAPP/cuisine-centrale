@@ -36,6 +36,7 @@ export default function MenuAdmin({ u }: { u: UtilisateurConnecte }) {
         <LienMenu href="/" icone="production" exact>Cuisine centrale</LienMenu>
         <LienMenu href="/commandes-fournisseurs" icone="panier">Commandes fournisseurs</LienMenu>
         <LienMenu href="/haccp/cuisine" icone="alerte">HACCP</LienMenu>
+        <LienMenu href="/allotissement" icone="etageres">Allotissement</LienMenu>
         <LienMenu href="/chauffeur" icone="telephone" nouvelOnglet>Espace chauffeur</LienMenu>
       </GroupeMenu>
       <GroupeMenu id="a-reglages" titre="Réglages" chemins={["/admin/premiers-pas", "/admin/utilisateurs", "/admin/parametres", "/admin/mise-a-jour", "/admin/vider"]}>

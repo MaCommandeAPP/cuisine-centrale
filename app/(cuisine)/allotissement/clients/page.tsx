@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { exigerDroit } from "@/lib/auth";
 import { idsClientsVisibles } from "@/lib/contexte";
-import { lireLocal, clientsAllot, etatAllot, clientsAControler } from "@/lib/allotissement";
+import { lireLocal, cuisineAllot, clientsAllot, etatAllot, clientsAControler } from "@/lib/allotissement";
 import { libellePlace } from "@/lib/allotissement-calcul";
 import { enregistrerClientsAllot } from "@/lib/actions-allotissement";
 import FiltreTableau from "@/components/FiltreTableau";
@@ -11,8 +11,8 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
   const u = await exigerDroit("allotissement");
   const sp = await searchParams;
-  const l = await lireLocal();
-  const [clients, etat, visibles, ctrl] = await Promise.all([clientsAllot(l), etatAllot(), idsClientsVisibles(u), clientsAControler(l)]);
+  const l = await lireLocal(await cuisineAllot(u));
+  const [clients, etat, visibles, ctrl] = await Promise.all([clientsAllot(l), etatAllot(l.cuisineId), idsClientsVisibles(u), clientsAControler(l)]);
   const numero = new Map(etat.emplacements.map((p) => [p.etablissementId, p.numero]));
   const liste = clients.filter((c) => !visibles || visibles.has(c.allot.id)).sort((a, b) => b.allot.caisses - a.allot.caisses || a.etab.nom.localeCompare(b.etab.nom));
 

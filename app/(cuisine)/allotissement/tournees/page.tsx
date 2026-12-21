@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { exigerDroit } from "@/lib/auth";
-import { lireLocal, tourneesAllot, etatAllot, clientsAllot } from "@/lib/allotissement";
+import { lireLocal, cuisineAllot, tourneesAllot, etatAllot, clientsAllot } from "@/lib/allotissement";
 import { enregistrerHeuresChargement } from "@/lib/actions-allotissement";
 
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string }> }) {
-  await exigerDroit("allotissement");
+  const u = await exigerDroit("allotissement");
   const sp = await searchParams;
-  const l = await lireLocal();
-  const [tournees, etat, clients] = await Promise.all([tourneesAllot(), etatAllot(), clientsAllot(l)]);
+  const l = await lireLocal(await cuisineAllot(u));
+  const [tournees, etat, clients] = await Promise.all([tourneesAllot(l.cuisineId), etatAllot(l.cuisineId), clientsAllot(l)]);
   const ordre = [...tournees].sort((a, b) => (a.heureArrivee ?? "").localeCompare(b.heureArrivee ?? "") || a.nom.localeCompare(b.nom));
   const dPorte = new Map(etat.etageres.map((e) => [e.numero, e.dPorte]));
 

@@ -640,6 +640,8 @@ model SiteGestion {
   vehicules             Vehicule[]            @relation("CuisineVehicules")
   chauffeurs            Chauffeur[]           @relation("CuisineChauffeurs")
   commandesCuisine      CommandeFournisseur[] @relation("CuisineCommandesFournisseurs")
+  allotLocal            AllotLocal?           @relation("CuisineAllotLocal")
+  allotEtageres         AllotEtagere[]        @relation("CuisineAllotEtageres")
 }
 
 // Profil de taux de charges (non-cadre, cadre, contrat aidé...) détaillé par cotisation
@@ -1079,29 +1081,33 @@ model HaccpControle {
 // Allotissement : local, étagères, place de chaque client, non-conformités au chargement et contrôles
 // =====================================================================
 model AllotLocal {
-  id                Int       @id @default(1)
-  mode              String    @default("NUMERO") // NUMERO : place fixe numérotée par client ; NORMAL : place par tournée
-  longueur          Float     @default(12) // m, axe Ouest → Est
-  largeur           Float     @default(8) // m, axe Sud → Nord
-  hauteur           Float     @default(3)
-  ouvertures        Json      @default("[]") // [{ type, mur, position, largeur }]
-  etagereLongueur   Float     @default(1.8)
-  etagereProfondeur Float     @default(0.6)
-  etagereNiveaux    Int       @default(5)
-  etagereHauteur    Float     @default(2)
-  largeurAllee      Float     @default(1.2)
-  caisseLongueur    Float     @default(0.6) // largeur d'une caisse vue de face
-  couvertsParCaisse Int       @default(20)
-  controleClients   Boolean   @default(true) // option : clients à recontrôler après allotissement
-  parTournee        Boolean   @default(false) // option : chaque tournée à une place précise selon l'arrivée du chauffeur
-  seuilNc           Int       @default(3) // NC au chargement avant passage en rouge
+  id                Int          @id @default(autoincrement())
+  cuisineId         Int?         @unique // code de gestion « cuisine centrale » (null : cuisine par défaut)
+  cuisine           SiteGestion? @relation("CuisineAllotLocal", fields: [cuisineId], references: [id], onDelete: Cascade)
+  mode              String       @default("NUMERO") // NUMERO : place fixe numérotée par client ; NORMAL : place par tournée
+  longueur          Float        @default(12) // m, axe Ouest → Est
+  largeur           Float        @default(8) // m, axe Sud → Nord
+  hauteur           Float        @default(3)
+  ouvertures        Json         @default("[]") // [{ type, mur, position, largeur }]
+  etagereLongueur   Float        @default(1.8)
+  etagereProfondeur Float        @default(0.6)
+  etagereNiveaux    Int          @default(5)
+  etagereHauteur    Float        @default(2)
+  largeurAllee      Float        @default(1.2)
+  caisseLongueur    Float        @default(0.6) // largeur d'une caisse vue de face
+  couvertsParCaisse Int          @default(20)
+  controleClients   Boolean      @default(true) // option : clients à recontrôler après allotissement
+  parTournee        Boolean      @default(false) // option : chaque tournée à une place précise selon l'arrivée du chauffeur
+  seuilNc           Int          @default(3) // NC au chargement avant passage en rouge
   calculeLe         DateTime?
-  alertes           String[]  @default([])
+  alertes           String[]     @default([])
 }
 
 model AllotEtagere {
   id          Int                @id @default(autoincrement())
-  numero      Int                @unique
+  cuisineId   Int?
+  cuisine     SiteGestion?       @relation("CuisineAllotEtageres", fields: [cuisineId], references: [id], onDelete: Cascade)
+  numero      Int
   x           Float
   y           Float
   longueur    Float
@@ -1119,6 +1125,8 @@ model AllotEtagere {
   tourneeId   Int? // option par tournée : bloc réservé à cette tournée
   tournee     Tournee?           @relation(fields: [tourneeId], references: [id], onDelete: SetNull)
   places      AllotEmplacement[]
+
+  @@unique([cuisineId, numero])
 }
 
 model AllotEmplacement {

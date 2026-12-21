@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { exigerDroit } from "@/lib/auth";
 import { idsClientsVisibles } from "@/lib/contexte";
-import { lireLocal, clientsAllot, etatAllot, propositionPour } from "@/lib/allotissement";
+import { lireLocal, cuisineAllot, clientsAllot, etatAllot, propositionPour } from "@/lib/allotissement";
 import { libellePlace } from "@/lib/allotissement-calcul";
 import { appliquerPlacement, demanderAvisIA } from "@/lib/actions-allotissement";
 import { iaConfiguree } from "@/lib/ia-recettes";
@@ -18,13 +18,13 @@ const TITRES = {
 export default async function Page({ searchParams }: { searchParams: Promise<{ client?: string; erreur?: string; avis?: string }> }) {
   const u = await exigerDroit("allotissement");
   const sp = await searchParams;
-  const l = await lireLocal();
-  const [clients, etat, visibles] = await Promise.all([clientsAllot(l), etatAllot(), idsClientsVisibles(u)]);
+  const l = await lireLocal(await cuisineAllot(u));
+  const [clients, etat, visibles] = await Promise.all([clientsAllot(l), etatAllot(l.cuisineId), idsClientsVisibles(u)]);
   const miens = clients.filter((c) => !visibles || visibles.has(c.allot.id));
   const sansPlace = miens.filter((c) => !etat.places.has(c.allot.id));
   const avecPlace = miens.filter((c) => etat.places.has(c.allot.id));
   const id = Number(sp.client) || 0;
-  const r = id && miens.some((c) => c.allot.id === id) ? await propositionPour(id) : null;
+  const r = id && miens.some((c) => c.allot.id === id) ? await propositionPour(l.cuisineId, id) : null;
   const p = r?.proposition;
   const ia = iaConfiguree();
 

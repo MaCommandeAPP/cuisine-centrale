@@ -1,5 +1,8 @@
 // Allotissement : lecture et enregistrement en base (le calcul lui-même est dans allotissement-calcul.ts).
+import { cookies } from "next/headers";
 import { db } from "./db";
+import { cuisinesVisibles } from "./contexte";
+import type { UtilisateurConnecte } from "./auth";
 import { ajouterJours, versDate, aujourdhuiISO } from "./dates";
 import {
   implanterEtageres, repartir, caissesPour, proposerPlacement, OUVERTURES,
@@ -16,8 +19,25 @@ export const TYPES_NC: Record<string, string> = {
   AUTRE: "Autre",
 };
 
-export async function lireLocal() {
-  return db.allotLocal.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
+/** Cuisine centrale à laquelle s'appliquent l'allotissement (null : cuisine par défaut, sans code de gestion). */
+export type CuisineAllot = number | null;
+
+/** Cuisines centrales dont la personne peut voir l'allotissement (avec code et nom), et celle choisie. */
+export async function cuisinesAllot(u: UtilisateurConnecte) {
+  const ids = await cuisinesVisibles(u);
+  const liste = ids && !ids.length ? [] : await db.siteGestion.findMany({
+    where: { accesCuisineCentrale: true, ...(ids ? { id: { in: ids } } : { actif: true }) }, orderBy: { code: "asc" }, select: { id: true, code: true, nom: true },
+  });
+  const voulu = Number((await cookies()).get("allotCuisine")?.value);
+  const choisie: CuisineAllot = liste.find((c) => c.id === voulu)?.id ?? liste[0]?.id ?? null;
+  return { liste, choisie };
+}
+export const cuisineAllot = async (u: UtilisateurConnecte): Promise<CuisineAllot> => (await cuisinesAllot(u)).choisie;
+
+/** Local d'allotissement de la cuisine (créé avec les valeurs par défaut au premier accès). */
+export async function lireLocal(cuisine: CuisineAllot) {
+  const l = await db.allotLocal.findFirst({ where: { cuisineId: cuisine } });
+  return l ?? db.allotLocal.create({ data: { cuisineId: cuisine } });
 }
 export type LocalAllot = Awaited<ReturnType<typeof lireLocal>>;
 
@@ -42,9 +62,9 @@ const enMinutes = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 
 export const heureChargement = (t: { heureChargement: string | null; heureDepart: string }) => t.heureChargement ?? hm(enMinutes(t.heureDepart) - 30);
 
 /** Convives moyens par livraison sur 4 semaines (quand l'agrément n'est pas saisi). */
-async function convivesMoyens(): Promise<Map<number, number>> {
+async function convivesMoyens(cuisine: CuisineAllot): Promise<Map<number, number>> {
   const depuis = ajouterJours(versDate(aujourdhuiISO()), -28);
-  const cmds = await db.commande.findMany({ where: { date: { gte: depuis } }, select: { etablissementId: true, date: true, repas: true, lignes: { select: { quantite: true } } } });
+  const cmds = await db.commande.findMany({ where: { date: { gte: depuis }, etablissement: { cuisineId: cuisine } }, select: { etablissementId: true, date: true, repas: true, lignes: { select: { quantite: true } } } });
   const tot = new Map<number, { s: number; n: number }>();
   for (const c of cmds) {
     const q = c.lignes.reduce((s, l) => s + l.quantite, 0);
@@ -56,11 +76,11 @@ async function convivesMoyens(): Promise<Map<number, number>> {
   return new Map([...tot].map(([id, t]) => [id, Math.round(t.s / t.n / 4)]));
 }
 
-/** Clients actifs avec leur taille en caisses. */
+/** Clients actifs livrés par la cuisine du local, avec leur taille en caisses. */
 export async function clientsAllot(l: LocalAllot) {
   const [etabs, moyens] = await Promise.all([
-    db.etablissement.findMany({ where: { actif: true }, orderBy: { nom: "asc" }, include: { tournee: true } }),
-    convivesMoyens(),
+    db.etablissement.findMany({ where: { actif: true, cuisineId: l.cuisineId }, orderBy: { nom: "asc" }, include: { tournee: true } }),
+    convivesMoyens(l.cuisineId),
   ]);
   return etabs.map((e) => {
     const convives = e.berceaux ?? moyens.get(e.id) ?? 0;
@@ -71,16 +91,16 @@ export async function clientsAllot(l: LocalAllot) {
   });
 }
 
-export async function tourneesAllot(): Promise<(TourneeAllot & { couleur: string; heureDepart: string; saisie: boolean })[]> {
-  const ts = await db.tournee.findMany({ where: { actif: true }, orderBy: { nom: "asc" } });
+export async function tourneesAllot(cuisine: CuisineAllot): Promise<(TourneeAllot & { couleur: string; heureDepart: string; saisie: boolean })[]> {
+  const ts = await db.tournee.findMany({ where: { actif: true, cuisineId: cuisine }, orderBy: { nom: "asc" } });
   return ts.map((t) => ({ id: t.id, nom: t.nom, couleur: t.couleur, heureDepart: t.heureDepart, heureArrivee: heureChargement(t), saisie: !!t.heureChargement }));
 }
 
 /** État enregistré : étagères (avec id) et places par client. */
-export async function etatAllot() {
+export async function etatAllot(cuisine: CuisineAllot) {
   const [etageres, places] = await Promise.all([
-    db.allotEtagere.findMany({ orderBy: { numero: "asc" } }),
-    db.allotEmplacement.findMany({ include: { etagere: true } }),
+    db.allotEtagere.findMany({ where: { cuisineId: cuisine }, orderBy: { numero: "asc" } }),
+    db.allotEmplacement.findMany({ where: { etagere: { cuisineId: cuisine } }, include: { etagere: true } }),
   ]);
   const plans: (EtagerePlan & { id: number; tourneeId: number | null })[] = etageres.map((e) => ({ ...e, orientation: e.orientation as "H" | "V", face: e.face as EtagerePlan["face"] }));
   const map = new Map<number, Place>(places.map((p) => [p.etablissementId, { etagere: p.etagere.numero, cellules: p.cellules as Cellule[] }]));
@@ -90,51 +110,50 @@ export async function etatAllot() {
 }
 
 /** Enregistre les places (et renumérote les clients : étagère, niveau, position). */
-export async function enregistrerPlaces(places: Map<number, Place>, caisses: Map<number, number>, zones?: Map<number, number[]>) {
-  const etageres = await db.allotEtagere.findMany();
+export async function enregistrerPlaces(cuisine: CuisineAllot, places: Map<number, Place>, caisses: Map<number, number>, zones?: Map<number, number[]>) {
+  const etageres = await db.allotEtagere.findMany({ where: { cuisineId: cuisine } });
   const idDe = new Map(etageres.map((e) => [e.numero, e.id]));
   const tri = [...places.entries()].sort(([, a], [, b]) => a.etagere - b.etagere || Math.min(...a.cellules.map((c) => c.niveau)) - Math.min(...b.cellules.map((c) => c.niveau)) || a.cellules[0].debut - b.cellules[0].debut);
   await db.$transaction([
-    db.allotEmplacement.deleteMany({}),
+    db.allotEmplacement.deleteMany({ where: { OR: [{ etagere: { cuisineId: cuisine } }, { etablissementId: { in: [...places.keys()] } }] } }),
     ...tri.map(([etablissementId, p], i) => db.allotEmplacement.create({
       data: { etablissementId, etagereId: idDe.get(p.etagere)!, numero: i + 1, niveau: Math.min(...p.cellules.map((c) => c.niveau)), cellules: p.cellules, caisses: caisses.get(etablissementId) ?? p.cellules.reduce((s, c) => s + c.nb, 0) },
     })),
-    ...(zones ? [db.allotEtagere.updateMany({ data: { tourneeId: null } }), ...[...zones].map(([t, nums]) => db.allotEtagere.updateMany({ where: { numero: { in: nums } }, data: { tourneeId: t } }))] : []),
+    ...(zones ? [db.allotEtagere.updateMany({ where: { cuisineId: cuisine }, data: { tourneeId: null } }), ...[...zones].map(([t, nums]) => db.allotEtagere.updateMany({ where: { cuisineId: cuisine, numero: { in: nums } }, data: { tourneeId: t } }))] : []),
   ]);
 }
 
 /** Recalcule la répartition de tous les clients sur les étagères existantes. */
-export async function recalculerRepartition() {
-  const l = await lireLocal();
-  const [{ etageres }, clients, tournees] = await Promise.all([etatAllot(), clientsAllot(l), tourneesAllot()]);
+export async function recalculerRepartition(cuisine: CuisineAllot) {
+  const l = await lireLocal(cuisine);
+  const [{ etageres }, clients, tournees] = await Promise.all([etatAllot(cuisine), clientsAllot(l), tourneesAllot(cuisine)]);
   const r = repartir(etageres, clients.map((c) => c.allot), tournees, l.parTournee);
-  await enregistrerPlaces(r.places, new Map(clients.map((c) => [c.allot.id, c.allot.caisses])), r.zones);
-  await db.allotLocal.update({ where: { id: 1 }, data: { calculeLe: new Date() } });
+  await enregistrerPlaces(cuisine, r.places, new Map(clients.map((c) => [c.allot.id, c.allot.caisses])), r.zones);
+  await db.allotLocal.update({ where: { id: l.id }, data: { calculeLe: new Date() } });
   return r;
 }
 
 /** Recalcule l'implantation des étagères dans le local, puis la répartition. */
-export async function recalculerImplantation() {
-  const l = await lireLocal();
+export async function recalculerImplantation(cuisine: CuisineAllot) {
+  const l = await lireLocal(cuisine);
   const { etageres, alertes } = implanterEtageres(configDe(l));
   await db.$transaction([
-    db.allotEmplacement.deleteMany({}),
-    db.allotEtagere.deleteMany({}),
-    db.allotEtagere.createMany({ data: etageres.map((e) => ({ ...e })) }),
-    db.allotLocal.update({ where: { id: 1 }, data: { alertes } }),
+    db.allotEtagere.deleteMany({ where: { cuisineId: cuisine } }), // les places suivent (cascade)
+    db.allotEtagere.createMany({ data: etageres.map((e) => ({ ...e, cuisineId: cuisine })) }),
+    db.allotLocal.update({ where: { id: l.id }, data: { alertes } }),
   ]);
-  return recalculerRepartition();
+  return recalculerRepartition(cuisine);
 }
 
 /** NC au chargement non soldées par client. */
-export async function ncOuvertes(): Promise<Map<number, number>> {
-  const g = await db.allotNonConformite.groupBy({ by: ["etablissementId"], where: { soldeeLe: null }, _count: { _all: true } });
+export async function ncOuvertes(cuisine: CuisineAllot): Promise<Map<number, number>> {
+  const g = await db.allotNonConformite.groupBy({ by: ["etablissementId"], where: { soldeeLe: null, etablissement: { cuisineId: cuisine } }, _count: { _all: true } });
   return new Map(g.map((x) => [x.etablissementId, x._count._all]));
 }
 
 /** Clients à contrôler en fin d'allotissement : en rouge (seuil de NC atteint) ou cochés « à recontrôler ». */
 export async function clientsAControler(l: LocalAllot) {
-  const [nc, coches] = await Promise.all([ncOuvertes(), l.controleClients ? db.etablissement.findMany({ where: { actif: true, allotRecontrole: true }, select: { id: true } }) : []]);
+  const [nc, coches] = await Promise.all([ncOuvertes(l.cuisineId), l.controleClients ? db.etablissement.findMany({ where: { actif: true, allotRecontrole: true, cuisineId: l.cuisineId }, select: { id: true } }) : []]);
   const rouges = new Set([...nc].filter(([, n]) => n >= l.seuilNc).map(([id]) => id));
   return { nc, rouges, coches: new Set(coches.map((c) => c.id)) };
 }
@@ -142,9 +161,9 @@ export async function clientsAControler(l: LocalAllot) {
 export const libellePlaceCourte = (etagere: number, niveau: number) => `E${etagere} · N${niveau}`;
 
 /** Proposition de placement d'un client (nouvelle ouverture), recalculée côté serveur. */
-export async function propositionPour(clientId: number) {
-  const l = await lireLocal();
-  const [etat, clients, tournees] = await Promise.all([etatAllot(), clientsAllot(l), tourneesAllot()]);
+export async function propositionPour(cuisine: CuisineAllot, clientId: number) {
+  const l = await lireLocal(cuisine);
+  const [etat, clients, tournees] = await Promise.all([etatAllot(cuisine), clientsAllot(l), tourneesAllot(cuisine)]);
   const nouveau = clients.find((c) => c.allot.id === clientId);
   if (!nouveau) return null;
   const p = proposerPlacement(etat.etageres, etat.places, clients.map((c) => c.allot), nouveau.allot, etat.zones, tournees, l.parTournee);

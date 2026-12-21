@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { exigerDroit } from "@/lib/auth";
-import { lireLocal, ouverturesDe } from "@/lib/allotissement";
+import { lireLocal, cuisineAllot, ouverturesDe } from "@/lib/allotissement";
 import { OUVERTURES, MURS } from "@/lib/allotissement-calcul";
 import { enregistrerLocal } from "@/lib/actions-allotissement";
 
@@ -9,9 +9,9 @@ export const dynamic = "force-dynamic";
 const LIGNES_OUVERTURES = 8;
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string }> }) {
-  await exigerDroit("allotissement");
+  const u = await exigerDroit("allotissement");
   const sp = await searchParams;
-  const l = await lireLocal();
+  const l = await lireLocal(await cuisineAllot(u));
   const ouv = ouverturesDe(l);
   const lignes = Array.from({ length: Math.max(LIGNES_OUVERTURES, ouv.length + 2) }, (_, i) => ouv[i] ?? null);
   const v = (n: number) => String(n).replace(".", ",");

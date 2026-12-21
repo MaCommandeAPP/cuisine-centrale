@@ -1,13 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { exigerDroit, exigerRole, peut } from "./auth";
 import { idsClientsVisibles } from "./contexte";
 import { versDate, aujourdhuiISO } from "./dates";
 import { OUVERTURES, type Ouverture, type Place } from "./allotissement-calcul";
-import { lireLocal, propositionPour, enregistrerPlaces, recalculerImplantation, recalculerRepartition, TYPES_NC } from "./allotissement";
+import { lireLocal, cuisineAllot, cuisinesAllot, propositionPour, enregistrerPlaces, recalculerImplantation, recalculerRepartition, TYPES_NC } from "./allotissement";
 import { avisIAPlacement } from "./ia-allotissement";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -20,12 +21,25 @@ function rafraichir() {
   revalidatePath("/chauffeur", "layout");
 }
 
-/** Local, étagères et recalculs : communs à la cuisine centrale, comme les tournées et les véhicules. */
-const exigerGlobal = () => exigerDroit("allotissement");
+/** Local, étagères et recalculs : propres à chaque cuisine centrale, comme les tournées et les véhicules. */
+async function exigerGlobal() {
+  const u = await exigerDroit("allotissement");
+  return { u, cuisine: await cuisineAllot(u) };
+}
+
+/** Choix de la cuisine centrale dont on gère l'allotissement (quand on en voit plusieurs). */
+export async function choisirCuisineAllot(f: FormData) {
+  const u = await exigerDroit("allotissement");
+  const id = Number(txt(f, "cuisineId"));
+  const { liste } = await cuisinesAllot(u);
+  if (liste.some((c) => c.id === id)) (await cookies()).set("allotCuisine", String(id), { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 30 });
+  const retour = txt(f, "retour");
+  redirect(retour.startsWith("/allotissement") ? retour : "/allotissement");
+}
 
 export async function enregistrerLocal(f: FormData) {
   const retour = "/allotissement/local";
-  await exigerGlobal();
+  const { cuisine } = await exigerGlobal();
   const ouvertures: Ouverture[] = [];
   for (let i = 0; i < 10; i++) {
     const type = txt(f, `o_type_${i}`), mur = txt(f, `o_mur_${i}`);
@@ -47,19 +61,19 @@ export async function enregistrerLocal(f: FormData) {
     const mur = o.mur === "N" || o.mur === "S" ? data.longueur : data.largeur;
     if (o.position + o.largeur > mur + 0.01) err(retour, `L'ouverture « ${OUVERTURES[o.type].libelle} » dépasse du mur (${mur} m).`);
   }
-  const avant = await lireLocal();
-  await db.allotLocal.update({ where: { id: 1 }, data });
+  const avant = await lireLocal(cuisine);
+  await db.allotLocal.update({ where: { id: avant.id }, data });
   const geometrie = ["longueur", "largeur", "etagereLongueur", "etagereProfondeur", "etagereNiveaux", "largeurAllee", "caisseLongueur"] as const;
-  const change = geometrie.some((k) => avant[k] !== data[k]) || JSON.stringify(avant.ouvertures) !== JSON.stringify(ouvertures) || !(await db.allotEtagere.count());
-  if (change) await recalculerImplantation();
-  else if (avant.parTournee !== data.parTournee || avant.couvertsParCaisse !== data.couvertsParCaisse) await recalculerRepartition();
+  const change = geometrie.some((k) => avant[k] !== data[k]) || JSON.stringify(avant.ouvertures) !== JSON.stringify(ouvertures) || !(await db.allotEtagere.count({ where: { cuisineId: cuisine } }));
+  if (change) await recalculerImplantation(cuisine);
+  else if (avant.parTournee !== data.parTournee || avant.couvertsParCaisse !== data.couvertsParCaisse) await recalculerRepartition(cuisine);
   rafraichir();
   redirect(change ? "/allotissement?ok=implantation" : `${retour}?ok=1`);
 }
 
 export async function recalculerTout(f: FormData) {
-  await exigerGlobal();
-  if (txt(f, "etageres") === "1") await recalculerImplantation(); else await recalculerRepartition();
+  const { cuisine } = await exigerGlobal();
+  if (txt(f, "etageres") === "1") await recalculerImplantation(cuisine); else await recalculerRepartition(cuisine);
   rafraichir();
   redirect("/allotissement?ok=repartition");
 }
@@ -79,10 +93,10 @@ export async function enregistrerClientsAllot(f: FormData) {
 }
 
 export async function enregistrerHeuresChargement(f: FormData) {
-  await exigerGlobal();
-  const ts = await db.tournee.findMany({ where: { actif: true }, select: { id: true } });
+  const { cuisine } = await exigerGlobal();
+  const ts = await db.tournee.findMany({ where: { actif: true, cuisineId: cuisine }, select: { id: true } });
   await db.$transaction(ts.map((t) => db.tournee.update({ where: { id: t.id }, data: { heureChargement: heure(txt(f, `heure_${t.id}`)) } })));
-  if (f.get("recalculer") === "on") await recalculerRepartition();
+  if (f.get("recalculer") === "on") await recalculerRepartition(cuisine);
   rafraichir();
   redirect("/allotissement/tournees?ok=1");
 }
@@ -93,7 +107,7 @@ export async function appliquerPlacement(f: FormData) {
   const id = Number(txt(f, "clientId"));
   const visibles = await idsClientsVisibles(u);
   if (visibles && !visibles.has(id)) err(retour, "Client introuvable.");
-  const r = await propositionPour(id);
+  const r = await propositionPour(await cuisineAllot(u), id);
   if (!r) err(retour, "Client introuvable.");
   const { proposition: p, clients, etat } = r!;
   if (p.type === "IMPOSSIBLE" || !p.place) err(`${retour}?client=${id}`, "Pas de place disponible : ajoutez des étagères.");
@@ -101,7 +115,7 @@ export async function appliquerPlacement(f: FormData) {
   places.delete(id);
   for (const d of p.deplacements) places.set(d.clientId, d.vers);
   places.set(id, p.place!);
-  await enregistrerPlaces(places, new Map(clients.map((c) => [c.allot.id, c.allot.caisses])));
+  await enregistrerPlaces(r!.local.cuisineId, places, new Map(clients.map((c) => [c.allot.id, c.allot.caisses])));
   rafraichir();
   redirect(`/allotissement?ok=place&client=${id}`);
 }
@@ -112,7 +126,7 @@ export async function demanderAvisIA(f: FormData) {
   const u = await exigerDroit("allotissement");
   const visibles = await idsClientsVisibles(u);
   if (visibles && !visibles.has(id)) err("/allotissement/ouverture", "Client introuvable.");
-  const r = await propositionPour(id);
+  const r = await propositionPour(await cuisineAllot(u), id);
   if (!r) err("/allotissement/ouverture", "Client introuvable.");
   let avis: string;
   try {
@@ -138,7 +152,8 @@ export async function signalerNcChargement(f: FormData) {
   await db.allotNonConformite.create({
     data: { etablissementId, date: tj.date, tourneeJourId: tj.id, chauffeurId: tj.chauffeurId, type, commentaire: txt(f, "commentaire") || null, declarePar: u.nom },
   });
-  const l = await lireLocal();
+  const etab = await db.etablissement.findUnique({ where: { id: etablissementId }, select: { cuisineId: true } });
+  const l = await lireLocal(etab?.cuisineId ?? null);
   const n = await db.allotNonConformite.count({ where: { etablissementId, soldeeLe: null } });
   rafraichir();
   redirect(`${retour}?nc=${n >= l.seuilNc ? "rouge" : "1"}#chargement`);

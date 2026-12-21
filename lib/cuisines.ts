@@ -12,6 +12,9 @@ export async function rattacherCuisineUnique(db: PrismaClient): Promise<number |
     db.vehicule.updateMany({ where: { cuisineId: null }, data: { cuisineId: id } }),
     db.chauffeur.updateMany({ where: { cuisineId: null }, data: { cuisineId: id } }),
     db.commandeFournisseur.updateMany({ where: { siteId: null, cuisineId: null }, data: { cuisineId: id } }),
+    // Allotissement : le local de la cuisine par défaut devient celui du code (s'il n'en a pas encore)
+    db.$executeRaw`UPDATE "AllotEtagere" SET "cuisineId" = ${id} WHERE "cuisineId" IS NULL AND NOT EXISTS (SELECT 1 FROM "AllotLocal" WHERE "cuisineId" = ${id})`,
+    db.$executeRaw`UPDATE "AllotLocal" SET "cuisineId" = ${id} WHERE "cuisineId" IS NULL AND NOT EXISTS (SELECT 1 FROM "AllotLocal" WHERE "cuisineId" = ${id})`,
     // Stock et HACCP : l'espace "cuisine" devient celui du code (sans écraser ce qui existe déjà pour ce code)
     db.$executeRaw`UPDATE "StockProduit" s SET "espace" = ${espace} WHERE s."espace" = 'cuisine' AND NOT EXISTS (SELECT 1 FROM "StockProduit" t WHERE t."espace" = ${espace} AND t."produitId" = s."produitId")`,
     db.$executeRaw`UPDATE "HaccpParametres" SET "espace" = ${espace} WHERE "espace" = 'cuisine' AND NOT EXISTS (SELECT 1 FROM "HaccpParametres" h WHERE h."espace" = ${espace})`,

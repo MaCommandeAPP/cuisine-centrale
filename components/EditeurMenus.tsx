@@ -4,7 +4,7 @@ import type { UtilisateurConnecte } from "@/lib/auth";
 import { ajouterPlatMenu, retirerPlatMenu, publierMenu, dupliquerSemaine, enregistrerCarte, supprimerCarte, creerMenusParConvive, reprendreReference } from "@/lib/actions";
 import { cartesAccessibles, droitsMenus, peutComposer } from "@/lib/menus";
 import { aujourdhuiISO, versDate, versISO, lundiDe, ajouterJours, formatDate } from "@/lib/dates";
-import { COMPOSANTES } from "@/lib/constantes";
+import { COMPOSANTES, OPTIONS_MENU, convientOption } from "@/lib/constantes";
 import { COMPOSANTES_PARTAGEES } from "@/lib/grammage-partage";
 
 /** Éditeur des menus : onglet par menu (Menu principal, Menu EHPAD…), semaine par semaine. */
@@ -165,8 +165,8 @@ export default async function EditeurMenus({ u, base, carte: carteDemandee, sema
               <div className="semaine">
                 {jours.map((d) => {
                   const m = menus.find((x) => versISO(x.date) === versISO(d) && x.repas === repas);
-                  const plats = [...(m?.plats ?? [])].sort((a, b) => ordre(a.composante) - ordre(b.composante));
-                  const nb = (c: string) => plats.filter((p) => p.composante === c).length;
+                  const plats = [...(m?.plats ?? [])].sort((a, b) => ordre(a.composante) - ordre(b.composante) || (a.option ?? "").localeCompare(b.option ?? ""));
+                  const nb = (c: string) => plats.filter((p) => p.composante === c && !p.option).length;
                   const part = (c: string) => (COMPOSANTES_PARTAGEES.includes(c) && nb(c) > 1 ? 1 / nb(c) : 1);
                   const caches = (
                     <><input type="hidden" name="date" value={versISO(d)} /><input type="hidden" name="repas" value={repas} /><input type="hidden" name="carteId" value={carte.id} /><input type="hidden" name="retour" value={retour} /></>
@@ -179,13 +179,17 @@ export default async function EditeurMenus({ u, base, carte: carteDemandee, sema
                         composer ? (
                         <form key={p.id} action={retirerPlatMenu} className="plat-menu">
                           <input type="hidden" name="platId" value={p.id} /><input type="hidden" name="retour" value={retour} />
-                          <span><span className="comp">{p.composante}</span>{p.recette.nom}{portion(p.recette, part(p.composante))}</span>
+                          <span><span className="comp">{p.composante}{p.option && <> · <span className="option-regime">option {p.option.toLowerCase()}</span></>}</span>{p.recette.nom}{portion(p.recette, part(p.composante))}{p.option && !convientOption(p.recette.regimes, p.option) && <small className="erreur-texte" title="La fiche recette n'indique pas ce régime"> ⚠ fiche non marquée {p.option.toLowerCase()}</small>}</span>
                           <button className="danger" title="Retirer">×</button>
                         </form>
-                        ) : <div key={p.id} className="plat-menu"><span><span className="comp">{p.composante}</span>{p.recette.nom}{portion(p.recette, part(p.composante))}</span></div>
+                        ) : <div key={p.id} className="plat-menu"><span><span className="comp">{p.composante}{p.option && <> · <span className="option-regime">option {p.option.toLowerCase()}</span></>}</span>{p.recette.nom}{portion(p.recette, part(p.composante))}{p.option && !convientOption(p.recette.regimes, p.option) && <small className="erreur-texte" title="La fiche recette n'indique pas ce régime"> ⚠ fiche non marquée {p.option.toLowerCase()}</small>}</span></div>
                       ))}
                       {composer && <form action={ajouterPlatMenu} style={{ marginTop: 6 }}>
                         {caches}
+                        <select name="option" defaultValue="" title="Plat pour tous, ou option de régime" style={{ width: "100%", fontSize: 12, padding: "4px 6px", marginBottom: 4 }}>
+                          <option value="">Pour tous</option>
+                          {OPTIONS_MENU.map((o) => <option key={o} value={o}>Option {o.toLowerCase()}</option>)}
+                        </select>
                         <input name="recetteNom" list="recettes-menu" required placeholder="🔍 Plat…" title="Tapez quelques lettres du plat" autoComplete="off" style={{ width: "100%", fontSize: 12.5, padding: "6px 8px" }} />
                         <button className="second petit-bouton" style={{ marginTop: 6 }}>Ajouter</button>
                       </form>}

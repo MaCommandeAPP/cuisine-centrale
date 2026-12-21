@@ -1133,3 +1133,8 @@ body.avec-barre:has(.onglets-travail) main { padding-top: calc(var(--hauteur-bar
 .attribution-modeles a.actif { background: var(--fond); font-weight: 600; }
 .attribution-dossier { margin: 10px 0 2px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--texte-3); }
 @media (max-width: 960px) { .attribution { grid-template-columns: 1fr; } .attribution-modeles { position: static; max-height: none; } }
+
+/* Options de régime dans les menus */
+.option-regime { color: #6d28d9; font-weight: 600; }
+.erreur-texte { color: #b42318; display: block; }
+.fm-option { font-style: italic; color: #6d28d9; }

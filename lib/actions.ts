@@ -1,6 +1,6 @@
 "use server";
 
-import { LIBELLE_STATUT } from "./constantes";
+import { LIBELLE_STATUT, OPTIONS_MENU } from "./constantes";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
@@ -223,9 +223,11 @@ export async function ajouterPlatMenu(f: FormData) {
     ? await db.recette.findUnique({ where: { id: num(f, "recetteId") } })
     : nom ? await db.recette.findFirst({ where: { actif: true, nom: { equals: nom, mode: "insensitive" } } }) ?? await db.recette.findFirst({ where: { actif: true, nom: { contains: nom, mode: "insensitive" } }, orderBy: { nom: "asc" } }) : null;
   if (!recette) redirect(`${retourMenus(f).split("?")[0]}?carte=${num(f, "carteId")}&semaine=${txt(f, "date")}&erreur=${encodeURIComponent(`Aucune fiche recette ne correspond à « ${nom} ».`)}`);
+  // Option de régime (Sans porc, Sans viande…) : plat de remplacement pour les convives concernés
+  const option = OPTIONS_MENU.includes(txt(f, "option")) ? txt(f, "option") : null;
   await db.platMenu.upsert({
     where: { menuId_recetteId: { menuId: menu.id, recetteId: recette.id } },
-    create: { menuId: menu.id, recetteId: recette.id, composante: recette.composante }, update: {},
+    create: { menuId: menu.id, recetteId: recette.id, composante: recette.composante, option }, update: { option },
   });
   revaliderMenus(f);
 }
@@ -254,7 +256,7 @@ export async function dupliquerSemaine(f: FormData) {
     for (const p of m.plats) {
       await db.platMenu.upsert({
         where: { menuId_recetteId: { menuId: nouveau.id, recetteId: p.recetteId } },
-        create: { menuId: nouveau.id, recetteId: p.recetteId, composante: p.composante, ordre: p.ordre }, update: {},
+        create: { menuId: nouveau.id, recetteId: p.recetteId, composante: p.composante, ordre: p.ordre, option: p.option }, update: {},
       });
     }
   }
@@ -310,7 +312,7 @@ export async function reprendreReference(f: FormData) {
   for (const m of menus) {
     if (!m.plats.length) continue;
     const cible = await db.menu.upsert({ where: { carteId_date_repas: { carteId, date: m.date, repas: m.repas } }, create: { carteId, date: m.date, repas: m.repas }, update: {} });
-    const r = await db.platMenu.createMany({ data: m.plats.map((p) => ({ menuId: cible.id, recetteId: p.recetteId, composante: p.composante, ordre: p.ordre })), skipDuplicates: true });
+    const r = await db.platMenu.createMany({ data: m.plats.map((p) => ({ menuId: cible.id, recetteId: p.recetteId, composante: p.composante, ordre: p.ordre, option: p.option })), skipDuplicates: true });
     plats += r.count;
   }
   revalidatePath(retour);
@@ -375,7 +377,9 @@ export async function enregistrerCommande(f: FormData) {
   const menu = await db.menu.findUnique({ where: { carteId_date_repas: { carteId: await carteIdEtablissement(etab), date, repas } }, include: { plats: true } });
   const parComposante = new Map<string, Set<number>>();
   for (const l of lignes) {
-    const comp = menu?.plats.find((p) => p.recetteId === l.recetteId)?.composante ?? "?";
+    const plat = menu?.plats.find((p) => p.recetteId === l.recetteId);
+    if (plat?.option) continue; // les options de régime ne comptent pas dans les plats au choix
+    const comp = plat?.composante ?? "?";
     parComposante.set(comp, (parComposante.get(comp) ?? new Set()).add(l.recetteId));
   }
   for (const [comp, s] of parComposante) {
@@ -391,7 +395,7 @@ export async function enregistrerCommande(f: FormData) {
   });
   await db.$transaction([
     db.ligneCommande.deleteMany({ where: { commandeId: commande.id } }),
-    db.ligneCommande.createMany({ data: lignes.map((l) => ({ ...l, commandeId: commande.id })) }),
+    db.ligneCommande.createMany({ data: lignes.map((l) => ({ ...l, commandeId: commande.id, option: menu?.plats.find((p) => p.recetteId === l.recetteId)?.option ?? null })) }),
   ]);
   revalidatePath("/commandes");
   redirect(depuisCuisine ? `/commandes?date=${txt(f, "date")}` : `/client/${etablissementId}?ok=1`);

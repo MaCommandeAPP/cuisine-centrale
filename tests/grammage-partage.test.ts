@@ -24,3 +24,13 @@ test("deux plats au choix ne sont pas divisés", () => {
   assert.equal(p.get(1), 1);
   assert.equal(p.get(2), 1);
 });
+
+test("une option de régime ne compte pas comme garniture en plus et reçoit la même part", () => {
+  const p = partsDuGrammage([
+    { id: 1, recetteId: 20, typeConviveId: 1, texture: "Normale", recette: { composante: "Garniture" } },
+    { id: 2, recetteId: 21, typeConviveId: 1, texture: "Normale", recette: { composante: "Garniture" } },
+    { id: 3, recetteId: 22, typeConviveId: 1, texture: "Normale", option: "Sans gluten", recette: { composante: "Garniture" } },
+  ]);
+  assert.equal(p.get(1), 0.5);
+  assert.equal(p.get(3), 0.5);
+});

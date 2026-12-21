@@ -61,7 +61,7 @@ export async function utilisateurConnecte(): Promise<UtilisateurConnecte | null>
   if (!s || s.expireLe < new Date() || !s.utilisateur.actif) return null;
   const u = s.utilisateur;
   const vendus = await modulesVendus();
-  const droits = (u.role === "CUISINE" ? await droitsAvecCodes(u.id, u.droits) : u.droits).filter((d) => droitVendu(vendus, d));
+  const droits = (u.role === "CUISINE" || u.role === "DIRECTEUR" ? await droitsAvecCodes(u.id, u.droits, u.role === "DIRECTEUR") : u.droits).filter((d) => droitVendu(vendus, d));
   return { id: u.id, nom: u.nom, email: u.email, role: u.role, fonction: u.fonction, droits, vendus };
 }
 
@@ -71,9 +71,11 @@ export async function utilisateurConnecte(): Promise<UtilisateurConnecte | null>
  * et le HACCP de la cuisine si le code a le module HACCP) ; un autre code ouvre ses modules Fiches / Commandes fournisseurs / HACCP.
  * Si des droits cuisine sont cochés sur le compte, ce sont eux qui s'appliquent (ils limitent les modules des codes).
  */
-async function droitsAvecCodes(id: number, droits: string[]) {
+async function droitsAvecCodes(id: number, droits: string[], directeur = false) {
   // Des droits cuisine cochés limitent l'accès à ces seules parties (ex. chargé de clientèle : clients et production)
-  const sites = await db.siteGestion.findMany({ where: { actif: true, equipe: { some: { id } } }, select: { accesCuisineCentrale: true, modules: true } });
+  // Un directeur de secteur a aussi les codes de son secteur (ceux qu'il dirige)
+  const perimetre = directeur ? { OR: [{ equipe: { some: { id } } }, { directeurId: id }] } : { equipe: { some: { id } } };
+  const sites = await db.siteGestion.findMany({ where: { actif: true, ...perimetre }, select: { accesCuisineCentrale: true, modules: true } });
   if (aDroitCuisine(droits)) {
     // Le droit HACCP coché vise le HACCP de la cuisine centrale. Un compte dont aucun code n'est « cuisine centrale »
     // (ex. chef gérant d'un site) n'a que le HACCP de ses sites, pas celui de la cuisine.

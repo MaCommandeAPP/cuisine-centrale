@@ -86,12 +86,22 @@ export async function creerSiteGestion(_: ResultatCode, f: FormData): Promise<Re
   // Rattachement : le directeur crée pour son secteur ; l'administrateur peut choisir un directeur
   const directeurId = g.directeurId ?? (ent(f, "directeurId") || null);
   if (!modules.length && !accesCuisineCentrale) return { erreur: "Cochez au moins un module : c'est ce que le code de gestion ouvrira." };
-  await db.siteGestion.create({
+  // Module cuisine centrale : identité propre de la cuisine (étiquettes, estampille), demandée à la création
+  const agrement = accesCuisineCentrale ? opt(f, "numeroAgrement") : null;
+  if (accesCuisineCentrale && !agrement) return { erreur: "Indiquez le numéro d'agrément sanitaire de la cuisine centrale (il figure sur l'estampille des étiquettes)." };
+  const nouveau = await db.siteGestion.create({
     data: {
       code, nom, type, responsable: opt(f, "responsable"), convives, services, modules, accesCuisineCentrale, ...(directeurId ? { directeur: { connect: { id: directeurId } } } : {}),
       utilisateur: { create: { email: `${code.toLowerCase()}@code-gestion`, nom, role: "GESTION" as const, motDePasse: await hacherMotDePasse(motDePasse) } },
     },
   });
+  if (accesCuisineCentrale) {
+    const adresse = opt(f, "adresseCuisine");
+    const pos = adresse ? await geocoder(adresse).catch(() => null) : null;
+    await db.parametres.create({
+      data: { siteId: nouveau.id, nomCuisine: txt(f, "nomCuisine") || nom, numeroAgrement: agrement, adresse, telephone: opt(f, "telephoneCuisine"), latitude: pos?.lat ?? null, longitude: pos?.lon ?? null },
+    });
+  }
   // Premier code « cuisine centrale » : les données de la cuisine (tournées, stock, HACCP, clients) lui sont rattachées
   if (accesCuisineCentrale) await rattacherCuisineUnique(db);
   revaliderCodes();

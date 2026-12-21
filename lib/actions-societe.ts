@@ -32,7 +32,6 @@ export async function premiersPasEntreprise(f: FormData) {
     where: { id: 1 },
     data: {
       nomSociete: opt(f, "nomSociete"), adresse: opt(f, "adresse"), telephone: opt(f, "telephone"),
-      nomCuisine: txt(f, "nomCuisine") || "Cuisine centrale", numeroAgrement: opt(f, "numeroAgrement"),
     },
   });
   revalidatePath("/admin/premiers-pas");

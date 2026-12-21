@@ -65,6 +65,19 @@ export function FormNouveauCode({ types, convives, services, autorises, directeu
         {services.map((s) => <label key={s} className="coche"><input type="checkbox" name="services" value={s} defaultChecked={s === "Déjeuner"} /> {s}</label>)}
       </fieldset>
       <ChoixModules cuisine={cuisine} setCuisine={setCuisine} estCuisine={estCuisine} modules={MODULES_GESTION.map((m) => m.cle)} autorises={autorises} />
+      {(estCuisine || cuisine) && (!autorises || autorises.includes("cuisine")) && (
+        <fieldset className="coches" style={{ display: "grid", gap: 10 }}>
+          <legend>Cuisine centrale <span className="muted">(imprimé sur les étiquettes ; modifiable ensuite dans les Réglages du site)</span></legend>
+          <div className="ligne">
+            <label className="champ large">Nom de la cuisine<input name="nomCuisine" placeholder="le nom du site si vide" /></label>
+            <label className="champ">Numéro d&apos;agrément sanitaire<input name="numeroAgrement" required placeholder="FR 75.056.001 CE" /></label>
+          </div>
+          <div className="ligne">
+            <label className="champ large">Adresse de la cuisine<input name="adresseCuisine" placeholder="départ et retour des tournées" /></label>
+            <label className="champ">Téléphone<input name="telephoneCuisine" /></label>
+          </div>
+        </fieldset>
+      )}
       <div className="ligne">
         <label className="champ">Code de gestion<input name="code" placeholder="généré si vide" className="moyen" /></label>
         <label className="champ">Mot de passe<input name="motDePasse" placeholder="généré si vide" className="moyen" autoComplete="off" /></label>

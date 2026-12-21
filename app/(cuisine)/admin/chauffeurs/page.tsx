@@ -2,7 +2,7 @@ import ChoixCuisine from "@/components/ChoixCuisine";
 import { filtreCuisine } from "@/lib/contexte";
 import { exigerDroit } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { enregistrerChauffeur } from "@/lib/actions-livraisons";
+import { genererQrChauffeur, enregistrerChauffeur } from "@/lib/actions-livraisons";
 import Link from "next/link";
 import { formatDateHeure } from "@/lib/dates";
 
@@ -34,7 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       <p className="sous">Le plus simple : donnez à chaque chauffeur son QR code. Il le scanne avec l&apos;appareil photo de son téléphone et arrive directement sur ses tournées, sans mot de passe. Il peut aussi se connecter avec une adresse e-mail et un mot de passe.</p>
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
       {sp.ok && <div className="ok">Enregistré.</div>}
-      <form action={enregistrerChauffeur} className="carte ligne">{champs()}<ChoixCuisine u={u} /><button>Ajouter</button></form>
+      <form action={enregistrerChauffeur} className="carte ligne">{champs()}<ChoixCuisine u={u} /><label className="coche"><input type="checkbox" name="qr" defaultChecked /> Créer son QR code</label><button>Ajouter</button></form>
       {chauffeurs.map((c) => (
         <form key={c.id} action={enregistrerChauffeur} className={`carte ligne${c.actif ? "" : " inactif"}`}>
           {champs(c)}
@@ -43,7 +43,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             {c.utilisateur?.derniereConnexion && <> · vu le {formatDateHeure(c.utilisateur.derniereConnexion)}</>}
           </span>
           <button className="second">Enregistrer</button>
-          <Link className="bouton second" href={`/admin/chauffeurs/${c.id}/qr`}>QR code téléphone</Link>
+          {c.jetonAcces
+            ? <Link className="bouton second" href={`/admin/chauffeurs/${c.id}/qr`}>QR code téléphone</Link>
+            : <button formAction={genererQrChauffeur} className="second">Créer le QR code</button>}
         </form>
       ))}
     </>

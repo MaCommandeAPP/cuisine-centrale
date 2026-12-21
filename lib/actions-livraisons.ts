@@ -74,6 +74,7 @@ export async function enregistrerChauffeur(f: FormData) {
   if (mdp) { const pb = motDePasseValide(mdp); if (pb) err(retour, pb); }
   const existant = id ? await db.chauffeur.findUnique({ where: { id }, include: { utilisateur: true } }) : null;
   let utilisateurId = existant?.utilisateurId ?? null;
+  let nouveauQr: number | null = null;
   try {
     if (email) {
       if (utilisateurId) {
@@ -89,12 +90,18 @@ export async function enregistrerChauffeur(f: FormData) {
       await db.session.deleteMany({ where: { utilisateurId } });
     }
     if (id) await db.chauffeur.update({ where: { id }, data: { ...data, utilisateurId: email ? utilisateurId : existant?.utilisateurId ?? null } });
-    else await db.chauffeur.create({ data: { ...data, utilisateurId, cuisineId: await cuisinePourCreation(u, ent(f, "cuisineId")) } });
+    else {
+      // Création : le QR code du téléphone est créé tout de suite (case cochée par défaut), puis on l'affiche à imprimer
+      const qr = f.get("qr") === "on";
+      const c = await db.chauffeur.create({ data: { ...data, utilisateurId, cuisineId: await cuisinePourCreation(u, ent(f, "cuisineId")), ...(qr ? { jetonAcces: randomBytes(24).toString("base64url") } : {}) } });
+      if (qr) nouveauQr = c.id;
+    }
   } catch (e) {
     if ((e as { code?: string }).code === "P2002") err(retour, "Cette adresse e-mail est déjà utilisée par un autre compte.");
     throw e;
   }
   revalidatePath(retour);
+  if (nouveauQr) redirect(`/admin/chauffeurs/${nouveauQr}/qr?cree=1`);
   redirect(`${retour}?ok=1`);
 }
 
@@ -399,8 +406,9 @@ export async function appliquerProposition(f: FormData) {
 
 // ---------- Connexion des chauffeurs par QR code ----------
 export async function genererQrChauffeur(f: FormData) {
-  await exigerDroit("livraisons");
+  const u = await exigerDroit("livraisons");
   const id = ent(f, "id") ?? 0;
+  await exigerDeMaCuisine(u, "chauffeur", id, "/admin/chauffeurs");
   const c = await db.chauffeur.update({ where: { id }, data: { jetonAcces: randomBytes(24).toString("base64url") } });
   // Nouveau QR code (téléphone perdu, changement de chauffeur) : les sessions ouvertes sont fermées
   if (c.utilisateurId) await db.session.deleteMany({ where: { utilisateurId: c.utilisateurId } });

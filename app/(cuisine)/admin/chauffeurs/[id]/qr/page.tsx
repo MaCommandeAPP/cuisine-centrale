@@ -11,7 +11,7 @@ import BoutonImprimer from "@/components/BoutonImprimer";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cree?: string }> }) {
   const u = await exigerDroit("livraisons");
   const { id } = await params;
   const c = await db.chauffeur.findFirst({ where: { id: Number(id) || 0, ...(await filtreCuisine(u)) }, include: { vehicule: true } });
@@ -25,6 +25,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <div className="no-print">
         <Link href="/admin/chauffeurs">← Chauffeurs</Link>
         <h2>QR code de {c.nom}</h2>
+        {(await searchParams).cree && <div className="ok">Chauffeur créé avec son QR code : imprimez-le ou montrez-le-lui pour qu&apos;il le scanne.</div>}
         <p className="sous">Le chauffeur scanne ce QR code avec l&apos;appareil photo de son téléphone : il arrive directement sur ses tournées du jour, sans mot de passe. Ajoutez ensuite la page à l&apos;écran d&apos;accueil pour l&apos;ouvrir comme une application.</p>
         {app.locale && <div className="alerte">Le téléphone doit être connecté au même Wi-Fi que cet ordinateur. Adresse utilisée : <strong>{app.url}</strong>. Pour une adresse fixe ou un accès depuis l&apos;extérieur, renseignez « Adresse de l&apos;application pour les téléphones » dans <Link href="/admin/parametres">Paramètres</Link>.</div>}
       </div>

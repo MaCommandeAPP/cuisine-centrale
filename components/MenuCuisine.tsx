@@ -45,9 +45,11 @@ export default async function MenuCuisine({ u, profil }: { u: UtilisateurConnect
       {!peut(u, "production") && u.droits.includes("menus") && peut(u, "menus") && <LienMenu href="/admin/menus" icone="menus">Menus par convive</LienMenu>}
       {peut(u, "production") && (
       <GroupeMenu id="conditionnement" titre="Conditionnement" chemins={["/conditionnement"]}>
-        <LienMenu href="/conditionnement" icone="production" exact>Plan de conditionnement</LienMenu>
-        <LienMenu href="/conditionnement/regles" icone="analyse">Règles par grammage</LienMenu>
-        <LienMenu href="/conditionnement/formats" icone="parametres">Formats GN</LienMenu>
+        <LienMenu href="/conditionnement" icone="production" exact>Générer les conditionnements</LienMenu>
+        <LienMenu href="/conditionnement/contenants" icone="produits">Mes conditionnements</LienMenu>
+        <LienMenu href="/conditionnement/modeles" icone="recettes">Mes modèles</LienMenu>
+        <LienMenu href="/conditionnement/attribution" icone="cle">Attribution condi.</LienMenu>
+        <LienMenu href="/conditionnement/formats" icone="parametres">Formats GN et règles</LienMenu>
       </GroupeMenu>)}
       {peut(u, "livraisons") && (
       <GroupeMenu id="livraisons" titre="Livraisons" ouvertParDefaut chemins={["/livraisons", "/admin/tournees", "/admin/chauffeurs", "/admin/vehicules"]}>

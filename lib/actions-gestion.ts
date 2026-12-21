@@ -178,6 +178,7 @@ export async function enregistrerReglagesCuisine(f: FormData) {
     routage: txt(f, "routage") === "OSRM" ? "OSRM" : "ESTIMATION",
     eviterPeages: f.get("eviterPeages") === "on",
     joursLivraison: (() => { const j = f.getAll("joursLivraison").map(Number).filter((x) => x >= 0 && x <= 6); return j.length ? j : [0, 1, 2, 3, 4, 5, 6]; })(),
+    modeProduction: txt(f, "modeProduction") === "POIDS" ? "POIDS" : "CONDITIONNEMENT",
   };
   // Position de la cuisine (départ des tournées) : saisie, sinon calculée depuis l'adresse
   const avant = await db.parametres.findUnique({ where: { siteId } });

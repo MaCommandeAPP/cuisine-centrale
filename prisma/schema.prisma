@@ -158,26 +158,29 @@ model LigneCommandeFournisseur {
 
 // Fiche recette (fiche technique)
 model Recette {
-  id           Int                 @id @default(autoincrement())
-  nom          String
-  composante   String // Entrée, Plat, Garniture, Laitage, Dessert...
-  tauxPerte    Float               @default(0) // en %, appliqué au besoin brut
-  regimes      String[] // végétarien, sans porc...
-  textures     String[] // normal, haché, mixé
-  dlcJours     Int                 @default(3)
-  etapes       String?
-  cuisson      String?
-  version      Int                 @default(1)
-  actif        Boolean             @default(true)
-  creeLe       DateTime            @default(now())
-  majLe        DateTime            @updatedAt
-  ingredients  IngredientRecette[]
-  menus        PlatMenu[]
-  lignes       LigneCommande[]
-  generePar    String? // "IA" si la fiche a été rédigée par l'assistant
-  suggestions  Json? // fiches associées proposées par l'IA, pas encore créées : [{nom, composante, raison}]
-  liees        RecetteLiee[]       @relation("RecetteParent") // fiches associées (ex. sauce du plat)
-  utiliseeDans RecetteLiee[]       @relation("RecetteEnfant")
+  id            Int                 @id @default(autoincrement())
+  nom           String
+  composante    String // Entrée, Plat, Garniture, Laitage, Dessert...
+  tauxPerte     Float               @default(0) // en %, appliqué au besoin brut
+  regimes       String[] // végétarien, sans porc...
+  textures      String[] // normal, haché, mixé
+  dlcJours      Int                 @default(3)
+  etapes        String?
+  cuisson       String?
+  version       Int                 @default(1)
+  actif         Boolean             @default(true)
+  creeLe        DateTime            @default(now())
+  majLe         DateTime            @updatedAt
+  ingredients   IngredientRecette[]
+  menus         PlatMenu[]
+  lignes        LigneCommande[]
+  generePar     String? // "IA" si la fiche a été rédigée par l'assistant
+  suggestions   Json? // fiches associées proposées par l'IA, pas encore créées : [{nom, composante, raison}]
+  liees         RecetteLiee[]       @relation("RecetteParent") // fiches associées (ex. sauce du plat)
+  modeleCondiId Int? // modèle de conditionnement attribué (Attribution condi.)
+  modeleCondi   ModeleCondi?        @relation(fields: [modeleCondiId], references: [id], onDelete: SetNull)
+  atelier       String? // atelier de production : Atelier chaud, Atelier froid, Pâtisserie…
+  utiliseeDans  RecetteLiee[]       @relation("RecetteEnfant")
 }
 
 // Fiche associée : produite en même temps et dans les mêmes quantités que la fiche principale
@@ -466,6 +469,7 @@ model Parametres {
   eviterPeages         Boolean      @default(false) // choix par défaut de l'assistant de tournées
   adressePublique      String? // adresse de l'application vue depuis les téléphones (ex. http://192.168.1.20:3000)
   gln                  String? // identifiant GLN de la cuisine (émetteur des commandes EDI)
+  modeProduction       String       @default("CONDITIONNEMENT") // CONDITIONNEMENT (contenants calculés) ou POIDS (la cuisine choisit ses bacs)
   // Réglages de la société (ligne id = 1 seulement)
   nomSociete           String? // raison sociale de la société utilisatrice
   smtpUrl              String? // serveur d'envoi des e-mails de la société (sinon : aucun envoi)
@@ -1199,14 +1203,15 @@ model AllotControle {
 
 // Format GN (dimensions extérieures normalisées EN 631) et profondeurs utilisées par la cuisine
 model GnFormat {
-  id          Int       @id @default(autoincrement())
-  code        String    @unique // ex. « 1/9 »
+  id          Int         @id @default(autoincrement())
+  code        String      @unique // ex. « 1/9 »
   longueur    Int // mm
   largeur     Int // mm
-  profondeurs Int[]     @default([20, 40, 65, 100, 150, 200]) // mm
-  actif       Boolean   @default(true)
-  ordre       Int       @default(0)
+  profondeurs Int[]       @default([20, 40, 65, 100, 150, 200]) // mm
+  actif       Boolean     @default(true)
+  ordre       Int         @default(0)
   regles      GnRegle[]
+  contenants  Contenant[]
 }
 
 // Tranche de grammage d'une portion (fiche recette, selon le convive) → format GN, profondeur et portions par bac
@@ -1223,4 +1228,49 @@ model GnRegle {
   commentaire    String?
 
   @@index([composante])
+}
+
+// Mes conditionnements : contenants utilisés par la cuisine (bacs GN, barquettes, sachets…).
+// Un même bac peut exister en plusieurs variantes de remplissage (ex. « GN 1/2 » à 1 440 g et « GN 1/2. » à 1 920 g).
+model Contenant {
+  id           Int               @id @default(autoincrement())
+  groupe       String            @default("GN") // GN, Barquette, Sachet, Unité…
+  libelle      String            @unique
+  libelleSite  String? // nom affiché sur les fiches des sites
+  formatId     Int?
+  format       GnFormat?         @relation(fields: [formatId], references: [id], onDelete: SetNull)
+  profondeur   Int? // mm
+  consigne     Boolean           @default(false)
+  recyclable   Boolean           @default(false)
+  lavageClient Boolean           @default(false)
+  collectif    Boolean           @default(true) // sinon individuel
+  poidsVide    Float? // g
+  poidsMin     Float? // g de produit
+  poidsMax     Float? // g de produit : remplissage maximal
+  actif        Boolean           @default(true)
+  ordre        Int               @default(0)
+  modeles      ModeleContenant[]
+}
+
+// Mes modèles : façon de conditionner une famille de plats (dossier), avec les contenants permis
+model ModeleCondi {
+  id         Int               @id @default(autoincrement())
+  nom        String            @unique
+  dossier    String            @default("Plat") // dossier de classement (composante)
+  poidsMin   Float? // grammage d'une portion : bornes indicatives
+  poidsMax   Float?
+  melange    Boolean           @default(false) // les plats de ce modèle servis au même repas partagent les bacs (ex. légumes + féculents)
+  actif      Boolean           @default(true)
+  contenants ModeleContenant[]
+  recettes   Recette[]
+}
+
+model ModeleContenant {
+  modeleId    Int
+  modele      ModeleCondi @relation(fields: [modeleId], references: [id], onDelete: Cascade)
+  contenantId Int
+  contenant   Contenant   @relation(fields: [contenantId], references: [id], onDelete: Cascade)
+  ordre       Int         @default(0)
+
+  @@id([modeleId, contenantId])
 }

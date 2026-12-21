@@ -1107,3 +1107,29 @@ body.avec-barre:has(.onglets-travail) main { padding-top: calc(var(--hauteur-bar
 .onglet-travail button svg { width: 14px; height: 14px; }
 @media (max-width: 700px) { .onglets-travail { display: none; } body.avec-barre:has(.onglets-travail) main { padding-top: calc(var(--hauteur-barre) + 22px); } }
 @media print { .onglets-travail { display: none !important; } body.avec-barre:has(.onglets-travail) main { padding-top: 0; } }
+
+/* ===== Conditionnement : tableaux éditables, liste imprimable ===== */
+.tableau-condi td { padding: 4px 6px; vertical-align: middle; }
+.tableau-condi input:not([type=checkbox]), .tableau-condi select { width: 100%; min-width: 0; padding: 5px 7px; font-size: 13px; }
+.tableau-condi input.court { width: 80px; text-align: right; }
+.tableau-condi th.c, .tableau-condi td.c { text-align: center; }
+.tableau-condi tr.inactif td { opacity: .55; }
+.liste-condi { width: 100%; border-collapse: collapse; font-size: 13px; }
+.liste-condi th, .liste-condi td { border: 1px solid #b9bec7; padding: 5px 8px; }
+.liste-condi thead th { background: #eceef1; font-weight: 700; }
+.liste-condi .jour td { background: #f4f5f7; text-align: center; font-weight: 700; color: #4a5260; }
+.liste-condi .groupe td { font-weight: 700; padding-top: 8px; }
+.liste-condi .bac td:first-child { padding-left: 28px; }
+.liste-condi .rec td { font-size: 12px; }
+.liste-condi .rec td:first-child { padding-left: 52px; font-style: italic; }
+.liste-condi td.n, .liste-condi th.n { text-align: right; white-space: nowrap; }
+.liste-condi td.c, .liste-condi th.c { text-align: center; }
+.liste-condi .rec td.n { font-size: 11.5px; }
+.bac-vide { display: inline-block; min-width: 120px; border-bottom: 1px dotted #8a919c; height: 16px; }
+@media print { .liste-condi { font-size: 11px; } .liste-condi tr { break-inside: avoid; } }
+.attribution { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+.attribution-modeles { position: sticky; top: calc(var(--hauteur-barre) + var(--hauteur-onglets) + 12px); max-height: calc(100vh - 140px); overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.attribution-modeles a { padding: 5px 8px; border-radius: 4px; color: var(--texte); }
+.attribution-modeles a.actif { background: var(--fond); font-weight: 600; }
+.attribution-dossier { margin: 10px 0 2px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--texte-3); }
+@media (max-width: 960px) { .attribution { grid-template-columns: 1fr; } .attribution-modeles { position: static; max-height: none; } }

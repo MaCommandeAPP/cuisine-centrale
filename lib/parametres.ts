@@ -10,6 +10,8 @@ export const CHAMPS_CUISINE = [
   "nomCuisine", "adresse", "telephone", "numeroAgrement", "conservation", "mentionEtiquette", "gln",
   // Livraisons et tournées : propres à chaque cuisine centrale (réglées dans ses Réglages du site)
   "dureeMaxTournee", "portionsParConteneur", "vitesseMoyenne", "routage", "eviterPeages", "joursLivraison",
+  // Production au conditionnement ou au poids
+  "modeProduction",
 ] as const;
 /** Réglages de livraison à recopier dans une nouvelle cuisine (valeurs des réglages communs). */
 export async function livraisonsParDefaut() {

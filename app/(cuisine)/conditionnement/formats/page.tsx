@@ -20,7 +20,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
 
   return (
     <>
-      <Link href="/conditionnement" className="ec-retour">← Plan de conditionnement</Link>
+      <Link href="/conditionnement" className="ec-retour">← Générer les conditionnements</Link>
       <h2>Formats GN</h2>
       <p className="sous">Tous les bacs gastronormes (norme EN 631). Cochez ceux que la cuisine utilise et leurs profondeurs : ils sont proposés dans les règles par grammage. La contenance est une estimation du volume utile.</p>
       {sp.ok && <div className="ok">Formats enregistrés.</div>}

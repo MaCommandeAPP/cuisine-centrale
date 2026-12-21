@@ -89,6 +89,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <fieldset className="coches"><legend>Jours de livraison (la veille de la consommation)</legend>
             {[["1", "Lundi"], ["2", "Mardi"], ["3", "Mercredi"], ["4", "Jeudi"], ["5", "Vendredi"], ["6", "Samedi"], ["0", "Dimanche"]].map(([v, l]) => <label key={v} className="coche"><input type="checkbox" name="joursLivraison" value={v} defaultChecked={cc.joursLivraison.includes(Number(v))} disabled={!modifCuisine} /> {l}</label>)}
           </fieldset>
+          <h4 style={{ margin: "6px 0 0" }}>Production</h4>
+          <fieldset className="coches"><legend>Feuilles de production et de conditionnement</legend>
+            <label className="coche"><input type="radio" name="modeProduction" value="CONDITIONNEMENT" defaultChecked={cc.modeProduction !== "POIDS"} disabled={!modifCuisine} /> Au conditionnement : les bacs sont calculés d&apos;après le modèle de chaque fiche</label>
+            <label className="coche"><input type="radio" name="modeProduction" value="POIDS" defaultChecked={cc.modeProduction === "POIDS"} disabled={!modifCuisine} /> Au poids : poids par client, la cuisine choisit ses bacs (petites cuisines)</label>
+          </fieldset>
           {modifCuisine ? <button>Enregistrer la cuisine</button> : <p className="muted">Réglages réservés au droit Production.</p>}
         </form>
       )}

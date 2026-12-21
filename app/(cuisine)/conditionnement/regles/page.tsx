@@ -38,7 +38,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
 
   return (
     <>
-      <Link href="/conditionnement" className="ec-retour">← Plan de conditionnement</Link>
+      <Link href="/conditionnement" className="ec-retour">← Générer les conditionnements</Link>
       <h2>Règles de conditionnement par grammage</h2>
       <p className="sous">Le grammage d&apos;une portion, tel qu&apos;il est saisi dans la fiche recette pour chaque type de convive (maternelle, élémentaire, adulte…), donne le bac GN : par exemple de 0 à 80 g en GN 1/9. Le minimum est compris, le maximum exclu. Le nombre de bacs suit les portions commandées et les portions par bac ; laissées vides, elles sont calculées d&apos;après la contenance du bac (rempli à 90 %). Une composante qui a ses propres règles n&apos;utilise plus les règles générales.</p>
       {sp.ok === "1" && <div className="ok">Règles enregistrées.</div>}

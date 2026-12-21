@@ -19,6 +19,11 @@ export function ecrireEtat(e) {
   writeFileSync(ETAT, JSON.stringify({ ...(lireEtat() ?? {}), ...e, maj: new Date().toISOString() }));
 }
 const journal = (t) => { mkdirSync(DOSSIER, { recursive: true }); appendFileSync(JOURNAL, t); };
+// Mode plusieurs sociétés : EDITEUR_DATABASE_URL dans l'environnement ou dans le fichier .env
+const plusieursSocietes = () => {
+  if (process.env.EDITEUR_DATABASE_URL) return true;
+  try { return /^\s*EDITEUR_DATABASE_URL\s*=\s*\S/m.test(readFileSync(join(RACINE, ".env"), "utf8")); } catch { return false; }
+};
 const version = () => { try { return execSync("git log -1 --format=%h", { cwd: RACINE }).toString().trim(); } catch { return "?"; } };
 
 function etape(libelle, cmd, args) {
@@ -48,6 +53,7 @@ export async function mettreAJour({ prod = false } = {}) {
     await etape("Installation des dépendances", "npm", ["install", "--no-audit", "--no-fund"]);
     await etape("Mise à jour de la base de données", "npx", ["prisma", "migrate", "deploy"]);
     await etape("Préparation du client de base", "npx", ["prisma", "generate"]);
+    if (plusieursSocietes()) await etape("Mise à jour des bases de toutes les sociétés", "npx", ["tsx", "scripts/editeur.ts", "migrer"]);
     if (prod) await etape("Compilation", "npx", ["next", "build"]);
     const apres = version();
     ecrireEtat({ etat: "ok", etape: null, fin: new Date().toISOString(), versionApres: apres });

@@ -3,6 +3,7 @@ import { PrismaClient, Repas } from "@prisma/client";
 import { hacherMotDePasse } from "../lib/auth";
 import { initialiserParametresGestion, joursDuMois, libelleMois } from "../lib/gestion";
 import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { aujourdhuiISO, versDate, ajouterJours, jourSemaine } from "../lib/dates";
 import { parametresHaccp } from "../lib/haccp";
 import { rattacherCuisineUnique } from "../lib/cuisines";
@@ -10,6 +11,12 @@ import { rattacherCuisineUnique } from "../lib/cuisines";
 const db = new PrismaClient();
 
 async function main() {
+  // Plusieurs sociétés : jamais de données de démonstration par erreur dans la base d'une vraie société
+  const env = existsSync(".env") ? readFileSync(".env", "utf8") : "";
+  if ((process.env.EDITEUR_DATABASE_URL || /^\s*EDITEUR_DATABASE_URL\s*=\s*\S/m.test(env)) && !process.argv.includes("--demo-confirmee")) {
+    console.error("Mode plusieurs sociétés : la démonstration effacerait la base DATABASE_URL. Si c'est bien une base de test, relancez : npm run db:seed -- --demo-confirmee");
+    process.exit(1);
+  }
   await db.$transaction([
     db.ligneCommandeFournisseur.deleteMany(), db.commandeFournisseur.deleteMany(), db.prixProduit.deleteMany(),
     db.siteGestion.deleteMany(), db.profilCharges.deleteMany(), db.tauxTva.deleteMany(), db.categorieGestion.deleteMany(),

@@ -14,7 +14,8 @@
     "postinstall": "prisma generate",
     "predev": "prisma generate",
     "mise-a-jour": "node scripts/mise-a-jour.mjs",
-    "demarrer": "node scripts/demarrer.mjs"
+    "demarrer": "node scripts/demarrer.mjs",
+    "editeur": "tsx scripts/editeur.ts"
   },
   "author": "",
   "license": "ISC",

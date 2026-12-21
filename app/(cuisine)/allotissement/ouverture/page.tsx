@@ -26,7 +26,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const id = Number(sp.client) || 0;
   const r = id && miens.some((c) => c.allot.id === id) ? await propositionPour(l.cuisineId, id) : null;
   const p = r?.proposition;
-  const ia = iaConfiguree();
+  const ia = await iaConfiguree();
 
   return (
     <>
@@ -70,7 +70,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
             {p.type === "IMPOSSIBLE" && <Link className="bouton second" href="/allotissement/local">Ajouter des étagères</Link>}
             <Link className="bouton second" href={`/allotissement?client=${id}`}>Voir en 3D</Link>
           </div>
-          {!ia && <p className="muted">L&apos;avis de l&apos;IA est disponible quand l&apos;API Claude est branchée (clé ANTHROPIC_API_KEY dans le fichier .env).</p>}
+          {!ia && <p className="muted">L&apos;avis de l&apos;IA est disponible quand l&apos;API Claude est branchée (clé dans Administration › Paramètres).</p>}
         </div>
       )}
     </>

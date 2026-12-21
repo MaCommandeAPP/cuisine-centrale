@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { utilisateurConnecte, accueilUtilisateur } from "@/lib/auth";
 import { connexion, creerPremierAdmin } from "@/lib/actions-auth";
+import { multiSocietes } from "@/lib/hote";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const { erreur } = await searchParams;
   const u = await utilisateurConnecte();
   if (u) redirect(await accueilUtilisateur(u));
-  const premier = (await db.utilisateur.count()) === 0;
+  // Plusieurs sociétés : le premier administrateur est créé par l'éditeur (lien d'accès), jamais depuis cette page
+  const premier = !multiSocietes() && (await db.utilisateur.count()) === 0;
   return (
     <div className="page-connexion">
       <div className="visuel">

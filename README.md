@@ -134,6 +134,46 @@ Tâche planifiée de verrouillage (les pages cuisine verrouillent aussi à l'ouv
 - Bons de livraison signés électroniquement.
 - Facturation mensuelle et export comptable.
 
+## Vendre l'application à plusieurs sociétés
+
+Une seule installation sert plusieurs sociétés de restauration collective. **Chaque société a sa propre base de données** (aucun risque qu'une société voie les données d'une autre) et sa propre adresse : `dupont.macommande.fr`, `martin.macommande.fr`… Le code est le même pour toutes : une mise à jour les fait toutes passer à la nouvelle version.
+
+Sans réglage, rien ne change : l'application reste une installation pour une seule société, comme avant.
+
+### Mise en place (une fois)
+
+1. Créez une base vide pour le registre : `createdb editeur`.
+2. Dans `.env`, ajoutez :
+   ```
+   EDITEUR_DATABASE_URL="postgresql://UTILISATEUR:MOTDEPASSE@localhost:5432/editeur"
+   DOMAINE_PRINCIPAL="macommande.fr"      # localhost pour essayer sur ce Mac
+   ```
+   L'utilisateur PostgreSQL doit avoir le droit de créer des bases (c'est le cas avec Postgres.app).
+3. Créez votre accès éditeur : `npm run editeur -- acces` (adresse e-mail et mot de passe).
+4. Relancez l'application (`npm run demarrer`, ou `npm run demarrer -- --prod` en production : elle est recompilée).
+5. Ouvrez l'espace éditeur : `https://editeur.macommande.fr` (pour essayer : `http://editeur.localhost:3000`).
+
+Pour servir des clients sur Internet, il faut un serveur et un nom de domaine dont **tous les sous-domaines** pointent vers ce serveur (enregistrement DNS `*.macommande.fr`) avec un certificat HTTPS « wildcard » (Caddy ou nginx en frontal, qui transmet l'en-tête `Host`).
+
+Votre installation actuelle peut devenir une société comme les autres : *Nouvelle société › Avancé : brancher une base qui existe déjà*, avec l'adresse `DATABASE_URL` actuelle. Ses données sont gardées.
+
+### Donner l'accès à une nouvelle société
+
+Espace éditeur › **Nouvelle société** : nom, identifiant (début de son adresse), nom et e-mail de son administrateur, fin d'abonnement. L'application crée une base vierge (aucune donnée de démonstration) et le compte de l'administrateur, puis affiche son **lien d'accès** (valable 7 jours, une fois), à lui envoyer (ou envoyé par e-mail si `SMTP_URL` est dans votre `.env`). Il choisit son mot de passe et l'assistant **Premiers pas** le guide : entreprise et agrément, types de convives, clients, codes de gestion (autant qu'il veut, cuisine centrale ou non, chaque cuisine centrale avec son propre agrément), comptes de l'équipe, e-mails et IA.
+
+Dans la fiche d'une société : chiffres d'usage (comptes, codes de gestion, clients, dernière connexion), nouveau lien d'accès pour un administrateur (mot de passe oublié), fin d'abonnement, domaine propre facultatif (`commandes.dupont.fr`), et **Suspendre l'accès** : plus personne ne peut se connecter, les données restent intactes, l'accès se rétablit en un clic.
+
+### E-mails et IA de chaque société
+
+Chaque société renseigne son serveur d'e-mails (SMTP) et sa clé de l'API Claude dans *Administration › Paramètres, e-mails et IA*. Ceux de votre `.env` ne servent à une société que si vous cochez « Peut utiliser mon serveur d'e-mails et ma clé IA » sur sa fiche.
+
+### Mises à jour et tâches planifiées
+
+- Espace éditeur › **Mise à jour** : installe la nouvelle version, met à jour la base de **chaque** société, redémarre. Le bouton « Mise à jour » disparaît de l'administration des sociétés.
+- `npm run editeur -- migrer` met à niveau toutes les bases à la main ; `npm run editeur -- liste` liste les sociétés.
+- `npm run verrouillage` (tâche cron) verrouille les commandes de toutes les sociétés actives.
+- `npm run db:seed` refuse de tourner en mode plusieurs sociétés (sauf `-- --demo-confirmee`), pour ne jamais mettre de démonstration chez un client.
+
 ## Vider la base (repartir d'une application vierge)
 
 Administration › Réglages › **Vider la base** : tapez `VIDER` puis validez. Tout est supprimé (clients, recettes, produits, fournisseurs, menus, commandes, tournées, codes de gestion, HACCP, comptes non administrateur), sauf les comptes administrateur (même mot de passe) et les taux de TVA / charges par défaut.

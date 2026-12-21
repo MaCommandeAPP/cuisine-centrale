@@ -128,7 +128,7 @@ export async function envoyerCommande(f: FormData) {
         <table style="border-collapse:collapse;width:100%;font-size:14px">${c.lignes.map((l) => `<tr><td style="border-bottom:1px solid #ddd;padding:6px">${esc(l.produit.nom)}${l.produit.reference ? ` <small>réf. ${esc(l.produit.reference)}</small>` : ""}</td><td style="border-bottom:1px solid #ddd;padding:6px">${l.quantite} × ${esc(l.produit.conditionnement ?? "")}</td><td style="border-bottom:1px solid #ddd;padding:6px;text-align:right">${euros(l.quantite * l.prixCond)}</td></tr>`).join("")}</table>
         <p style="text-align:right"><strong>Total HT : ${euros(total)}</strong></p>${c.note ? `<p>Remarque : ${esc(c.note)}</p>` : ""}
         <p>Merci de nous confirmer la commande. <a href="${lien}">Version imprimable</a></p></div>`);
-    info = smtpConfigure() ? `envoye=email` : `envoye=sans-smtp`;
+    info = (await smtpConfigure()) ? `envoye=email` : `envoye=sans-smtp`;
   } else if (c.modeEnvoi === "EDI") {
     info = "envoye=edi";
   } else info = "envoye=manuel";

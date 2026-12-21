@@ -3,18 +3,24 @@ import { lireParametres } from "@/lib/parametres";
 import { enregistrerParametres } from "@/lib/actions";
 import { iaConfiguree, MODELE_IA } from "@/lib/ia-recettes";
 import Link from "next/link";
+import { enregistrerReglagesSociete } from "@/lib/actions-societe";
+import { reglagesEmail, masquer } from "@/lib/reglages-societe";
+import { multiSocietes } from "@/lib/hote";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string }> }) {
   await exigerRole("ADMIN");
-  const { ok } = await searchParams;
+  const { ok, erreur } = await searchParams;
   const p = await lireParametres();
+  const [ia, email] = await Promise.all([iaConfiguree(), reglagesEmail()]);
+  const multi = multiSocietes();
   return (
     <>
       <h2>Paramètres de la cuisine</h2>
       <p className="sous">Ces informations apparaissent sur les étiquettes et les documents imprimés. Chaque code de gestion « cuisine centrale » peut avoir sa propre identité (agrément, adresse, mentions, GLN) dans ses <em>Réglages du site</em> ; à défaut, ce sont celles-ci qui s&apos;appliquent.</p>
       {ok && <div className="ok">Paramètres enregistrés.</div>}
+      {erreur && <div className="erreur">{erreur}</div>}
       <form action={enregistrerParametres} className="carte" style={{ maxWidth: 760, display: "grid", gap: 14 }}>
         <label className="champ plein">Nom de la cuisine centrale<input name="nomCuisine" defaultValue={p.nomCuisine} required /></label>
         <label className="champ plein">Adresse<input name="adresse" defaultValue={p.adresse ?? ""} /></label>
@@ -49,18 +55,34 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
         <div><button>Enregistrer</button></div>
       </form>
 
-      <h3 id="ia">Assistant IA (fiches recettes)</h3>
-      <div className="carte">
-        <p>{iaConfiguree() === "cle" ? <span className="badge vert">Clé API présente</span> : iaConfiguree() === "connexion" ? <span className="badge vert">Connecté avec ant auth login</span> : <span className="badge orange">IA pas encore branchée</span>} Modèle utilisé : Claude Opus 5.5 (<code>{MODELE_IA}</code>), d'Anthropic. <Link href="/admin/recettes/ia">Créer une fiche avec l'IA</Link></p>
-        <p><strong>Solution 1 (sans clé à copier) :</strong> dans le Terminal, <code>ant auth login</code> (outil en ligne de commande d'Anthropic), puis connectez-vous dans la page qui s'ouvre et redémarrez l'application.</p>
-        <p><strong>Solution 2 : une clé API dans .env</strong></p>
+      <h3 id="emails">Société, envoi des e-mails et assistant IA</h3>
+      <form action={enregistrerReglagesSociete} className="carte" style={{ maxWidth: 760, display: "grid", gap: 14 }}>
+        <label className="champ plein">Raison sociale de la société<input name="nomSociete" defaultValue={p.nomSociete ?? ""} placeholder="ex. Restauration Dupont SAS" /></label>
+
+        <h4 style={{ margin: "6px 0 0" }}>Envoi des e-mails {email.smtpUrl ? <span className="badge vert">Serveur configuré</span> : <span className="badge orange">Aucun serveur : les e-mails ne partent pas</span>}</h4>
+        <span className="muted" style={{ marginTop: -8 }}>Liens de connexion des clients et de l&apos;équipe, bons de commande fournisseurs. Les e-mails partent au nom de votre société, depuis votre propre serveur (votre hébergeur de messagerie vous donne ces informations).</span>
+        <label className="champ plein">Expéditeur<input name="mailFrom" defaultValue={p.mailFrom ?? ""} placeholder="ex. Cuisine Dupont <commandes@dupont.fr>" /></label>
+        <label className="champ plein">Serveur d&apos;envoi (SMTP){p.smtpUrl && <span className="muted"> · enregistré ({masquer(p.smtpUrl)}) : laissez vide pour le garder</span>}
+          <input name="smtpUrl" type="password" autoComplete="off" placeholder="smtps://utilisateur:motdepasse@smtp.exemple.fr:465" />
+        </label>
+        {p.smtpUrl && <label className="coche"><input type="checkbox" name="smtpUrl_effacer" /> Supprimer le serveur enregistré</label>}
+
+        <h4 id="ia" style={{ margin: "6px 0 0" }}>Assistant IA (fiches recettes, allotissement) {ia === "cle" ? <span className="badge vert">{p.cleIa ? "Clé de la société enregistrée" : "Clé API présente"}</span> : ia === "connexion" ? <span className="badge vert">Connecté avec ant auth login</span> : <span className="badge orange">IA pas encore branchée</span>}</h4>
+        <span className="muted" style={{ marginTop: -8 }}>Modèle utilisé : Claude Opus 5.5 (<code>{MODELE_IA}</code>), d&apos;Anthropic. <Link href="/admin/recettes/ia">Créer une fiche avec l&apos;IA</Link></span>
+        <label className="champ plein">Clé de l&apos;API Claude de la société{p.cleIa && <span className="muted"> · enregistrée ({masquer(p.cleIa)}) : laissez vide pour la garder</span>}
+          <input name="cleIa" type="password" autoComplete="off" placeholder="sk-ant-…" />
+        </label>
+        {p.cleIa && <label className="coche"><input type="checkbox" name="cleIa_effacer" /> Supprimer la clé enregistrée</label>}
+        <div><button>Enregistrer</button></div>
+      </form>
+      <div className="carte" style={{ maxWidth: 760 }}>
+        <p><strong>Obtenir une clé de l&apos;API Claude</strong></p>
         <ol>
-          <li>Créez un compte sur <a href="https://platform.claude.com" target="_blank" rel="noreferrer">platform.claude.com</a> (compte « Console », distinct d'un abonnement Claude.ai) et ajoutez du crédit (paiement à l'usage, 5 $ suffisent pour commencer).</li>
-          <li>Dans <em>API keys</em>, créez une clé et copiez-la.</li>
-          <li>Ouvrez le fichier <code>.env</code> du dossier de l'application et ajoutez la ligne <code>ANTHROPIC_API_KEY=&quot;sk-ant-…&quot;</code>.</li>
-          <li>Redémarrez l'application (<Link href="/admin/mise-a-jour">Mise à jour</Link> ou Ctrl + C puis <code>npm run demarrer</code>).</li>
+          <li>Créez un compte sur <a href="https://platform.claude.com" target="_blank" rel="noreferrer">platform.claude.com</a> (compte « Console », distinct d&apos;un abonnement Claude.ai) et ajoutez du crédit (paiement à l&apos;usage, 5 $ suffisent pour commencer).</li>
+          <li>Dans <em>API keys</em>, créez une clé, copiez-la et collez-la ci-dessus.</li>
         </ol>
-        <p className="muted petit-texte">Coût : environ 5 à 15 centimes par fiche rédigée (tarif du modèle : 4 $ par million de jetons lus, 20 $ par million de jetons écrits). Le coût réel de chaque rédaction est affiché sur la page de relecture. Gardez la clé secrète : elle reste dans .env, qui n'est jamais envoyé sur GitHub.</p>
+        {!multi && <p>Autres solutions sur ce Mac : la ligne <code>ANTHROPIC_API_KEY=&quot;sk-ant-…&quot;</code> dans le fichier <code>.env</code>, ou <code>ant auth login</code> dans le Terminal, puis redémarrer l&apos;application.</p>}
+        <p className="muted petit-texte">Coût : environ 5 à 15 centimes par fiche rédigée (tarif du modèle : 4 $ par million de jetons lus, 20 $ par million de jetons écrits). Le coût réel de chaque rédaction est affiché sur la page de relecture. La clé reste dans votre base et n&apos;est jamais réaffichée en entier.</p>
       </div>
     </>
   );

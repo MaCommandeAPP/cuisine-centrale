@@ -28,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const sites = await db.siteGestion.findMany({ orderBy: { code: "asc" }, select: { id: true, code: true, nom: true, actif: true } });
   const sitesDe = (u: (typeof utilisateurs)[number]) => [...new Map([...u.sitesAttribues, ...u.sitesDiriges].map((x) => [x.id, x])).values()].sort((a, b) => a.code.localeCompare(b.code));
   const base = await urlBase();
-  const smtp = smtpConfigure();
+  const smtp = await smtpConfigure();
   const lien = invitation ? `${base}/invitation/${invitation}` : null;
   const filtres = [...FONCTIONS.filter((f) => utilisateurs.some((u) => u.fonction === f.cle)).map((f) => ({ valeur: f.cle, libelle: f.libelle })), { valeur: "attente", libelle: "Non activés" }, { valeur: "inactif", libelle: "Désactivés" }];
   return (

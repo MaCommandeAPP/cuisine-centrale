@@ -102,7 +102,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <form action={envoyerCommande} className="carte ligne-entre">
                 <input type="hidden" name="id" value={c.id} />
                 <span className="muted">
-                  {c.modeEnvoi === "EMAIL" ? `Envoi par e-mail à ${f.emailCommande ?? f.email ?? "(adresse à renseigner sur la fiche fournisseur)"}${smtpConfigure() ? "" : " : aucun serveur d'e-mail configuré, la commande sera marquée envoyée et le bon reste imprimable"}.` : c.modeEnvoi === "EDI" ? "La commande sera marquée envoyée et le fichier EDIFACT ORDERS prêt à déposer sur la plateforme EDI du fournisseur." : "Passez la commande sur le portail ou par téléphone, puis marquez-la envoyée."}
+                  {c.modeEnvoi === "EMAIL" ? `Envoi par e-mail à ${f.emailCommande ?? f.email ?? "(adresse à renseigner sur la fiche fournisseur)"}${(await smtpConfigure()) ? "" : " : aucun serveur d'e-mail configuré, la commande sera marquée envoyée et le bon reste imprimable"}.` : c.modeEnvoi === "EDI" ? "La commande sera marquée envoyée et le fichier EDIFACT ORDERS prêt à déposer sur la plateforme EDI du fournisseur." : "Passez la commande sur le portail ou par téléphone, puis marquez-la envoyée."}
                 </span>
                 <button disabled={!c.lignes.length}>Envoyer au fournisseur</button>
               </form>

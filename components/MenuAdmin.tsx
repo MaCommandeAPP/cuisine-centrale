@@ -5,6 +5,7 @@ import LienMenu from "@/components/LienMenu";
 import GroupeMenu from "@/components/GroupeMenu";
 import { deconnexion } from "@/lib/actions-auth";
 import type { UtilisateurConnecte } from "@/lib/auth";
+import { multiSocietes } from "@/lib/hote";
 
 // Menu latéral de l'administration (patron)
 export default function MenuAdmin({ u }: { u: UtilisateurConnecte }) {
@@ -37,10 +38,12 @@ export default function MenuAdmin({ u }: { u: UtilisateurConnecte }) {
         <LienMenu href="/haccp/cuisine" icone="alerte">HACCP</LienMenu>
         <LienMenu href="/chauffeur" icone="telephone" nouvelOnglet>Espace chauffeur</LienMenu>
       </GroupeMenu>
-      <GroupeMenu id="a-reglages" titre="Réglages" chemins={["/admin/utilisateurs", "/admin/parametres", "/admin/mise-a-jour", "/admin/vider"]}>
+      <GroupeMenu id="a-reglages" titre="Réglages" chemins={["/admin/premiers-pas", "/admin/utilisateurs", "/admin/parametres", "/admin/mise-a-jour", "/admin/vider"]}>
+        <LienMenu href="/admin/premiers-pas" icone="accueil">Premiers pas</LienMenu>
         <LienMenu href="/admin/utilisateurs" icone="utilisateurs">Utilisateurs</LienMenu>
-        <LienMenu href="/admin/parametres" icone="parametres">Paramètres et IA</LienMenu>
-        <LienMenu href="/admin/mise-a-jour" icone="historique">Mise à jour</LienMenu>
+        <LienMenu href="/admin/parametres" icone="parametres">Paramètres, e-mails et IA</LienMenu>
+        {/* Plusieurs sociétés : les mises à jour sont lancées par l'éditeur pour toutes les sociétés */}
+        {!multiSocietes() && <LienMenu href="/admin/mise-a-jour" icone="historique">Mise à jour</LienMenu>}
         <LienMenu href="/admin/vider" icone="alerte">Vider la base</LienMenu>
       </GroupeMenu>
       <div className="pied">

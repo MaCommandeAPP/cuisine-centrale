@@ -339,6 +339,7 @@ model PlatMenu {
   recette    Recette @relation(fields: [recetteId], references: [id])
   composante String
   ordre      Int     @default(0)
+  option     String? // option de régime (Sans porc, Sans viande…) : remplace le plat de la composante pour ces convives
 
   @@unique([menuId, recetteId])
 }
@@ -372,6 +373,7 @@ model LigneCommande {
   typeConvive   TypeConvive @relation(fields: [typeConviveId], references: [id])
   texture       String      @default("Normale")
   quantite      Int
+  option        String? // plat commandé comme option de régime (Sans porc…), d'après le menu
 
   @@unique([commandeId, recetteId, typeConviveId, texture])
 }

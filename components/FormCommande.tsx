@@ -23,7 +23,7 @@ export default async function FormCommande({ etabId, dateISO, repas, origine, re
   const modifiable = ouverte || origine === "cuisine";
   const servi = etab.services.some((s) => s.jour === jourSemaine(date) && s.repas === repas);
   const ordre = (c: string) => { const i = COMPOSANTES.indexOf(c); return i < 0 ? 99 : i; };
-  const plats = [...(menu?.plats ?? [])].sort((a, b) => ordre(a.composante) - ordre(b.composante) || a.ordre - b.ordre);
+  const plats = [...(menu?.plats ?? [])].sort((a, b) => ordre(a.composante) - ordre(b.composante) || (a.option ?? "").localeCompare(b.option ?? "") || a.ordre - b.ordre);
   const valeur = (r: number, c: number, t: string) => commande?.lignes.find((l) => l.recetteId === r && l.typeConviveId === c && l.texture === t)?.quantite ?? "";
 
   const composantes = [...new Set(plats.map((p) => p.composante))];
@@ -59,7 +59,7 @@ export default async function FormCommande({ etabId, dateISO, repas, origine, re
                 <tbody>
                   {plats.filter((p) => p.composante === comp).flatMap((p) => p.recette.textures.map((t, i) => (
                     <tr key={`${p.id}_${t}`}>
-                      <td>{i === 0 && <><strong>{p.recette.nom}</strong><br />{p.recette.regimes.map((x) => <span key={x} className="badge vert">{x}</span>)}
+                      <td>{i === 0 && <><strong>{p.recette.nom}</strong>{p.option && <span className="badge violet">option {p.option.toLowerCase()}</span>}<br />{p.recette.regimes.map((x) => <span key={x} className="badge vert">{x}</span>)}
                         {[...new Set([...p.recette.ingredients, ...p.recette.liees.flatMap((l) => l.enfant.ingredients)].flatMap((g) => g.produit.allergenes))].map((a) => <span key={a} className="badge rouge">{a}</span>)}</>}</td>
                       <td className="muted">{t}</td>
                       {etab.convives.map((c) => (

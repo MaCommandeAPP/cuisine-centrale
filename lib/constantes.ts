@@ -5,6 +5,10 @@ export const ALLERGENES = [
 ];
 export const COMPOSANTES = ["Entrée", "Plat", "Garniture", "Fromage / laitage", "Dessert", "Goûter", "Pain"];
 export const REGIMES = ["Sans porc", "Végétarien", "Sans gluten", "Sans lactose", "Hypocalorique"];
+/** Options de régime d'un menu : un plat de remplacement pour les convives concernés. */
+export const OPTIONS_MENU = ["Sans porc", "Sans viande", "Sans gluten", "Sans lactose"];
+/** Le plat convient-il à cette option ? (Sans viande : fiche végétarienne) */
+export const convientOption = (regimes: string[], option: string) => regimes.includes(option === "Sans viande" ? "Végétarien" : option) || (option === "Sans porc" && regimes.includes("Végétarien"));
 export const TEXTURES = ["Normale", "Hachée", "Mixée"];
 export const TYPES_ETABLISSEMENT = ["École", "Collège", "Crèche", "EHPAD", "Hôpital / clinique", "Entreprise", "Centre de loisirs", "Particulier", "Autre"];
 export const LABELS = ["Bio", "Label rouge", "AOP / AOC", "IGP", "HVE", "Local"];

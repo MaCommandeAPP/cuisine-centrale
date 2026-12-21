@@ -4,7 +4,8 @@ import type { UtilisateurConnecte } from "@/lib/auth";
 import { ajouterPlatMenu, retirerPlatMenu, publierMenu, dupliquerSemaine, enregistrerCarte, supprimerCarte, creerMenusParConvive, reprendreReference } from "@/lib/actions";
 import { cartesAccessibles, droitsMenus, peutComposer } from "@/lib/menus";
 import { aujourdhuiISO, versDate, versISO, lundiDe, ajouterJours, formatDate } from "@/lib/dates";
-import { COMPOSANTES } from "@/lib/constantes";
+import { COMPOSANTES, OPTIONS_MENU, convientOption } from "@/lib/constantes";
+import { COMPOSANTES_PARTAGEES } from "@/lib/grammage-partage";
 
 /** Éditeur des menus : onglet par menu (Menu principal, Menu EHPAD…), semaine par semaine. */
 export default async function EditeurMenus({ u, base, carte: carteDemandee, semaine, erreur, ok, site }: {
@@ -36,8 +37,10 @@ export default async function EditeurMenus({ u, base, carte: carteDemandee, sema
   const refProposee = carte && !carte.reference ? references.find((r) => r.typeConviveId && r.typeConviveId === carte.typeConviveId) ?? references[0] : undefined;
   const sansMenu = convives.filter((t) => !cartes.some((c) => c.typeConviveId === t.id));
   // Menu d'un type de convive : poids brut de la portion, d'après les grammages de la fiche
-  const portion = (r: { ingredients: { grammages: { quantite: number }[] }[] }) => {
+  // Plusieurs garnitures le même repas (ex. légumes + féculent) : chacune une part du grammage en production
+  const portion = (r: { ingredients: { grammages: { quantite: number }[] }[] }, part = 1) => {
     const g = r.ingredients.reduce((t, i) => t + (i.grammages[0]?.quantite ?? 0), 0);
+    if (part < 1) return <small className="muted" title="Plusieurs garnitures : le grammage est partagé en production"> · {carte?.typeConviveId && g > 0 ? `${Math.round(g * part)} g (` : "("}1/{Math.round(1 / part)} portion)</small>;
     return carte?.typeConviveId && g > 0 ? <small className="muted"> · {Math.round(g)} g</small> : null;
   };
   const ordre = (c: string) => { const i = COMPOSANTES.indexOf(c); return i < 0 ? 99 : i; };
@@ -154,13 +157,17 @@ export default async function EditeurMenus({ u, base, carte: carteDemandee, sema
               <button className="second">Recopier sur la semaine suivante</button>
             </form>}
           </div>
+          {/* Liste commune aux champs « Rechercher un plat » : on tape quelques lettres, le navigateur propose les fiches */}
+          {composer && <datalist id="recettes-menu">{recettes.map((r) => <option key={r.id} value={r.nom}>{r.composante}</option>)}</datalist>}
           {(["MIDI", "SOIR"] as const).map((repas) => (
             <div key={repas}>
               <h3>{repas === "MIDI" ? "Midi" : "Soir"}</h3>
               <div className="semaine">
                 {jours.map((d) => {
                   const m = menus.find((x) => versISO(x.date) === versISO(d) && x.repas === repas);
-                  const plats = [...(m?.plats ?? [])].sort((a, b) => ordre(a.composante) - ordre(b.composante));
+                  const plats = [...(m?.plats ?? [])].sort((a, b) => ordre(a.composante) - ordre(b.composante) || (a.option ?? "").localeCompare(b.option ?? ""));
+                  const nb = (c: string) => plats.filter((p) => p.composante === c && !p.option).length;
+                  const part = (c: string) => (COMPOSANTES_PARTAGEES.includes(c) && nb(c) > 1 ? 1 / nb(c) : 1);
                   const caches = (
                     <><input type="hidden" name="date" value={versISO(d)} /><input type="hidden" name="repas" value={repas} /><input type="hidden" name="carteId" value={carte.id} /><input type="hidden" name="retour" value={retour} /></>
                   );
@@ -172,17 +179,18 @@ export default async function EditeurMenus({ u, base, carte: carteDemandee, sema
                         composer ? (
                         <form key={p.id} action={retirerPlatMenu} className="plat-menu">
                           <input type="hidden" name="platId" value={p.id} /><input type="hidden" name="retour" value={retour} />
-                          <span><span className="comp">{p.composante}</span>{p.recette.nom}{portion(p.recette)}</span>
+                          <span><span className="comp">{p.composante}{p.option && <> · <span className="option-regime">option {p.option.toLowerCase()}</span></>}</span>{p.recette.nom}{portion(p.recette, part(p.composante))}{p.option && !convientOption(p.recette.regimes, p.option) && <small className="erreur-texte" title="La fiche recette n'indique pas ce régime"> ⚠ fiche non marquée {p.option.toLowerCase()}</small>}</span>
                           <button className="danger" title="Retirer">×</button>
                         </form>
-                        ) : <div key={p.id} className="plat-menu"><span><span className="comp">{p.composante}</span>{p.recette.nom}{portion(p.recette)}</span></div>
+                        ) : <div key={p.id} className="plat-menu"><span><span className="comp">{p.composante}{p.option && <> · <span className="option-regime">option {p.option.toLowerCase()}</span></>}</span>{p.recette.nom}{portion(p.recette, part(p.composante))}{p.option && !convientOption(p.recette.regimes, p.option) && <small className="erreur-texte" title="La fiche recette n'indique pas ce régime"> ⚠ fiche non marquée {p.option.toLowerCase()}</small>}</span></div>
                       ))}
                       {composer && <form action={ajouterPlatMenu} style={{ marginTop: 6 }}>
                         {caches}
-                        <select name="recetteId" style={{ width: "100%", fontSize: 12.5, padding: "6px 8px" }} required>
-                          <option value="">+ ajouter un plat</option>
-                          {recettes.map((r) => <option key={r.id} value={r.id}>{r.composante} · {r.nom}</option>)}
+                        <select name="option" defaultValue="" title="Plat pour tous, ou option de régime" style={{ width: "100%", fontSize: 12, padding: "4px 6px", marginBottom: 4 }}>
+                          <option value="">Pour tous</option>
+                          {OPTIONS_MENU.map((o) => <option key={o} value={o}>Option {o.toLowerCase()}</option>)}
                         </select>
+                        <input name="recetteNom" list="recettes-menu" required placeholder="🔍 Plat…" title="Tapez quelques lettres du plat" autoComplete="off" style={{ width: "100%", fontSize: 12.5, padding: "6px 8px" }} />
                         <button className="second petit-bouton" style={{ marginTop: 6 }}>Ajouter</button>
                       </form>}
                       {composer && plats.length > 0 && (

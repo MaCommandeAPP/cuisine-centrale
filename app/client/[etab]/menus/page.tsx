@@ -78,7 +78,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                         <th className="fm-comp">{comp}</th>
                         {joursServis.map((d) => {
                           const m = menusRepas.find((x) => versISO(x.date) === versISO(d));
-                          const plats = (m?.plats ?? []).filter((p) => p.composante === comp);
+                          const plats = (m?.plats ?? []).filter((p) => p.composante === comp).sort((a, b) => (a.option ?? "").localeCompare(b.option ?? ""));
                           return (
                             <td key={versISO(d)}>
                               {plats.map((p, i) => {
@@ -86,8 +86,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                                 const allerg = [...new Set(ingr.flatMap((x) => x.produit.allergenes))].sort();
                                 return (
                                   <div key={p.id} className="fm-plat">
-                                    {i > 0 && <div className="fm-ou">ou</div>}
-                                    <div className="fm-nom">{p.recette.nom}{p.recette.liees.length > 0 && <span className="fm-sauce">, {p.recette.liees.map((l) => l.enfant.nom.toLowerCase()).join(", ")}</span>}{p.recette.regimes.filter((r) => PICTO[r]).map((r) => <span key={r} className="fm-picto" title={r}>{PICTO[r]}</span>)}</div>
+                                    {i > 0 && !p.option && <div className="fm-ou">ou</div>}
+                                    <div className="fm-nom">{p.option && <span className="fm-option">Option {p.option.toLowerCase()} : </span>}{p.recette.nom}{p.recette.liees.length > 0 && <span className="fm-sauce">, {p.recette.liees.map((l) => l.enfant.nom.toLowerCase()).join(", ")}</span>}{p.recette.regimes.filter((r) => PICTO[r]).map((r) => <span key={r} className="fm-picto" title={r}>{PICTO[r]}</span>)}</div>
                                     {choix.allergenes && allerg.length > 0 && <div className="fm-allerg">Allergènes : {allerg.join(", ")}</div>}
                                     {choix.produits && ingr.length > 0 && <div className="fm-produits">{[...new Map(ingr.map((x) => [x.produit.id, x])).values()].map((x) => x.produit.nom + (x.produit.labels.length ? ` (${x.produit.labels.join(", ")})` : "")).join(" · ")}</div>}
                                   </div>

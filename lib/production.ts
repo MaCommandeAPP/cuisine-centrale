@@ -1,3 +1,4 @@
+import { partsDuGrammage } from "./grammage-partage";
 import { db } from "./db";
 import { parametresCuisine } from "./parametres";
 import { stocksDe, espaceCuisine } from "./stock";
@@ -62,6 +63,7 @@ export async function calculerProduction(date: Date, repas: Repas, filtre: Prism
   const alertes = new Set<string>();
 
   for (const c of commandes) {
+    const parts = partsDuGrammage(c.lignes);
     for (const l of c.lignes) {
      for (const rec of [l.recette, ...l.recette.liees.map((x) => x.enfant)]) {
       const cle = `${rec.id}|${l.typeConviveId}|${l.texture}`;
@@ -76,7 +78,7 @@ export async function calculerProduction(date: Date, repas: Repas, filtre: Prism
           alertes.add(`Grammage manquant : « ${ing.produit.nom} » dans « ${rec.nom} » pour ${l.typeConvive.nom}.`);
           continue;
         }
-        const qte = l.quantite * g.quantite * c.etablissement.coefficient * (1 + rec.tauxPerte / 100);
+        const qte = l.quantite * g.quantite * (parts.get(l.id) ?? 1) * c.etablissement.coefficient * (1 + rec.tauxPerte / 100);
         const pr = ing.produit;
         const b = besoins.get(pr.id) ?? {
           produitId: pr.id, produit: pr.nom, unite: pr.uniteBase, fournisseur: pr.fournisseur?.nom ?? "Sans fournisseur",

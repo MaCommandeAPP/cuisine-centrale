@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { partsDuGrammage } from "./grammage-partage";
 import type { Prisma, Repas } from "@prisma/client";
 import { COMPOSANTES } from "./constantes";
 import { FORMATS_GN, REGLES_DEFAUT, choisirGn, contenance, type Choix, type Regle } from "./conditionnement-calcul";
@@ -66,6 +67,7 @@ export async function planConditionnement(date: Date, repas: Repas, filtre: Pris
   const lots = new Map<string, Omit<Lot, "choix">>();
   const alertes = new Set<string>();
   for (const c of commandes) {
+    const parts = partsDuGrammage(c.lignes);
     for (const l of c.lignes) {
       for (const rec of [l.recette, ...l.recette.liees.map((x) => x.enfant)]) {
         // Poids d'une portion : somme des grammages en g ou ml (1 ml compté 1 g) ; les ingrédients à la pièce ne pèsent pas
@@ -75,6 +77,7 @@ export async function planConditionnement(date: Date, repas: Repas, filtre: Pris
           if (!g) continue;
           if (ing.produit.uniteBase === "g" || ing.produit.uniteBase === "ml") portion += g.quantite;
         }
+        portion *= parts.get(l.id) ?? 1; // deux garnitures ensemble : chacune une part du grammage
         if (portion === 0) alertes.add(`« ${rec.nom} » (${l.typeConvive.nom}) : aucun grammage en g ou ml, poids inconnu.`);
         const cle = `${c.etablissementId}|${rec.id}|${l.texture}|${l.typeConviveId}`;
         const lot = lots.get(cle) ?? {

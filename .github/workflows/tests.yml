@@ -1,0 +1,42 @@
+# Tests automatiques : lancés à chaque envoi de code et sur chaque demande de modification (PR)
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: cuisine
+          POSTGRES_PASSWORD: cuisine
+          POSTGRES_DB: cuisine
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://cuisine:cuisine@localhost:5432/cuisine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Vérification des types
+        run: npm run typecheck
+      - name: Tests des calculs
+        run: npm test
+      - name: Migrations de la base
+        run: npx prisma migrate deploy
+      - name: Schéma conforme aux migrations
+        run: npx prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --exit-code
+      - name: Données d'exemple
+        run: npm run db:seed
+      - name: Tests avec la base
+        run: npm run test:base

@@ -140,7 +140,7 @@ export async function demanderAvisIA(f: FormData) {
 
 // ---------- Lien chauffeurs / allotissement ----------
 export async function signalerNcChargement(f: FormData) {
-  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE", "DIRECTEUR");
   const tjId = Number(txt(f, "tourneeJourId"));
   const etablissementId = Number(txt(f, "etablissementId"));
   const retour = `/chauffeur/${tjId}`;

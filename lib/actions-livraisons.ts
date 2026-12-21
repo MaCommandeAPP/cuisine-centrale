@@ -202,7 +202,7 @@ async function tourneeAutorisee(u: UtilisateurConnecte, tourneeJourId: number) {
 }
 
 export async function demarrerTournee(f: FormData) {
-  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE", "DIRECTEUR");
   const id = ent(f, "id")!;
   const tj = await tourneeAutorisee(u, id);
   const retour = `/chauffeur/${id}`;
@@ -226,7 +226,7 @@ export async function demarrerTournee(f: FormData) {
 }
 
 export async function signalerArrivee(f: FormData) {
-  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE", "DIRECTEUR");
   const arret = await db.arretLivraison.findUnique({ where: { id: ent(f, "arretId")! } });
   if (!arret) redirect("/chauffeur");
   await tourneeAutorisee(u, arret.tourneeJourId);
@@ -236,7 +236,7 @@ export async function signalerArrivee(f: FormData) {
 }
 
 export async function validerLivraison(f: FormData) {
-  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE", "DIRECTEUR");
   const arret = await db.arretLivraison.findUnique({ where: { id: ent(f, "arretId")! } });
   if (!arret) redirect("/chauffeur");
   const tj = await tourneeAutorisee(u, arret.tourneeJourId);
@@ -268,7 +268,7 @@ export async function validerLivraison(f: FormData) {
 }
 
 export async function terminerTournee(f: FormData) {
-  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE", "DIRECTEUR");
   const id = ent(f, "id")!;
   const tj = await tourneeAutorisee(u, id);
   if (tj.arrets.some((a) => !a.livreLe)) err(`/chauffeur/${id}`, "Tous les arrêts doivent être livrés avant de terminer la tournée.");
@@ -298,7 +298,7 @@ export async function appliquerSolution(f: FormData) {
 
 // ---------- Problèmes sur la route ----------
 export async function signalerIncident(f: FormData) {
-  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE", "DIRECTEUR");
   const id = ent(f, "id")!;
   const tj = await tourneeAutorisee(u, id);
   const retour = `/chauffeur/${id}`;
@@ -318,7 +318,7 @@ export async function signalerIncident(f: FormData) {
 }
 
 export async function resoudreIncident(f: FormData) {
-  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE", "DIRECTEUR");
   const inc = await db.incidentTournee.findUnique({ where: { id: ent(f, "incidentId")! } });
   if (!inc) redirect("/");
   await tourneeAutorisee(u, inc.tourneeJourId);

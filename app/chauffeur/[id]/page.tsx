@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 const hm = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: FUSEAU }).format(d) : "");
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ arret?: string; erreur?: string; livre?: string; terminee?: string; incident?: string; nc?: string }> }) {
-  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE", "DIRECTEUR");
   if (u.role !== "CHAUFFEUR" && !peut(u, "livraisons")) redirect("/");
   const { id } = await params;
   const sp = await searchParams;

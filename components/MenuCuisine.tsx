@@ -40,7 +40,7 @@ export default async function MenuCuisine({ u, profil }: { u: UtilisateurConnect
         <LienMenu href="/commandes" icone="commandes">Commandes reçues</LienMenu>
         <LienMenu href="/admin/menus" icone="menus">Menus</LienMenu>
         <LienMenu href="/production" icone="production">Plan de production</LienMenu>
-        <LienMenu href="/conditionnement" icone="recettes" exact>Feuille de production</LienMenu>
+        <LienMenu href="/conditionnement" icone="production" exact>Générer les conditionnements</LienMenu>
         <LienMenu href="/production/historique" icone="historique">Plans enregistrés</LienMenu>
       </GroupeMenu>)}
       {!peut(u, "production") && u.droits.includes("menus") && peut(u, "menus") && <LienMenu href="/admin/menus" icone="menus">Menus par convive</LienMenu>}

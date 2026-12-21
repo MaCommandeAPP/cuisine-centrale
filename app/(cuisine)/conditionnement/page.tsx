@@ -170,7 +170,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   // Impression d'un panneau : la liste seule, en pleine page (PDF « Liste des conditionnements »…)
   if (imprimer) return (
     <div className="carte feuille-prod-impression">
-      <div className="ligne no-print"><Link className="bouton second" href={params({})}>← Retour à la feuille de production</Link><BoutonImprimer libelle="Imprimer / PDF" principal /></div>
+      <div className="ligne no-print"><Link className="bouton second" href={params({})}>← Retour</Link><BoutonImprimer libelle="Imprimer / PDF" principal /></div>
       <h2 style={{ margin: "0 0 2px" }}>{vue === "condi" ? "Liste des conditionnements" : titre} : <span style={{ fontWeight: 400 }}>{periode}</span></h2>
       <p style={{ margin: "0 0 12px", fontWeight: 600 }}>{vue === "production" && parProd ? "Par date de prod." : "Par date de conso."}{atelier && ` · ${atelier}`} · production {auPoids ? "au poids" : "au conditionnement"}</p>
       {jours.length ? tableau(vue) : vide}
@@ -180,7 +180,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   return (
     <>
       <div className="no-print">
-        <h2>Feuille de production</h2>
+        <h2>Générer les conditionnements</h2>
         <OngletsCondi actif="/conditionnement" />
       </div>
       <div className="feuille-prod">

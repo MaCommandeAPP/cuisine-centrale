@@ -4,8 +4,10 @@ import { db } from "@/lib/db";
 import { contexteClient } from "@/lib/client";
 import { aujourdhuiISO, versDate, versISO, ajouterJours, lundiDe, jourSemaine } from "@/lib/dates";
 import { COMPOSANTES } from "@/lib/constantes";
+import { COMPOSANTES_PARTAGEES } from "@/lib/grammage-partage";
 import EnteteClient from "@/components/EnteteClient";
 import BoutonImprimer from "@/components/BoutonImprimer";
+import LogoSociete from "@/components/LogoSociete";
 import type { Repas } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -66,7 +68,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           return (
             <article key={repas} className="feuille-menu">
               <header className="fm-tete">
-                <div className="fm-marque"><div className="fm-logo">CC</div><div><strong>{cuisine}</strong><span>{etab.nom}</span></div></div>
+                <div className="fm-marque"><LogoSociete repli="CC" className="fm-logo" /><div><strong>{cuisine}</strong><span>{etab.nom}</span></div></div>
                 <div className="fm-titre"><span>Menus · {repas === "MIDI" ? "Déjeuner" : "Dîner"}</span><h2>Semaine {titreSemaine}</h2></div>
               </header>
               {menusRepas.length === 0 || joursServis.length === 0 ? <p className="fm-vide">Les menus de cette semaine ne sont pas encore publiés.</p> : (
@@ -86,7 +88,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                                 const allerg = [...new Set(ingr.flatMap((x) => x.produit.allergenes))].sort();
                                 return (
                                   <div key={p.id} className="fm-plat">
-                                    {i > 0 && !p.option && <div className="fm-ou">ou</div>}
+                                    {i > 0 && !p.option && <div className="fm-ou">{COMPOSANTES_PARTAGEES.includes(comp) ? "et" : "ou"}</div>}
                                     <div className="fm-nom">{p.option && <span className="fm-option">Option {p.option.toLowerCase()} : </span>}{p.recette.nom}{p.recette.liees.length > 0 && <span className="fm-sauce">, {p.recette.liees.map((l) => l.enfant.nom.toLowerCase()).join(", ")}</span>}{p.recette.regimes.filter((r) => PICTO[r]).map((r) => <span key={r} className="fm-picto" title={r}>{PICTO[r]}</span>)}</div>
                                     {choix.allergenes && allerg.length > 0 && <div className="fm-allerg">Allergènes : {allerg.join(", ")}</div>}
                                     {choix.produits && ingr.length > 0 && <div className="fm-produits">{[...new Map(ingr.map((x) => [x.produit.id, x])).values()].map((x) => x.produit.nom + (x.produit.labels.length ? ` (${x.produit.labels.join(", ")})` : "")).join(" · ")}</div>}

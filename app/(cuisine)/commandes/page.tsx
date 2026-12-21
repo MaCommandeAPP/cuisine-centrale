@@ -40,7 +40,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       </div>
       <FiltreTableau cible="commandes-liste" placeholder="Rechercher un établissement, une tournée…" filtres={[
         { valeur: "manquante", libelle: "Non reçues" }, { valeur: "BROUILLON", libelle: "Brouillons" }, { valeur: "corrigee", libelle: "Corrigées après limite" },
-        { valeur: "EN_PRODUCTION", libelle: "En production" }, { valeur: "EN_LIVRAISON", libelle: "En livraison" }, { valeur: "LIVREE", libelle: "Livrées" },
+        { valeur: "EN_PRODUCTION", libelle: "En production" }, { valeur: "EN_LIVRAISON", libelle: "En livraison" }, { valeur: "LIVREE", libelle: "Livrées" }, { valeur: "FACTUREE", libelle: "Facturées" },
       ]} />
       <div id="commandes-liste">
       {(["MIDI", "SOIR"] as const).map((repas) => {

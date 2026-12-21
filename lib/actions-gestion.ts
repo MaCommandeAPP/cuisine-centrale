@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { db } from "./db";
 import { exigerRole, hacherMotDePasse, verifierMotDePasse, ouvrirSession, motDePasseValide, sitesAttribues } from "./auth";
 import { cookies } from "next/headers";
-import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, libelleMois, moisSuivant, envoiBloquant, bornesDecade, decadeTerminee, decadeDuJour, produitsAInventorier } from "./gestion";
+import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, livraisonsAFacturer, commandesAFacturer, libelleMois, moisSuivant, envoiBloquant, bornesDecade, decadeTerminee, decadeDuJour, produitsAInventorier } from "./gestion";
 import { versDate } from "./dates";
 import { geocoder } from "./geo";
 import { rattacherCuisineUnique } from "./cuisines";
@@ -490,6 +490,10 @@ export async function emettreFacture(f: FormData) {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${site.id})`;
     const numero = await numeroSuivant(tx, site.id, "FA", facture.date.getUTCFullYear());
     await tx.facture.update({ where: { id: facture.id }, data: { numero, statut: "EMISE", emiseLe: new Date() } });
+    // Repas livrés à un client : ses commandes du mois passent au statut « Facturée »
+    if (facture.type === "LIVRAISONS" && facture.etablissementId && facture.mois) {
+      await tx.commande.updateMany({ where: commandesAFacturer(facture.etablissementId, facture.mois, facture.date), data: { statut: "FACTUREE", factureId: facture.id } });
+    }
   });
   revalidatePath(`/gestion/${site.id}`, "layout");
   redirect(`${retour}?emise=1`);
@@ -523,6 +527,8 @@ export async function creerAvoir(f: FormData) {
       },
     });
     await tx.facture.update({ where: { id: origine.id }, data: { statut: "ANNULEE" } });
+    // Facture de repas livrés annulée : les commandes redeviennent « Livrée » et pourront être refacturées
+    if (origine.type === "LIVRAISONS") await tx.commande.updateMany({ where: { factureId: origine.id }, data: { statut: "LIVREE", factureId: null } });
     return a;
   });
   revalidatePath(`/gestion/${siteId}`, "layout");
@@ -575,6 +581,40 @@ export async function genererFactureRepas(f: FormData) {
     : await db.facture.create({ data: { siteId, type: "REPAS", mois, ...donnees, lignes: { create: lignes } } });
   revalidatePath(`/gestion/${siteId}`, "layout");
   redirect(`/gestion/${siteId}/factures/${facture.id}?generee=1`);
+}
+
+// ---------- Factures des repas livrés aux clients d'une cuisine centrale (d'après les commandes) ----------
+// Crée (ou met à jour tant qu'il est en brouillon) le brouillon de facture de chaque client livré dans le mois
+export async function genererFacturesClients(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  const { site } = await exigerSiteGestion(siteId, "factures");
+  const mois = moisValide(txt(f, "mois"));
+  const retour = `/gestion/${siteId}/factures?mois=${mois}`;
+  if (!site.accesCuisineCentrale) redirect(retour);
+  const seul = ent(f, "etablissementId");
+  const { clients } = await livraisonsAFacturer(site, mois);
+  const aFaire = clients.filter((c) => (!seul || c.etab.id === seul) && c.lignes.length);
+  if (!aFaire.length) err(retour, `Aucune facture à préparer en ${libelleMois(mois).toLowerCase()}.`);
+  const sansTarif = aFaire.filter((c) => c.manquants.length);
+  const prets = aFaire.filter((c) => !c.manquants.length);
+  const aujourdhui = versDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()));
+  const finMois = new Date(versDate(`${moisSuivant(mois)}-01`).getTime() - 86400000);
+  const date = aujourdhui < finMois ? aujourdhui : finMois;
+  // Une seule facture par client à la fois : le brouillon couvre les commandes non facturées jusqu'à sa date
+  for (const c of prets) {
+    const lignes = c.lignes.map((l, i) => ({ designation: `${l.service} · ${l.convive}`, quantite: l.nb, unite: "repas", prixHT: l.prixHT!, tauxTva: l.tauxTva, ordre: i + 1 }));
+    const donnees = {
+      date, echeance: new Date(date.getTime() + site.delaiPaiement * 86400000), etablissementId: c.etab.id,
+      clientNom: c.etab.factureNom ?? c.etab.nom, clientAdresse: c.etab.factureAdresse ?? c.etab.adresse, clientSiret: c.etab.factureSiret, clientTva: c.etab.factureTva,
+      objet: `Repas livrés à ${c.etab.nom} en ${libelleMois(mois).toLowerCase()} (${c.nbCommandes} commande${c.nbCommandes > 1 ? "s" : ""})`,
+    };
+    if (c.facture) await db.$transaction([db.ligneFacture.deleteMany({ where: { factureId: c.facture.id } }), db.facture.update({ where: { id: c.facture.id }, data: { ...donnees, lignes: { create: lignes } } })]);
+    else await db.facture.create({ data: { siteId, type: "LIVRAISONS", mois, ...donnees, lignes: { create: lignes } } });
+  }
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  const msg = `${prets.length} brouillon${prets.length > 1 ? "s" : ""} préparé${prets.length > 1 ? "s" : ""}.`;
+  if (sansTarif.length) err(retour, `${msg} Tarif manquant pour ${sansTarif.map((c) => c.etab.nom).join(", ")} : ${[...new Set(sansTarif.flatMap((c) => c.manquants.map((l) => `${l.service} · ${l.convive}`)))].join(", ")}.`);
+  redirect(`${retour}&ok=clients&n=${prets.length}#clients-livres`);
 }
 
 // ---------- Envoi des factures fournisseurs au siège (par décade) ----------

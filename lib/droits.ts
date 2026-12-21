@@ -14,7 +14,7 @@ export const DROITS: { cle: Droit; libelle: string; detail: string }[] = [
   { cle: "clients", libelle: "Clients", detail: "Établissements clients et accès au site de commande" },
   { cle: "referentiels", libelle: "Fiches et référentiels", detail: "Fiches recettes, produits, fournisseurs, types de convives" },
   { cle: "fournisseurs", libelle: "Commandes fournisseurs", detail: "Besoins, bons de commande, envoi (e-mail, EDI), réception" },
-  { cle: "haccp", libelle: "HACCP", detail: "Hygiène et traçabilité de la cuisine centrale" },
+  { cle: "haccp", libelle: "HACCP", detail: "Plan de maîtrise sanitaire de chaque site : cuisine centrale, restaurant, cuisine sur place" },
 ];
 
 export const FONCTIONS: { cle: string; libelle: string; droits: Droit[] }[] = [

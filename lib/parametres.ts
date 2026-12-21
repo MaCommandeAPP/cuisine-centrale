@@ -6,7 +6,16 @@ export async function lireParametres() {
 }
 
 /** Champs propres à chaque cuisine centrale (identité imprimée sur les étiquettes, plans et bons de commande). */
-export const CHAMPS_CUISINE = ["nomCuisine", "adresse", "telephone", "numeroAgrement", "conservation", "mentionEtiquette", "gln"] as const;
+export const CHAMPS_CUISINE = [
+  "nomCuisine", "adresse", "telephone", "numeroAgrement", "conservation", "mentionEtiquette", "gln",
+  // Livraisons et tournées : propres à chaque cuisine centrale (réglées dans ses Réglages du site)
+  "dureeMaxTournee", "portionsParConteneur", "vitesseMoyenne", "routage", "eviterPeages", "joursLivraison",
+] as const;
+/** Réglages de livraison à recopier dans une nouvelle cuisine (valeurs des réglages communs). */
+export async function livraisonsParDefaut() {
+  const c = await lireParametres();
+  return { dureeMaxTournee: c.dureeMaxTournee, portionsParConteneur: c.portionsParConteneur, vitesseMoyenne: c.vitesseMoyenne, routage: c.routage, eviterPeages: c.eviterPeages, joursLivraison: c.joursLivraison };
+}
 
 /**
  * Paramètres d'une cuisine centrale : ceux du code de gestion « cuisine centrale » s'il en a,

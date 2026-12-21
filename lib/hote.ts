@@ -41,3 +41,11 @@ export function identifiantValide(id: string) {
 export function proposerIdentifiant(nom: string) {
   return nom.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
 }
+
+/** Adresse absolue sur l'adresse ouverte par la personne (et non l'adresse interne du serveur) : pour les redirections. */
+export function urlSurHote(req: Request, chemin: string) {
+  const interne = new URL(req.url);
+  const hote = (req.headers.get("x-forwarded-host") ?? req.headers.get("host"))?.split(",")[0].trim();
+  const proto = req.headers.get("x-forwarded-proto")?.split(",")[0].trim() ?? interne.protocol.replace(":", "");
+  return new URL(chemin, hote ? `${proto}://${hote}` : interne);
+}

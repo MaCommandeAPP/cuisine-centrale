@@ -11,6 +11,7 @@ import { cookies } from "next/headers";
 import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, livraisonsAFacturer, commandesAFacturer, repasDeCommande, SERVICE_DU_REPAS, libelleMois, moisSuivant, envoiBloquant, bornesDecade, decadeTerminee, decadeDuJour, produitsAInventorier } from "./gestion";
 import { versDate } from "./dates";
 import { geocoder } from "./geo";
+import { livraisonsParDefaut } from "./parametres";
 import { rattacherCuisineUnique } from "./cuisines";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -102,7 +103,7 @@ export async function creerSiteGestion(_: ResultatCode, f: FormData): Promise<Re
     const adresse = opt(f, "adresseCuisine");
     const pos = adresse ? await geocoder(adresse).catch(() => null) : null;
     await db.parametres.create({
-      data: { siteId: nouveau.id, nomCuisine: txt(f, "nomCuisine") || nom, numeroAgrement: agrement, adresse, telephone: opt(f, "telephoneCuisine"), latitude: pos?.lat ?? null, longitude: pos?.lon ?? null },
+      data: { siteId: nouveau.id, ...(await livraisonsParDefaut()), nomCuisine: txt(f, "nomCuisine") || nom, numeroAgrement: agrement, adresse, telephone: opt(f, "telephoneCuisine"), latitude: pos?.lat ?? null, longitude: pos?.lon ?? null },
     });
   }
   // Premier code « cuisine centrale » : les données de la cuisine (tournées, stock, HACCP, clients) lui sont rattachées
@@ -170,6 +171,13 @@ export async function enregistrerReglagesCuisine(f: FormData) {
     nomCuisine: txt(f, "nomCuisine") || site.nom, adresse: opt(f, "adresseCuisine"), telephone: opt(f, "telephone"),
     numeroAgrement: opt(f, "numeroAgrement"), conservation: txt(f, "conservation") || "À conserver entre 0 et 3 °C",
     mentionEtiquette: opt(f, "mentionEtiquette"), gln: opt(f, "gln"),
+    // Livraisons et tournées de cette cuisine
+    dureeMaxTournee: Math.min(900, Math.max(60, Math.round(Number(txt(f, "dureeMaxHeures").replace(",", ".")) * 60) || 420)),
+    portionsParConteneur: Math.min(500, Math.max(1, Number(txt(f, "portionsParConteneur")) || 50)),
+    vitesseMoyenne: Math.min(110, Math.max(15, Number(txt(f, "vitesseMoyenne")) || 45)),
+    routage: txt(f, "routage") === "OSRM" ? "OSRM" : "ESTIMATION",
+    eviterPeages: f.get("eviterPeages") === "on",
+    joursLivraison: (() => { const j = f.getAll("joursLivraison").map(Number).filter((x) => x >= 0 && x <= 6); return j.length ? j : [0, 1, 2, 3, 4, 5, 6]; })(),
   };
   // Position de la cuisine (départ des tournées) : saisie, sinon calculée depuis l'adresse
   const avant = await db.parametres.findUnique({ where: { siteId } });

@@ -12,7 +12,7 @@ export const MODULES_GESTION = [
   { cle: "allotissement", libelle: "Allotissement", detail: "avec la cuisine centrale : local et étagères, place de chaque client, vue 3D, contrôle des NC au chargement" },
   { cle: "referentiels", libelle: "Fiches et référentiels", detail: "fiches recettes, catalogue produits, fournisseurs, types de convives" },
   { cle: "fournisseurs", libelle: "Commandes fournisseurs", detail: "bons de commande, envoi par e-mail ou EDI, réception reliée aux achats et au HACCP" },
-  { cle: "haccp", libelle: "HACCP", detail: "réception et lots, températures, cuissons, plats témoins, nettoyage, traçabilité" },
+  { cle: "haccp", libelle: "HACCP", detail: "pour tout site : réception, températures, cuissons, plats témoins, nettoyage, traçabilité" },
 ] as const;
 
 export type CleModule = (typeof MODULES_GESTION)[number]["cle"];

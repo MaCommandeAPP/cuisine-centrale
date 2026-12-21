@@ -52,6 +52,14 @@ export default async function Page({ params, searchParams }: {
           : <p className="erreur">Base injoignable. Vérifiez que PostgreSQL tourne et que la base existe.</p>}
       </div>
 
+      <h3>Ouvrir un module (pour tester)</h3>
+      <div className="carte ligne">
+        {[["/admin", "Administration"], ["/", "Cuisine centrale"], ["/allotissement", "Allotissement"], ["/conditionnement", "Conditionnement"], ["/haccp/cuisine", "HACCP"], ["/commandes-fournisseurs", "Commandes fournisseurs"], ["/chauffeur", "Espace chauffeur"], ["/client", "Site de commande des clients"]].map(([c, l]) => (
+          <a key={c} href={`${url}${c}`} target="_blank" rel="noreferrer" className="bouton second">{l}</a>
+        ))}
+      </div>
+      <p className="muted petit-texte">S&apos;ouvre dans un nouvel onglet, à l&apos;adresse de la société (connectez-vous avec un compte de la société).</p>
+
       <h3>Administrateurs de la société</h3>
       <div className="carte">
         {admins.length ? (

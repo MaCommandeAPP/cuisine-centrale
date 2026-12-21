@@ -16,7 +16,7 @@ export default function MenuAdmin({ u }: { u: UtilisateurConnecte }) {
     <nav className="menu menu-admin" data-contexte={`${u.nom} · Administration`}>
       <MemoEspace espace="admin" />
       <OublierGestion />
-      <div className="marque"><div className="logo logo-admin">A</div><div><strong>Administration</strong><span>Tous les sites</span></div></div>
+      <div className="marque"><div className="logo logo-admin">A</div><div><strong>Administration</strong></div></div>
       <LienMenu href="/admin" icone="accueil" exact>Tableau de bord</LienMenu>
       {v("cuisine") && <GroupeMenu id="a-clients" titre="Clients" ouvertParDefaut chemins={["/admin/etablissements"]}>
         <LienMenu href="/admin/etablissements" icone="etablissements">Établissements</LienMenu>
@@ -36,13 +36,6 @@ export default function MenuAdmin({ u }: { u: UtilisateurConnecte }) {
           <LienMenu href="/admin/fournisseurs" icone="fournisseurs">Fournisseurs</LienMenu>
         </>}
         <LienMenu href="/admin/convives" icone="convives">Types de convives</LienMenu>
-      </GroupeMenu>
-      <GroupeMenu id="a-modules" titre="Ouvrir un module" ouvertParDefaut chemins={[]}>
-        {v("cuisine") && <LienMenu href="/" icone="production" exact>Cuisine centrale</LienMenu>}
-        {(v("fournisseurs") || v("cuisine")) && <LienMenu href="/commandes-fournisseurs" icone="panier">Commandes fournisseurs</LienMenu>}
-        {v("haccp") && <LienMenu href="/haccp/cuisine" icone="alerte">HACCP</LienMenu>}
-        {v("allotissement") && <LienMenu href="/allotissement" icone="etageres">Allotissement</LienMenu>}
-        {v("cuisine") && <LienMenu href="/chauffeur" icone="telephone" nouvelOnglet>Espace chauffeur</LienMenu>}
       </GroupeMenu>
       <GroupeMenu id="a-reglages" titre="Réglages" chemins={["/admin/premiers-pas", "/admin/utilisateurs", "/admin/parametres", "/admin/mise-a-jour", "/admin/vider"]}>
         <LienMenu href="/admin/premiers-pas" icone="accueil">Premiers pas</LienMenu>

@@ -6,7 +6,7 @@ import { lireParametres } from "@/lib/parametres";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Livraisons", manifest: "/manifest.webmanifest", appleWebApp: { capable: true, title: "Livraisons", statusBarStyle: "default" as const } };
-export const viewport = { themeColor: "#0f766e", width: "device-width", initialScale: 1 };
+export const viewport = { themeColor: "#1e2228", width: "device-width", initialScale: 1 };
 
 // Espace chauffeur : pensé pour le téléphone
 export default async function Layout({ children }: { children: React.ReactNode }) {

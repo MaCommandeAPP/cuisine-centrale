@@ -7,6 +7,30 @@ import { usePathname, useRouter } from "next/navigation";
 // fil d'Ariane, recherche rapide de n'importe quelle page (Ctrl/⌘ + K),
 // menu repliable sur ordinateur et menu tiroir sur tablette ou téléphone.
 type Page = { href: string; titre: string; groupe: string; espace: string };
+type Onglet = { href: string; titre: string; icone: string; actif: boolean };
+
+// Téléphone : barre d'onglets en bas, tirée du menu latéral (accueil + première page de chaque section)
+function lireOnglets(): Onglet[] {
+  const nav = document.querySelector("nav.menu");
+  if (!nav) return [];
+  const utile = (a: HTMLAnchorElement | null) => !!a && !!a.getAttribute("href") && a.target !== "_blank";
+  const onglets: Onglet[] = [];
+  const directs = Array.from(nav.querySelectorAll<HTMLAnchorElement>(":scope > a.lien")).filter(utile);
+  const accueil = directs.find((a) => /tableau de bord/i.test(a.textContent ?? "")) ?? directs[0];
+  if (accueil) onglets.push({ href: accueil.getAttribute("href")!, titre: "Accueil", icone: accueil.querySelector("svg")?.outerHTML ?? "", actif: accueil.classList.contains("actif") });
+  // Sections ouvertes d'abord ; on laisse de côté les listes (« Mes codes de gestion (3) »)
+  const groupes = Array.from(nav.querySelectorAll<HTMLElement>(".groupe-menu"))
+    .filter((g) => !/\(\d+\)/.test(g.querySelector(".groupe-nom")?.textContent ?? ""))
+    .sort((a, b) => Number(b.classList.contains("ouvert") || b.classList.contains("contient-actif")) - Number(a.classList.contains("ouvert") || a.classList.contains("contient-actif")));
+  groupes.forEach((g) => {
+    if (onglets.length >= 4) return;
+    const a = Array.from(g.querySelectorAll<HTMLAnchorElement>("a.lien")).find(utile);
+    if (!a || onglets.some((o) => o.href === a.getAttribute("href"))) return;
+    const titre = (g.querySelector(".groupe-nom")?.textContent ?? a.textContent ?? "").replace(/\s*\(.*\)$/, "").trim();
+    onglets.push({ href: a.getAttribute("href")!, titre, icone: a.querySelector("svg")?.outerHTML ?? "", actif: g.classList.contains("contient-actif") });
+  });
+  return onglets;
+}
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -48,6 +72,7 @@ export default function Ergonomie() {
   const router = useRouter();
   const [actif, setActif] = useState(false);
   const [pages, setPages] = useState<Page[]>([]);
+  const [onglets, setOnglets] = useState<Onglet[]>([]);
   const [ariane, setAriane] = useState<{ groupe: string; titre: string } | null>(null);
   const [ouvert, setOuvert] = useState(false);
   const [q, setQ] = useState("");
@@ -76,6 +101,7 @@ export default function Ergonomie() {
       document.body.classList.toggle("avec-barre", !!nav);
       if (!nav) return;
       setPages(lirePages());
+      setOnglets(lireOnglets());
       // Infobulle sur chaque lien, utile quand le menu est replié en icônes
       nav.querySelectorAll<HTMLAnchorElement>("a.lien").forEach((l) => { if (!l.title) l.title = (l.textContent ?? "").trim(); });
       const a = nav.querySelector<HTMLAnchorElement>("a.lien.actif");
@@ -88,7 +114,6 @@ export default function Ergonomie() {
 
   useEffect(() => {
     if (localStorage.getItem("menu-replie") === "1") document.body.classList.add("menu-replie");
-    if (localStorage.getItem("theme") === "classique") document.body.classList.add("theme-classique");
     const clavier = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPages(lirePages()); setOuvert((o) => !o); }
       else if (e.key === "Escape") { setOuvert(false); document.body.classList.remove("menu-ouvert"); }
@@ -124,16 +149,27 @@ export default function Ergonomie() {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg>
           <span>Mon profil</span>
         </a>
-        <button type="button" className="barre-bouton bouton-style" title="Changer de style (pro / classique)" aria-label="Changer de style"
-          onClick={() => { const c = document.body.classList.toggle("theme-classique"); localStorage.setItem("theme", c ? "classique" : "pro"); }}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 000 18z" fill="currentColor" /></svg>
-        </button>
         <button type="button" className="recherche-rapide" onClick={() => { setPages(lirePages()); setOuvert(true); }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <span>Aller à une page…</span><kbd>Ctrl K</kbd>
         </button>
       </header>
       <div className="voile-tiroir no-print" onClick={() => document.body.classList.remove("menu-ouvert")} />
+      {onglets.length > 1 && (
+        <nav className="onglets-bas no-print" aria-label="Navigation rapide">
+          {onglets.map((o) => (
+            <a key={o.href} href={o.href} className={o.actif ? "actif" : ""} aria-current={o.actif ? "page" : undefined}
+              onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); router.push(o.href); }}>
+              <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: o.icone }} style={{ display: "contents" }} />
+              <span>{o.titre}</span>
+            </a>
+          ))}
+          <button type="button" onClick={() => document.body.classList.toggle("menu-ouvert")} aria-label="Ouvrir le menu complet">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+            <span>Menu</span>
+          </button>
+        </nav>
+      )}
       {ouvert && (
         <div className="palette-fond" onMouseDown={() => setOuvert(false)}>
           <div className="palette" role="dialog" aria-label="Aller à une page" onMouseDown={(e) => e.stopPropagation()}>

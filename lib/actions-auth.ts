@@ -211,10 +211,10 @@ export async function demanderLienConnexion(f: FormData) {
     await envoyerEmail(email, `Votre lien de connexion · ${etab!.nom}`,
       `Bonjour,\n\nPour accéder à l'espace de commande de ${etab!.nom}, ouvrez ce lien (valable 15 minutes, utilisable une seule fois) :\n${url}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n\n${cuisine}`,
       `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#1c2430">
-        <p style="font-size:13px;color:#0f766e;font-weight:bold;letter-spacing:.05em;text-transform:uppercase">${esc(cuisine)}</p>
+        <p style="font-size:13px;color:#2563d9;font-weight:bold;letter-spacing:.05em;text-transform:uppercase">${esc(cuisine)}</p>
         <h1 style="font-size:22px">Votre lien de connexion</h1>
         <p>Pour accéder à l'espace de commande de <strong>${esc(etab!.nom)}</strong>, cliquez sur le bouton ci-dessous.</p>
-        <p style="margin:28px 0"><a href="${url}" style="background:#0f766e;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">Accéder à mon espace</a></p>
+        <p style="margin:28px 0"><a href="${url}" style="background:#2563d9;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">Accéder à mon espace</a></p>
         <p style="font-size:13px;color:#5b6573">Ce lien est valable 15 minutes et ne fonctionne qu'une fois. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.</p>
       </div>`);
     if (!(await smtpConfigure()) && process.env.NODE_ENV !== "production") lienDev = `&dev=${encodeURIComponent(url)}`;

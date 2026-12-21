@@ -14,12 +14,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <div className="page-connexion">
       <div className="visuel">
-        <div className="marque" style={{ padding: 0 }}><div className="logo" style={{ background: "rgba(255,255,255,.18)" }}>CC</div><strong style={{ color: "#fff" }}>Cuisine centrale</strong></div>
+        <div className="marque" style={{ padding: 0 }}><div className="logo" style={{ background: "#2563d9" }}>CC</div><strong style={{ color: "#fff" }}>Cuisine centrale</strong></div>
         <div>
           <h1>Bienvenue dans l&apos;équipe.</h1>
           <p>Votre compte a été préparé par l&apos;administrateur. Choisissez votre mot de passe : vous entrerez directement dans votre espace.</p>
         </div>
-        <span style={{ fontSize: 13, color: "#9fd8cd" }}>Ensuite, connectez-vous avec votre adresse e-mail sur la page de connexion.</span>
+        <span style={{ fontSize: 13, color: "#a9b0bc" }}>Ensuite, connectez-vous avec votre adresse e-mail sur la page de connexion.</span>
       </div>
       <div className="formulaire">
         {inv ? (

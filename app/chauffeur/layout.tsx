@@ -12,7 +12,7 @@ export const viewport = { themeColor: "#1e2228", width: "device-width", initialS
 
 // Espace chauffeur : pensé pour le téléphone
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE", "DIRECTEUR");
   await exigerModuleVendu("cuisine");
   if (u.role !== "CHAUFFEUR" && !peut(u, "livraisons")) redirect("/");
   const prm = await lireParametres();

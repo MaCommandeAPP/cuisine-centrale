@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 const LIBELLE = { PREVUE: "À démarrer", EN_COURS: "En cours", TERMINEE: "Terminée" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
-  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE", "DIRECTEUR");
   if (u.role !== "CHAUFFEUR" && !peut(u, "livraisons")) redirect("/");
   const { date: q } = await searchParams;
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(q ?? "") ? q! : aujourdhuiISO();

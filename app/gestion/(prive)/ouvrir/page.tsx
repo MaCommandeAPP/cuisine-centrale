@@ -13,12 +13,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   return (
     <div className="page-connexion">
       <div className="visuel">
-        <div className="marque" style={{ padding: 0 }}><div className="logo" style={{ background: "rgba(255,255,255,.18)" }}>€</div><strong style={{ color: "#fff" }}>Ouverture d&apos;une gestion</strong></div>
+        <div className="marque" style={{ padding: 0 }}><div className="logo" style={{ background: "#2563d9" }}>€</div><strong style={{ color: "#fff" }}>Ouverture d&apos;une gestion</strong></div>
         <div>
           <h1>{site ? site.nom : "Choisissez la gestion à ouvrir"}</h1>
           <p>Une fois la gestion ouverte, tous les modules (effectifs, achats, HACCP, commandes fournisseurs, cuisine centrale…) concernent uniquement ce code de gestion. Revenez à votre profil à tout moment avec « Mon profil », en haut de l&apos;écran.</p>
         </div>
-        <span style={{ fontSize: 13, color: "#9fd8cd" }}>{u.nom}</span>
+        <span style={{ fontSize: 13, color: "#a9b0bc" }}>{u.nom}</span>
       </div>
       <div className="formulaire">
         <form action={ouvrirGestion}>

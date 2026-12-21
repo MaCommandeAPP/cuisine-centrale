@@ -15,7 +15,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   return (
     <div className="page-connexion">
       <div className="visuel">
-        <div className="marque" style={{ padding: 0 }}><div className="logo" style={{ background: "rgba(255,255,255,.18)" }}>CC</div><strong style={{ color: "#fff" }}>Cuisine centrale</strong></div>
+        <div className="marque" style={{ padding: 0 }}><div className="logo" style={{ background: "#2563d9" }}>CC</div><strong style={{ color: "#fff" }}>Cuisine centrale</strong></div>
         <div>
           <h1>Les commandes de vos établissements, de la saisie à la livraison.</h1>
           <p>Un seul outil pour recevoir les commandes, calculer la production et préparer les livraisons.</p>
@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             <li>Plan de production et achats calculés automatiquement</li>
           </ul>
         </div>
-        <span style={{ fontSize: 13, color: "#9fd8cd" }}>Liaison froide · 7 jours sur 7 · midi et soir</span>
+        <span style={{ fontSize: 13, color: "#a9b0bc" }}>Liaison froide · 7 jours sur 7 · midi et soir</span>
       </div>
       <div className="formulaire">
         {premier ? (

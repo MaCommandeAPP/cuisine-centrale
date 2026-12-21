@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 const ONGLETS: [string, string][] = [
-  ["/conditionnement", "Générer les conditionnements"],
+  ["/conditionnement", "Feuille de production"],
   ["/conditionnement/contenants", "Mes conditionnements"],
   ["/conditionnement/modeles", "Mes modèles"],
   ["/conditionnement/attribution", "Attribution condi."],

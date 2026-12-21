@@ -6,6 +6,8 @@ import { parametresCuisine } from "@/lib/parametres";
 import { genererConditionnements, type GroupeCondi } from "@/lib/conditionnements";
 import { aujourdhuiISO, versDate, ajouterJours, versISO } from "@/lib/dates";
 import BoutonImprimer from "@/components/BoutonImprimer";
+import { db } from "@/lib/db";
+import { enregistrerPlan } from "@/lib/actions";
 import OngletsCondi from "@/components/OngletsCondi";
 
 export const dynamic = "force-dynamic";
@@ -15,26 +17,39 @@ const jourCourt = (iso: string) => new Intl.DateTimeFormat("fr-FR", { weekday: "
 const jourNum = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
 const VUES: [string, string][] = [["condi", "Récap. des conditionnements"], ["production", "Production totale (poids net)"], ["commandes", "Récap. des commandes"], ["clients", "Détail par client"]];
 
-// Générer les conditionnements : commandes de la période → contenants par plat (selon les modèles), production en poids net
-export default async function Page({ searchParams }: { searchParams: Promise<{ du?: string; au?: string; repas?: string; vue?: string; atelier?: string }> }) {
+// Feuille de production (Générer les conditionnements) : un seul écran en trois panneaux comme dans les logiciels de cuisine centrale.
+// À gauche les critères et le récap. des commandes ; à droite le récap. des conditionnements et la production totale en poids net.
+// La production se fait au conditionnement (bacs calculés d'après les modèles) ou au poids (la cuisine choisit ses bacs) : choix sur l'écran.
+export default async function Page({ searchParams }: { searchParams: Promise<{ du?: string; au?: string; repas?: string; vue?: string; atelier?: string; mode?: string; clients?: string | string[]; par?: string; imprimer?: string }> }) {
   const u = await exigerDroit("production");
   const sp = await searchParams;
   const demain = versISO(ajouterJours(versDate(aujourdhuiISO()), 1));
   const du = sp.du ?? demain;
   const au = sp.au && sp.au >= du ? sp.au : du;
   const repas: Repas[] = sp.repas === "MIDI" ? ["MIDI"] : sp.repas === "SOIR" ? ["SOIR"] : ["MIDI", "SOIR"];
-  const vue = VUES.some(([v]) => v === sp.vue) ? sp.vue! : "condi";
+  const filtre = await filtreCommandesClients(u);
+  // Clients ayant commandé sur la période (filtre « Uniquement les clients »)
+  const clientsPeriode = await db.etablissement.findMany({
+    where: { commandes: { some: { ...filtre, date: { gte: versDate(du), lte: versDate(au) }, repas: { in: repas }, statut: { not: "BROUILLON" } } } },
+    orderBy: { nom: "asc" }, select: { id: true, nom: true },
+  });
+  const choisis = [sp.clients ?? []].flat().flatMap((x) => x.split(",")).map(Number).filter((id) => clientsPeriode.some((c) => c.id === id));
   const [jours, prm] = await Promise.all([
-    genererConditionnements(versDate(du), versDate(au), repas, await filtreCommandesClients(u)),
+    genererConditionnements(versDate(du), versDate(au), repas, choisis.length ? { AND: [filtre, { etablissementId: { in: choisis } }] } : filtre),
     parametresCuisine(await cuisineCourante(u)),
   ]);
-  const auPoids = prm?.modeProduction === "POIDS";
+  // Mode de production : choisi sur l'écran, sinon celui des réglages de la cuisine
+  const auPoids = sp.mode ? sp.mode === "poids" : prm?.modeProduction === "POIDS";
+  const parProd = sp.par === "prod";
   const ateliers = [...new Set(jours.flatMap((j) => [...j.groupes.map((g) => g.atelier), ...j.production.map((p) => p.atelier)]))].sort();
   const atelier = sp.atelier && ateliers.includes(sp.atelier) ? sp.atelier : "";
   const garder = <T extends { atelier: string }>(l: T[]) => (atelier ? l.filter((x) => x.atelier === atelier) : l);
-  const lien = (v: string) => `/conditionnement?${new URLSearchParams({ du, au, repas: sp.repas ?? "", atelier, vue: v })}`;
+  const params = (q: Record<string, string>) => `/conditionnement?${new URLSearchParams({ du, au, repas: sp.repas ?? "", atelier, mode: auPoids ? "poids" : "condi", clients: choisis.join(","), par: parProd ? "prod" : "conso", ...q })}`;
+  const imprimer = VUES.some(([v]) => v === sp.imprimer) ? sp.imprimer! : null;
+  const vue = imprimer ?? (VUES.some(([v]) => v === sp.vue) ? sp.vue! : "condi");
   const titre = VUES.find(([v]) => v === vue)![1];
   const periode = du === au ? jourCourt(du) : `du ${jourCourt(du)} au ${jourCourt(au)}`;
+  const unSeulRepas = du === au && repas.length === 1;
 
   const lignesGroupe = (g: GroupeCondi) => auPoids ? (
     // Production au poids : la cuisine choisit elle-même ses bacs
@@ -57,35 +72,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     )) : []),
   ]);
 
-  return (
+  const tableau = (v: string) => (
     <>
-      <div className="no-print">
-        <h2>Conditionnement</h2>
-        <OngletsCondi actif="/conditionnement" />
-        <form className="carte ligne" style={{ alignItems: "flex-end" }}>
-          <label className="champ">Date de consommation du<input type="date" name="du" defaultValue={du} /></label>
-          <label className="champ">au<input type="date" name="au" defaultValue={au} /></label>
-          <label className="champ">Service<select name="repas" defaultValue={sp.repas ?? ""}><option value="">Midi et soir</option><option value="MIDI">Midi</option><option value="SOIR">Soir</option></select></label>
-          <label className="champ">Atelier<select name="atelier" defaultValue={atelier}><option value="">Tous</option>{ateliers.map((a) => <option key={a}>{a}</option>)}</select></label>
-          <input type="hidden" name="vue" value={vue} />
-          <button>Générer les conditionnements</button>
-          <BoutonImprimer libelle="Imprimer / PDF" />
-        </form>
-        <p className="muted">
-          Production {auPoids ? <strong>au poids</strong> : <strong>au conditionnement</strong>} : {auPoids ? "le poids de chaque client, la cuisine choisit ses bacs." : "les contenants sont calculés d'après le modèle de chaque fiche (Attribution condi.)."}
-          {" "}Se change dans les Réglages du site de la cuisine.
-        </p>
-        <div className="onglets-menus" style={{ marginBottom: 12 }}>
-          {VUES.map(([v, l]) => <Link key={v} href={lien(v)} className={`onglet-menu${v === vue ? " actif" : ""}`}>{l}</Link>)}
-        </div>
-      </div>
-
-      {jours.length === 0 ? <div className="carte"><p className="muted">Aucune commande pour cette période.</p></div> : (
-        <div className="carte">
-          <h2 style={{ margin: "0 0 2px" }}>{vue === "condi" ? "Liste des conditionnements" : titre} : <span style={{ fontWeight: 400 }}>{periode}</span></h2>
-          <p style={{ margin: "0 0 12px", fontWeight: 600 }}>Par date de conso.{atelier && ` · ${atelier}`}</p>
-
-          {vue === "condi" && (
+          {v === "condi" && (
             <table className="liste-condi">
               <thead><tr><th>Liste des fiches recettes</th><th className="c">Unité</th><th className="n">{auPoids ? "Bac choisi" : "Nb. condi."}</th><th className="n">{auPoids ? "Poids" : "Pds. max"}</th><th className="c">Atelier</th></tr></thead>
               <tbody>
@@ -103,21 +92,25 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
             </table>
           )}
 
-          {vue === "production" && (
+          {v === "production" && (
             <table className="liste-condi">
               <thead><tr><th>Production totale (poids net)</th><th className="c">Unité</th><th className="n">Gr. total</th><th className="c">Atelier</th><th className="c">Produit le</th><th className="c">Date conso.</th></tr></thead>
               <tbody>
-                {jours.map((j) => [
-                  <tr key={j.date} className="jour"><td colSpan={6}>{jourCourt(j.date)}</td></tr>,
-                  ...garder(j.production).map((p) => (
-                    <tr key={`${j.date}|${p.recette}`}><td>{p.recette}</td><td className="c">Gr</td><td className="n">{g2(p.poids)}</td><td className="c">{p.atelier}</td><td className="c">{jourNum(p.produitLe)}</td><td className="c">{jourNum(j.date)}</td></tr>
+                {(parProd
+                  // Par date de production : ce que chaque journée de travail doit sortir, toutes dates de conso. confondues
+                  ? [...new Set(jours.flatMap((j) => j.production.map((p) => p.produitLe)))].sort().map((d) => ({ titre: `Produit le ${jourCourt(d)}`, cle: `p${d}`, lignes: jours.flatMap((j) => garder(j.production).filter((p) => p.produitLe === d).map((p) => ({ ...p, conso: j.date }))) }))
+                  : jours.map((j) => ({ titre: jourCourt(j.date), cle: j.date, lignes: garder(j.production).map((p) => ({ ...p, conso: j.date })) }))
+                ).map((b) => [
+                  <tr key={b.cle} className="jour"><td colSpan={6}>{b.titre}</td></tr>,
+                  ...b.lignes.map((p) => (
+                    <tr key={`${b.cle}|${p.conso}|${p.recette}`}><td>{p.recette}</td><td className="c">Gr</td><td className="n">{g2(p.poids)}</td><td className="c">{p.atelier}</td><td className="c">{jourNum(p.produitLe)}</td><td className="c">{jourNum(p.conso)}</td></tr>
                   )),
                 ])}
               </tbody>
             </table>
           )}
 
-          {vue === "commandes" && (
+          {v === "commandes" && (
             <table className="liste-condi">
               <thead><tr><th>Récap. des commandes</th><th>Convive</th><th className="n">Gr.</th><th className="n">Eff.</th><th className="n">Poids</th></tr></thead>
               <tbody>
@@ -141,7 +134,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
             </table>
           )}
 
-          {vue === "clients" && (
+          {v === "clients" && (
             <table className="liste-condi">
               <thead><tr><th>Client et plat</th><th>Conditionnement</th><th className="n">Nb.</th><th className="n">Poids par contenant</th><th className="c">Atelier</th></tr></thead>
               <tbody>
@@ -163,8 +156,91 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
               </tbody>
             </table>
           )}
+    </>
+  );
+  const vide = <p className="muted" style={{ margin: 8 }}>Aucune commande pour cette période.</p>;
+  const entetePanneau = (v: string, extra?: React.ReactNode) => (
+    <div className="panneau-titre no-print">
+      <strong>{VUES.find(([x]) => x === v)![1]}</strong>
+      {extra}
+      <Link className="bouton second petit-bouton" href={params({ imprimer: v })} title="Imprimer ou enregistrer en PDF">🖨 Imprimer</Link>
+    </div>
+  );
+
+  // Impression d'un panneau : la liste seule, en pleine page (PDF « Liste des conditionnements »…)
+  if (imprimer) return (
+    <div className="carte feuille-prod-impression">
+      <div className="ligne no-print"><Link className="bouton second" href={params({})}>← Retour à la feuille de production</Link><BoutonImprimer libelle="Imprimer / PDF" principal /></div>
+      <h2 style={{ margin: "0 0 2px" }}>{vue === "condi" ? "Liste des conditionnements" : titre} : <span style={{ fontWeight: 400 }}>{periode}</span></h2>
+      <p style={{ margin: "0 0 12px", fontWeight: 600 }}>{vue === "production" && parProd ? "Par date de prod." : "Par date de conso."}{atelier && ` · ${atelier}`} · production {auPoids ? "au poids" : "au conditionnement"}</p>
+      {jours.length ? tableau(vue) : vide}
+    </div>
+  );
+
+  return (
+    <>
+      <div className="no-print">
+        <h2>Feuille de production</h2>
+        <OngletsCondi actif="/conditionnement" />
+      </div>
+      <div className="feuille-prod">
+        <div className="fp-gauche">
+          <form className="carte formulaire fp-criteres">
+            <div className="fp-ligne">
+              <label className="champ">Date conso. du<input type="date" name="du" defaultValue={du} /></label>
+              <label className="champ">au<input type="date" name="au" defaultValue={au} /></label>
+            </div>
+            <div className="fp-ligne">
+              <label className="champ">Service<select name="repas" defaultValue={sp.repas ?? ""}><option value="">Midi et soir</option><option value="MIDI">Midi</option><option value="SOIR">Soir</option></select></label>
+              <label className="champ">Atelier<select name="atelier" defaultValue={atelier}><option value="">Tous</option>{ateliers.map((a) => <option key={a}>{a}</option>)}</select></label>
+            </div>
+            <fieldset className="coches">
+              <legend>Type de production</legend>
+              <label className="coche"><input type="radio" name="mode" value="condi" defaultChecked={!auPoids} /> Au conditionnement : les bacs sont calculés d&apos;après le modèle de chaque fiche</label>
+              <label className="coche"><input type="radio" name="mode" value="poids" defaultChecked={auPoids} /> Au poids : le poids de chaque client, la cuisine choisit ses bacs</label>
+            </fieldset>
+            {clientsPeriode.length > 0 && (
+              <details className="fp-clients" open={choisis.length > 0}>
+                <summary>Uniquement les clients {choisis.length ? `(${choisis.length} sélectionné${choisis.length > 1 ? "s" : ""})` : "(tous)"}</summary>
+                <div className="fp-liste-clients">{clientsPeriode.map((c) => <label key={c.id} className="coche"><input type="checkbox" name="clients" value={c.id} defaultChecked={choisis.includes(c.id)} /> {c.nom}</label>)}</div>
+              </details>
+            )}
+            <input type="hidden" name="par" value={parProd ? "prod" : "conso"} />
+            <button>Générer</button>
+          </form>
+          <div className="carte fp-panneau">
+            {entetePanneau("commandes")}
+            <div className="fp-defile">{jours.length ? tableau("commandes") : vide}</div>
+          </div>
         </div>
-      )}
+        <div className="fp-droite">
+          <div className="carte fp-panneau">
+            {entetePanneau("condi", <span className="badge bleu">{auPoids ? "au poids" : "au conditionnement"}</span>)}
+            <div className="fp-defile">{jours.length ? tableau("condi") : vide}</div>
+          </div>
+          <div className="carte fp-panneau">
+            {entetePanneau("production", (
+              <span className="onglets-menus" style={{ margin: 0 }}>
+                <Link href={params({ par: "conso" })} className={`onglet-menu${parProd ? "" : " actif"}`}>Date conso.</Link>
+                <Link href={params({ par: "prod" })} className={`onglet-menu${parProd ? " actif" : ""}`}>Date prod.</Link>
+              </span>
+            ))}
+            <div className="fp-defile">{jours.length ? tableau("production") : vide}</div>
+            {unSeulRepas && jours.length > 0 && (
+              <form action={enregistrerPlan} className="ligne fp-enregistrer">
+                <input type="hidden" name="date" value={du} /><input type="hidden" name="repas" value={repas[0]} />
+                <label className="champ" style={{ flex: 1 }}>Production<input name="commentaire" placeholder="Saisir un nom pour votre production" /></label>
+                <button>Enregistrer la production</button>
+              </form>
+            )}
+          </div>
+          <details className="carte fp-panneau">
+            <summary><strong>Détail par client</strong> <span className="muted">(contenants de chaque client)</span></summary>
+            {entetePanneau("clients")}
+            {jours.length ? tableau("clients") : vide}
+          </details>
+        </div>
+      </div>
     </>
   );
 }

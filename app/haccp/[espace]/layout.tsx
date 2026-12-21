@@ -1,3 +1,4 @@
+import { exigerModuleVendu } from "@/lib/modules-vendus";
 import Link from "next/link";
 import LienMenu from "@/components/LienMenu";
 import { exigerEspaceHaccp } from "@/lib/haccp";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 // Module HACCP : menu propre, pour la cuisine centrale ou pour un site en gestion
 export default async function Layout({ children, params }: { children: React.ReactNode; params: Promise<{ espace: string }> }) {
   const { espace } = await params;
+  await exigerModuleVendu("haccp");
   const ctx = await exigerEspaceHaccp(espace);
   const b = `/haccp/${ctx.espace}`;
   const nc = await db.haccpNonConformite.count({ where: { espace: ctx.espace, statut: "OUVERTE" } });

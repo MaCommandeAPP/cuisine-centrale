@@ -5,6 +5,7 @@ import { societeParId, adresseSociete, clientPour, hoteRequete } from "@/lib/soc
 import { statsSociete } from "@/lib/editeur-stats";
 import { modifierSociete, changerStatutSociete, nouveauLienAdministrateur } from "@/lib/actions-editeur";
 import BoutonCopier from "@/components/BoutonCopier";
+import ChoixModulesVendus from "@/components/ChoixModulesVendus";
 
 export const dynamic = "force-dynamic";
 
@@ -80,6 +81,7 @@ export default async function Page({ params, searchParams }: {
           <label className="champ">Domaine propre (facultatif)<input name="domaine" defaultValue={s.domaine ?? ""} placeholder="ex. commandes.dupont.fr" /></label>
         </div>
         <span className="muted" style={{ marginTop: -8 }}>Identifiant : <code>{s.identifiant}</code> (non modifiable). Un domaine propre doit pointer vers votre serveur.</span>
+        <ChoixModulesVendus coches={s.modules} />
         <label className="coche"><input type="checkbox" name="reglagesEditeur" defaultChecked={s.reglagesEditeur} /> Peut utiliser mon serveur d&apos;e-mails et ma clé IA (fichier .env) tant qu&apos;elle n&apos;a pas les siens</label>
         <label className="champ plein">Notes<textarea name="notes" rows={3} defaultValue={s.notes ?? ""} /></label>
         <div><button>Enregistrer</button></div>

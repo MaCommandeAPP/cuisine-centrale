@@ -12,7 +12,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   // L'administrateur, ou le directeur du secteur dans la limite de ses droits, règle l'identité et les modules du code
   const admin = u.role === "ADMIN" || u.role === "DIRECTEUR";
-  const autorises = u.role === "DIRECTEUR" ? (await db.utilisateur.findUnique({ where: { id: u.id } }))?.modulesAutorises ?? [] : undefined;
+  const autorisesRole = u.role === "DIRECTEUR" ? (await db.utilisateur.findUnique({ where: { id: u.id } }))?.modulesAutorises ?? [] : null;
+  // Jamais au-delà des modules vendus à la société
+  const autorises = u.vendus ? (autorisesRole ?? u.vendus).filter((m) => u.vendus!.includes(m)) : autorisesRole ?? undefined;
   const directeurs = u.role === "ADMIN" ? await db.utilisateur.findMany({ where: { role: "DIRECTEUR" }, select: { id: true, nom: true, secteur: true }, orderBy: { nom: "asc" } }) : [];
   const { convives } = await referentielsGestion();
   const listeConvives = [...new Set([...site.convives, ...convives])];

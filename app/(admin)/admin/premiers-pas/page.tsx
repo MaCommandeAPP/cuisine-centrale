@@ -5,6 +5,7 @@ import { lireParametres } from "@/lib/parametres";
 import { premiersPasEntreprise, premiersPasConvives, terminerPremiersPas } from "@/lib/actions-societe";
 import { reglagesEmail } from "@/lib/reglages-societe";
 import { iaConfiguree } from "@/lib/ia-recettes";
+import { estVendu } from "@/lib/modules-vendus";
 
 export const dynamic = "force-dynamic";
 
@@ -24,12 +25,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
     reglagesEmail(),
     iaConfiguree(),
   ]);
+  const cuisineVendue = estVendu(moi.vendus, "cuisine");
   const faits = {
     entreprise: Boolean(p.nomSociete),
     convives: convives.length > 0,
     codes: codes > 0,
     comptes: comptes > 0,
-    clients: clients > 0,
+    clients: clients > 0 || !cuisineVendue, // sans cuisine centrale, pas de clients livrés
     reglages: Boolean(email.smtpUrl),
   };
   const nbFaits = Object.values(faits).filter(Boolean).length;
@@ -65,9 +67,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
       </div>
 
       <div className="carte" style={{ maxWidth: 820 }} id="codes">
-        <h3 style={{ marginTop: 0 }}>3. Vos clients (établissements livrés) <Etat fait={faits.clients} /></h3>
-        <p>Créez les établissements qui commandent (crèches, écoles, EHPAD…), avec leurs jours de service et leur heure limite de commande. {clients > 0 && <strong>{clients} établissement{clients > 1 ? "s" : ""} créé{clients > 1 ? "s" : ""}.</strong>}</p>
-        <Link href="/admin/etablissements" className="bouton">Ouvrir les établissements</Link>
+        {cuisineVendue ? <>
+          <h3 style={{ marginTop: 0 }}>3. Vos clients (établissements livrés) <Etat fait={faits.clients} /></h3>
+          <p>Créez les établissements qui commandent (crèches, écoles, EHPAD…), avec leurs jours de service et leur heure limite de commande. {clients > 0 && <strong>{clients} établissement{clients > 1 ? "s" : ""} créé{clients > 1 ? "s" : ""}.</strong>}</p>
+          <Link href="/admin/etablissements" className="bouton">Ouvrir les établissements</Link>
+        </> : <h3 style={{ marginTop: 0 }}>3. Clients livrés <span className="badge gris">Sans objet : module cuisine centrale non inclus</span></h3>}
 
         <h3>4. Vos codes de gestion <Etat fait={faits.codes} /></h3>
         <p>Un code par cuisine ou par site en gestion, autant que nécessaire. Si l&apos;un d&apos;eux est une cuisine qui produit et livre, cochez le module <strong>Cuisine centrale</strong> : le nom de la cuisine et son numéro d&apos;agrément vous sont alors demandés, puis restent modifiables dans ses <em>Réglages du site</em>. {codes > 0 && <strong>{codes} code{codes > 1 ? "s" : ""}, dont {codesCuisine} cuisine{codesCuisine > 1 ? "s" : ""} centrale{codesCuisine > 1 ? "s" : ""}.</strong>}</p>

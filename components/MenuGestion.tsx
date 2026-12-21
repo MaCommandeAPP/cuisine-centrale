@@ -1,3 +1,4 @@
+import { estVendu, droitVendu } from "@/lib/modules-vendus";
 import Link from "next/link";
 import LienMenu from "@/components/LienMenu";
 import GroupeMenu from "@/components/GroupeMenu";
@@ -16,13 +17,14 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
   const equipe = u.role === "CUISINE";
   const autres = u.role === "ADMIN" ? await db.siteGestion.findMany({ where: { actif: true }, orderBy: { code: "asc" }, select: { id: true, code: true, nom: true } }) : directeur || equipe ? await sitesAttribues(u) : [];
   const b = `/gestion/${site.id}`;
-  const m = (cle: string) => site.modules.includes(cle);
+  // Seuls les modules vendus à la société s'affichent
+  const m = (cle: string) => site.modules.includes(cle) && estVendu(u.vendus, cle);
   // Un directeur de secteur pilote la gestion sans la cuisine ni le HACCP ; s'il a aussi des droits cuisine
   // (ex. directeur de cuisine centrale qui dirige aussi un secteur), il ouvre ces modules comme l'équipe.
-  const cuisine = site.accesCuisineCentrale && (!(equipe || directeur) || aDroitCuisine(u.droits));
+  const cuisine = site.accesCuisineCentrale && estVendu(u.vendus, "cuisine") && (!(equipe || directeur) || aDroitCuisine(u.droits));
   // Droit sur un module (l'équipe ne voit que ce que l'administrateur lui a donné)
-  const d = (cle: string) => !(equipe || directeur) || u.droits.includes(cle);
-  const voitHaccp = site.modules.includes("haccp") && (directeur ? site.accesCuisineCentrale && u.droits.includes("haccp") : !equipe || u.droits.includes("haccp") || (!site.accesCuisineCentrale && u.droits.includes("haccp_site")));
+  const d = (cle: string) => droitVendu(u.vendus, cle) && (!(equipe || directeur) || u.droits.includes(cle));
+  const voitHaccp = m("haccp") && (directeur ? site.accesCuisineCentrale && u.droits.includes("haccp") : !equipe || u.droits.includes("haccp") || (!site.accesCuisineCentrale && u.droits.includes("haccp_site")));
   // Un site qui a la cuisine centrale tient le HACCP de la cuisine (production, réceptions, livraisons)
   const espaceHaccp = String(site.id); // une cuisine centrale a son propre HACCP, comme un site
   const h = `/haccp/${espaceHaccp}`;

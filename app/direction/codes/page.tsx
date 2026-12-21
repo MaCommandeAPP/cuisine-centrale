@@ -1,3 +1,4 @@
+import { modulesVendus, estVendu } from "@/lib/modules-vendus";
 import Link from "next/link";
 import BadgesModules from "@/components/BadgesModules";
 import { exigerRole } from "@/lib/auth";
@@ -18,7 +19,8 @@ export default async function Page() {
     db.utilisateur.findUnique({ where: { id: u.id } }),
     db.siteGestion.findMany({ where: { directeurId: u.id }, include: { utilisateur: true }, orderBy: [{ actif: "desc" }, { code: "asc" }] }),
   ]);
-  const autorises = moi?.modulesAutorises ?? [];
+  const vendus = await modulesVendus();
+  const autorises = (moi?.modulesAutorises ?? []).filter((m) => estVendu(vendus, m));
   const libelles = [MODULE_CUISINE, ...MODULES_GESTION].filter((m) => autorises.includes(m.cle)).map((m) => m.libelle);
   return (
     <>

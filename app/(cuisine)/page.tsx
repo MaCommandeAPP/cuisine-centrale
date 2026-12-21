@@ -1,3 +1,4 @@
+import { exigerModuleVendu } from "@/lib/modules-vendus";
 import { exigerDroit, peut, accueilUtilisateur } from "@/lib/auth";
 import { filtreCommandesClients, perimetreLivraisons, cuisineCourante } from "@/lib/contexte";
 import { espaceCuisine } from "@/lib/stock";
@@ -20,6 +21,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ refuse?: string }> }) {
   const u = await exigerDroit();
+  await exigerModuleVendu("cuisine");
   // Compte sans aucun droit sur la cuisine centrale : seulement « Mon compte »
   if ((u.role === "CUISINE" || u.role === "DIRECTEUR") && !aDroitCuisine(u.droits)) redirect(await accueilUtilisateur(u));
   const { refuse } = await searchParams;

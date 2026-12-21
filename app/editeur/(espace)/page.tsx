@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { listerSocietes, adresseSociete, hoteRequete } from "@/lib/societes";
 import { statsSociete } from "@/lib/editeur-stats";
 import { domainePrincipal } from "@/lib/hote";
+import { MODULES_VENDABLES } from "@/lib/modules-vendus";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export default async function Page() {
       ) : (
         <div className="tableau">
           <table>
-            <thead><tr><th>Société</th><th>Adresse</th><th>Accès</th><th>Fin d&apos;abonnement</th><th>Comptes</th><th>Codes de gestion</th><th>Clients livrés</th><th>Dernière connexion</th></tr></thead>
+            <thead><tr><th>Société</th><th>Adresse</th><th>Accès</th><th>Modules vendus</th><th>Fin d&apos;abonnement</th><th>Comptes</th><th>Codes de gestion</th><th>Clients livrés</th><th>Dernière connexion</th></tr></thead>
             <tbody>
               {societes.map((s, i) => {
                 const st = stats[i];
@@ -40,6 +41,7 @@ export default async function Page() {
                     <td><Link href={`/editeur/societes/${s.id}`}><strong>{s.nom}</strong></Link>{s.contactNom && <div className="muted">{s.contactNom}</div>}</td>
                     <td><a href={url} target="_blank" rel="noreferrer">{url.replace(/^https?:\/\//, "")}</a></td>
                     <td>{s.statut === "ACTIVE" ? <span className="badge vert">Actif</span> : <span className="badge rouge">Suspendu</span>}</td>
+                    <td className="petit-texte">{s.modules ? MODULES_VENDABLES.filter((m) => s.modules!.includes(m.cle)).map((m) => m.libelle).join(", ") || "aucun" : "tous"}</td>
                     <td>{jour(s.finAbonnement)} {echu && <span className="badge orange">échu</span>}</td>
                     <td>{st ? st.comptes : <span className="badge rouge">base injoignable</span>}</td>
                     <td>{st ? `${st.codes}${st.cuisines ? ` (dont ${st.cuisines} cuisine${st.cuisines > 1 ? "s" : ""} centrale${st.cuisines > 1 ? "s" : ""})` : ""}` : "—"}</td>

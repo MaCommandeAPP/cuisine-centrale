@@ -1,3 +1,4 @@
+import { modulesVendus } from "@/lib/modules-vendus";
 import Link from "next/link";
 import BadgesModules from "@/components/BadgesModules";
 import { exigerRole } from "@/lib/auth";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   await exigerRole("ADMIN");
   const { convives } = await referentielsGestion();
+  const vendus = await modulesVendus();
   const directeurs = await db.utilisateur.findMany({ where: { role: "DIRECTEUR", actif: true }, select: { id: true, nom: true, secteur: true }, orderBy: { nom: "asc" } });
   const sites = await db.siteGestion.findMany({ include: { utilisateur: true, directeur: true, _count: { select: { salaries: true } } }, orderBy: [{ actif: "desc" }, { code: "asc" }] });
   return (
@@ -23,7 +25,7 @@ export default async function Page() {
         </div>
         <div className="ligne"><Link className="bouton second" href="/admin/gestion/parametres">Taux de charges et TVA</Link><Link className="bouton" href="/gestion" target="_blank">Analyse consolidée</Link></div>
       </div>
-      <FormNouveauCode types={TYPES_SITE} convives={convives} services={SERVICES_GESTION} directeurs={directeurs} />
+      <FormNouveauCode types={TYPES_SITE} convives={convives} services={SERVICES_GESTION} directeurs={directeurs} autorises={vendus ?? undefined} />
       <div className="tableau"><table>
         <thead><tr><th>Code</th><th>Site</th><th>Directeur</th><th>Type</th><th>Modules ouverts</th><th>Convives et services</th><th>Salariés</th><th>Dernière connexion</th><th>Statut</th><th></th></tr></thead>
         <tbody>

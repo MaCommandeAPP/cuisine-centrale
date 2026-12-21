@@ -1,4 +1,5 @@
 "use server";
+import { estVendu } from "./modules-vendus";
 
 import { randomInt } from "node:crypto";
 import { TOUS_MODULES } from "./modules";
@@ -55,9 +56,11 @@ export type ResultatCode = { ok?: boolean; erreur?: string; code?: string; motDe
 /** Administrateur (tous les codes) ou directeur (les codes de son secteur) ; renvoie aussi les modules qu'il peut ouvrir. */
 async function gestionnaireDeCodes() {
   const u = await exigerRole("ADMIN", "DIRECTEUR");
-  if (u.role === "ADMIN") return { u, autorises: ["cuisine", ...TOUS_MODULES], directeurId: null as number | null };
+  // Jamais au-delà des modules vendus à la société
+  const vendu = (m: string) => estVendu(u.vendus, m);
+  if (u.role === "ADMIN") return { u, autorises: ["cuisine", ...TOUS_MODULES].filter(vendu), directeurId: null as number | null };
   const d = await db.utilisateur.findUnique({ where: { id: u.id } });
-  return { u, autorises: d?.modulesAutorises ?? [], directeurId: u.id };
+  return { u, autorises: (d?.modulesAutorises ?? []).filter(vendu), directeurId: u.id };
 }
 async function siteDuGestionnaire(id: number) {
   const g = await gestionnaireDeCodes();
@@ -130,7 +133,7 @@ export async function basculerSiteGestion(f: FormData) {
 export async function enregistrerReglagesSite(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
   const { u, site } = await exigerSiteGestion(siteId);
-  const autorises = u.role === "ADMIN" ? ["cuisine", ...TOUS_MODULES] : u.role === "DIRECTEUR" ? (await db.utilisateur.findUnique({ where: { id: u.id } }))?.modulesAutorises ?? [] : null;
+  const autorises = (u.role === "ADMIN" ? ["cuisine", ...TOUS_MODULES] : u.role === "DIRECTEUR" ? (await db.utilisateur.findUnique({ where: { id: u.id } }))?.modulesAutorises ?? [] : null)?.filter((m) => estVendu(u.vendus, m)) ?? null;
   const services = f.getAll("services").map(String).filter((s) => SERVICES_GESTION.includes(s));
   const convives = f.getAll("convives").map(String).filter(Boolean);
   const type = txt(f, "type") || "Autre";

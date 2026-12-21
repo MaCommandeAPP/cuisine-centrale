@@ -167,6 +167,8 @@ Votre installation actuelle peut devenir une société comme les autres : *Nouve
 
 Espace éditeur › **Nouvelle société** : nom, identifiant (début de son adresse), nom et e-mail de son administrateur, fin d'abonnement. L'application crée une base vierge (aucune donnée de démonstration) et le compte de l'administrateur, puis affiche son **lien d'accès** (valable 7 jours, une fois), à lui envoyer (ou envoyé par e-mail si `SMTP_URL` est dans votre `.env`). Il choisit son mot de passe et l'assistant **Premiers pas** le guide : entreprise et agrément, types de convives, clients, codes de gestion (autant qu'il veut, cuisine centrale ou non, chaque cuisine centrale avec son propre agrément), comptes de l'équipe, e-mails et IA.
 
+**Modules vendus** : à la création (et sur la fiche), cochez les modules achetés (cuisine centrale, allotissement, HACCP, effectifs, achats…). La société ne voit et n'active que ceux-là : menus, pages et cases des codes de gestion. Le nom de la cuisine et son agrément ne sont demandés qu'à la création d'un code de gestion avec le module cuisine centrale.
+
 Dans la fiche d'une société : chiffres d'usage (comptes, codes de gestion, clients, dernière connexion), nouveau lien d'accès pour un administrateur (mot de passe oublié), fin d'abonnement, domaine propre facultatif (`commandes.dupont.fr`), et **Suspendre l'accès** : plus personne ne peut se connecter, les données restent intactes, l'accès se rétablit en un clic.
 
 ### E-mails et IA de chaque société

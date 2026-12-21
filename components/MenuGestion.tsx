@@ -141,7 +141,7 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
           {m("factures") && <LienMenu href={`${b}/factures`} icone="recettes">Factures et MAD</LienMenu>}
         </GroupeMenu>
       )}
-      {nbMenus > 0 && !cuisine && !directeur && <><div className="groupe">Menus</div><LienMenu href={`${b}/menus`} icone="menus">Menus du site</LienMenu></>}
+      {(m("menus") || nbMenus > 0) && !cuisine && <><div className="groupe">Menus</div><LienMenu href={`${b}/menus`} icone="menus">Menus du site</LienMenu></>}
       <div className="groupe">Pilotage</div>
       {m("pilotage") && <LienMenu href={`${b}/budget`} icone="budget">Budget</LienMenu>}
       {m("pilotage") && <LienMenu href={`${b}/rapport`} icone="recettes">Rapport et EGalim</LienMenu>}

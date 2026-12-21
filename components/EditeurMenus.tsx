@@ -1,17 +1,25 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import type { UtilisateurConnecte } from "@/lib/auth";
-import { ajouterPlatMenu, retirerPlatMenu, publierMenu, dupliquerSemaine, enregistrerCarte, supprimerCarte, creerMenusParConvive } from "@/lib/actions";
+import { ajouterPlatMenu, retirerPlatMenu, publierMenu, dupliquerSemaine, enregistrerCarte, supprimerCarte, creerMenusParConvive, reprendreReference } from "@/lib/actions";
 import { cartesAccessibles, droitsMenus, peutComposer } from "@/lib/menus";
 import { aujourdhuiISO, versDate, versISO, lundiDe, ajouterJours, formatDate } from "@/lib/dates";
 import { COMPOSANTES } from "@/lib/constantes";
 
 /** Éditeur des menus : onglet par menu (Menu principal, Menu EHPAD…), semaine par semaine. */
-export default async function EditeurMenus({ u, base, carte: carteDemandee, semaine, erreur }: {
-  u: UtilisateurConnecte; base: string; carte?: string; semaine?: string; erreur?: string;
+export default async function EditeurMenus({ u, base, carte: carteDemandee, semaine, erreur, ok, site }: {
+  u: UtilisateurConnecte; base: string; carte?: string; semaine?: string; erreur?: string; ok?: string;
+  site?: { id: number; code: string; nom: string; modules: string[] } | null; // espace d'un code de gestion
 }) {
-  const [cartes, droits] = await Promise.all([cartesAccessibles(u), droitsMenus(u)]);
-  const carte = cartes.find((c) => c.id === Number(carteDemandee)) ?? cartes.find((c) => c.actif) ?? cartes[0];
+  const [cartes, droits] = await Promise.all([cartesAccessibles(u, site), droitsMenus(u, site)]);
+  const carte = cartes.find((c) => c.id === Number(carteDemandee)) ?? cartes.find((c) => c.actif && !c.reference) ?? cartes[0];
+  const propres = cartes.filter((c) => !c.reference);
+  const references = cartes.filter((c) => c.reference && c.actif);
+  // Création d'un menu : menus de la cuisine (gerer), menus de référence, ou menus du site dans l'espace d'un code
+  const creerSite = !!site && droits.siteModifie;
+  const creer = creerSite || droits.gerer || droits.reference;
+  // Réglages d'un menu : ceux de la cuisine (gerer), de référence (reference) ou du site (siteModifie)
+  const regler = (c: { reference: boolean; siteId: number | null }) => c.reference ? droits.reference : site ? creerSite && c.siteId === site.id : droits.gerer;
   const lundi = lundiDe(versDate(semaine ?? aujourdhuiISO()));
   const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(lundi, i));
   const [menus, recettes, sites, convives] = await Promise.all([
@@ -24,6 +32,8 @@ export default async function EditeurMenus({ u, base, carte: carteDemandee, sema
     db.typeConvive.findMany({ where: { actif: true }, orderBy: [{ ordre: "asc" }, { nom: "asc" }], select: { id: true, nom: true } }),
   ]);
   const composer = carte ? peutComposer(droits, carte) : false;
+  // Menu de référence proposé à la reprise : celui du même type de convive, sinon le premier
+  const refProposee = carte && !carte.reference ? references.find((r) => r.typeConviveId && r.typeConviveId === carte.typeConviveId) ?? references[0] : undefined;
   const sansMenu = convives.filter((t) => !cartes.some((c) => c.typeConviveId === t.id));
   // Menu d'un type de convive : poids brut de la portion, d'après les grammages de la fiche
   const portion = (r: { ingredients: { grammages: { quantite: number }[] }[] }) => {
@@ -37,10 +47,11 @@ export default async function EditeurMenus({ u, base, carte: carteDemandee, sema
   return (
     <>
       <h2>Menus</h2>
-      <p className="sous">Un menu par type de convive (maternelle, élémentaire, adulte…) ou par clientèle (scolaire, EHPAD…). Chaque établissement commande sur le menu qui lui est attribué.</p>
+      <p className="sous">Un menu par type de convive (maternelle, élémentaire, adulte…) ou par clientèle (scolaire, EHPAD…). Chaque établissement commande sur le menu qui lui est attribué. Les menus de référence sont composés par l&apos;administrateur, le directeur de secteur ou la diététicienne : chaque gestion les reprend dans ses propres menus.</p>
       {erreur && <div className="erreur">{erreur}</div>}
-      {cartes.length === 0 && <div className="alerte">Aucun menu ne vous est attribué pour l&apos;instant.</div>}
-      {droits.reserve && !droits.gerer && <div className="alerte">Consultation seulement : les menus sont composés par la diététicienne, le directeur de secteur ou l&apos;administrateur.</div>}
+      {ok && <div className="ok">{ok}</div>}
+      {cartes.length === 0 && <div className="alerte">Aucun menu pour l&apos;instant.{creerSite ? " Créez le menu du site puis reprenez un menu de référence." : ""}</div>}
+      {droits.reserve && !droits.gerer && !droits.siteModifie && <div className="alerte">Consultation seulement : les menus sont composés par la diététicienne, le directeur de secteur ou l&apos;administrateur.</div>}
       {droits.gerer && sansMenu.length > 0 && (
         <form action={creerMenusParConvive} className="carte ligne-entre" style={{ alignItems: "center" }}>
           <input type="hidden" name="retour" value={base} />
@@ -49,25 +60,40 @@ export default async function EditeurMenus({ u, base, carte: carteDemandee, sema
         </form>
       )}
 
+      {references.length > 0 && (
+        <div className="onglets-menus">
+          <span className="muted" style={{ alignSelf: "center", fontSize: 12.5 }}>Menus de référence :</span>
+          {references.map((c) => (
+            <Link key={c.id} href={lien({ carte: c.id, semaine: versISO(lundi) })} className={`onglet-menu${c.id === carte?.id ? " actif" : ""}`}>
+              {c.nom}{c.typeConvive && !c.nom.includes(c.typeConvive.nom) && <small>{c.typeConvive.nom}</small>}<small>référence</small>
+            </Link>
+          ))}
+        </div>
+      )}
       <div className="onglets-menus">
-        {cartes.map((c) => (
+        {references.length > 0 && propres.length > 0 && <span className="muted" style={{ alignSelf: "center", fontSize: 12.5 }}>{site ? "Menus du site :" : "Menus :"}</span>}
+        {propres.map((c) => (
           <Link key={c.id} href={lien({ carte: c.id, semaine: versISO(lundi) })} className={`onglet-menu${c.id === carte?.id ? " actif" : ""}${c.actif ? "" : " inactif"}`}>
             {c.nom}{c.typeConvive && !c.nom.includes(c.typeConvive.nom) && <small>{c.typeConvive.nom}</small>}{c.site && <small>{c.site.code}</small>}
           </Link>
         ))}
-        {droits.gerer && (
+        {creer && (
           <details className="nouveau-menu">
             <summary>+ Nouveau menu</summary>
             <form action={enregistrerCarte} className="carte formulaire">
               <input type="hidden" name="retour" value={base} />
-              <label className="champ">Nom du menu<input name="nom" required placeholder="ex. Menu EHPAD" /></label>
+              {creerSite && <input type="hidden" name="siteForce" value={site!.id} />}
+              <label className="champ">Nom du menu<input name="nom" required placeholder={creerSite ? `ex. Menu ${site!.nom}` : "ex. Menu EHPAD"} /></label>
               <label className="champ">Description<input name="description" placeholder="facultatif" /></label>
               <label className="champ">Type de convive
                 <select name="typeConviveId" defaultValue={""}><option value="">Tous (menu commun)</option>{convives.map((t) => <option key={t.id} value={t.id}>{t.nom}</option>)}</select>
               </label>
-              <label className="champ">Attribué au code de gestion
+              {!creerSite && droits.gerer && <label className="champ">Attribué au code de gestion
                 <select name="siteId" defaultValue=""><option value="">Aucun (géré par la cuisine)</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.nom}</option>)}</select>
-              </label>
+              </label>}
+              {!creerSite && droits.reference && (droits.gerer
+                ? <label className="coche"><input type="checkbox" name="reference" /> Menu de référence (repris par les gestions)</label>
+                : <input type="hidden" name="reference" value="on" />)}
               <button>Créer le menu</button>
             </form>
           </details>
@@ -78,26 +104,28 @@ export default async function EditeurMenus({ u, base, carte: carteDemandee, sema
         <>
           <div className="carte entete-menu">
             <div>
-              <strong>{carte.nom}</strong>{!carte.actif && <span className="badge gris">inactif</span>}
-              <div className="muted">{carte.description ?? ""}{carte.description ? " · " : ""}{carte.typeConvive ? `convives ${carte.typeConvive.nom} · ` : ""}{carte._count.etablissements} établissement(s){carte.site ? ` · attribué à ${carte.site.code} (${carte.site.nom}), qui peut le modifier` : " · géré par la cuisine"}</div>
+              <strong>{carte.nom}</strong>{carte.reference && <span className="badge bleu">menu de référence</span>}{!carte.actif && <span className="badge gris">inactif</span>}
+              <div className="muted">{carte.description ?? ""}{carte.description ? " · " : ""}{carte.typeConvive ? `convives ${carte.typeConvive.nom} · ` : ""}{carte.reference ? "repris par les gestions dans leurs propres menus" : <>{carte._count.etablissements} établissement(s){carte.site ? ` · menu de ${carte.site.code} (${carte.site.nom}), qui peut le modifier` : " · géré par la cuisine"}</>}</div>
             </div>
-            {droits.gerer && (
+            {regler(carte) && (
               <details>
                 <summary className="bouton second">Réglages du menu</summary>
                 <form action={enregistrerCarte} className="carte formulaire reglages-menu">
                   <input type="hidden" name="id" value={carte.id} /><input type="hidden" name="retour" value={base} />
+                  {site && <input type="hidden" name="siteForce" value={site.id} />}
+                  {carte.reference && <input type="hidden" name="reference" value="on" />}
                   <label className="champ">Nom<input name="nom" defaultValue={carte.nom} required /></label>
                   <label className="champ">Description<input name="description" defaultValue={carte.description ?? ""} /></label>
                   <label className="champ">Type de convive
                     <select name="typeConviveId" defaultValue={carte.typeConviveId ?? ""}><option value="">Tous (menu commun)</option>{convives.map((t) => <option key={t.id} value={t.id}>{t.nom}</option>)}</select>
                   </label>
-                  <label className="champ">Attribué au code de gestion
+                  {!site && !carte.reference && <label className="champ">Attribué au code de gestion
                     <select name="siteId" defaultValue={carte.siteId ?? ""}><option value="">Aucun (géré par la cuisine)</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.nom}</option>)}</select>
-                  </label>
+                  </label>}
                   <label className="coche"><input type="checkbox" name="actif" defaultChecked={carte.actif} /> Menu actif</label>
                   <div className="ligne"><button>Enregistrer</button></div>
                 </form>
-                {cartes.length > 1 && (
+                {cartes.length > 1 && (carte.reference ? droits.reference : droits.gerer) && (
                   <form action={supprimerCarte} style={{ marginTop: 8 }}>
                     <input type="hidden" name="id" value={carte.id} /><input type="hidden" name="retour" value={base} />
                     <button className="danger petit-bouton">Supprimer ce menu et ses plats</button>
@@ -107,6 +135,16 @@ export default async function EditeurMenus({ u, base, carte: carteDemandee, sema
             )}
           </div>
 
+          {composer && refProposee && (
+            <form action={reprendreReference} className="carte ligne" style={{ alignItems: "center" }}>
+              <input type="hidden" name="carteId" value={carte.id} /><input type="hidden" name="lundi" value={versISO(lundi)} /><input type="hidden" name="retour" value={base} />
+              <span>Reprendre le menu de référence</span>
+              <select name="referenceId" defaultValue={refProposee.id}>{references.map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}</select>
+              <span>à partir de cette semaine, sur</span>
+              <select name="semaines" defaultValue="1">{[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => <option key={n} value={n}>{n} semaine{n > 1 ? "s" : ""}</option>)}</select>
+              <button className="second">Reprendre</button>
+            </form>
+          )}
           <div className="ligne">
             <Link className="bouton second" href={lien({ carte: carte.id, semaine: versISO(ajouterJours(lundi, -7)) })}>← Semaine précédente</Link>
             <strong style={{ padding: "7px 4px" }}>Semaine du {formatDate(lundi).toLowerCase()}</strong>

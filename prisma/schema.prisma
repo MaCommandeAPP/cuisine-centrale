@@ -314,6 +314,7 @@ model CarteMenu {
   typeConvive    TypeConvive?    @relation(fields: [typeConviveId], references: [id], onDelete: SetNull)
   ordre          Int             @default(0)
   actif          Boolean         @default(true)
+  reference      Boolean         @default(false) // menu de référence : composé par l'administrateur, le directeur ou la diététicienne, repris par les gestions
   menus          Menu[]
   etablissements Etablissement[]
 }

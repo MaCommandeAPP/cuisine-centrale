@@ -4,12 +4,12 @@ import { LIBELLE_STATUT } from "./constantes";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { exigerRole, exigerAccesEtablissement, exigerDroit } from "./auth";
+import { exigerRole, exigerAccesEtablissement, exigerDroit, sitesAttribues } from "./auth";
 import { nouveauJeton } from "./acces";
 import { codesClients, exigerClient, filtreCommandesClients, cuisineCourante } from "./contexte";
 import { fixerStock, espaceCuisine } from "./stock";
 import { geocoder } from "./geo";
-import { versDate, heureLimiteCommande } from "./dates";
+import { versDate, versISO, heureLimiteCommande } from "./dates";
 import { exigerCarte, droitsMenus, carteIdEtablissement } from "./menus";
 import type { Repas, StatutCommande } from "@prisma/client";
 
@@ -256,20 +256,62 @@ export async function dupliquerSemaine(f: FormData) {
   }
   redirect(`${retourMenus(f).split("?")[0]}?carte=${carteId}&semaine=${new Date(fin).toISOString().slice(0, 10)}`);
 }
-// Création, renommage et attribution d'un menu à un code de gestion (cuisine et administration)
+// Création, renommage et attribution d'un menu à un code de gestion (cuisine et administration),
+// menus de référence (administrateur, directeur de secteur, diététicienne) et menus d'un site qui a le module « Menus »
 export async function enregistrerCarte(f: FormData) {
   const u = await exigerRole("ADMIN", "CUISINE", "GESTION", "DIRECTEUR");
-  const d = await droitsMenus(u);
-  if (!d.gerer) return;
   const id = num(f, "id");
   const nom = txt(f, "nom");
   if (!nom) return;
-  const data = { nom, description: opt(f, "description"), siteId: num(f, "siteId") || null, typeConviveId: num(f, "typeConviveId") || null, actif: id ? f.get("actif") === "on" : true };
+  const existante = id ? await db.carteMenu.findUnique({ where: { id } }) : null;
+  if (id && !existante) return;
+  // Menu d'un site, créé ou réglé depuis l'espace du code de gestion
+  const siteForce = num(f, "siteForce");
+  let data: { nom: string; description: string | null; siteId: number | null; typeConviveId: number | null; actif: boolean; reference: boolean };
+  if (siteForce) {
+    const site = await db.siteGestion.findUnique({ where: { id: siteForce } });
+    if (!site || (existante && existante.siteId !== site.id)) return;
+    const d = await droitsMenus(u, site);
+    const ouvert = u.role === "ADMIN" || (u.role === "GESTION" ? site.utilisateurId === u.id : (await sitesAttribues(u)).some((s) => s.id === site.id));
+    if (!ouvert || !d.siteModifie) return;
+    data = { nom, description: opt(f, "description"), siteId: site.id, typeConviveId: num(f, "typeConviveId") || null, actif: id ? f.get("actif") === "on" : true, reference: false };
+  } else {
+    const d = await droitsMenus(u);
+    const reference = f.get("reference") === "on";
+    if (reference || existante?.reference ? !d.reference : !d.gerer) return;
+    data = { nom, description: opt(f, "description"), siteId: reference ? null : num(f, "siteId") || null, typeConviveId: num(f, "typeConviveId") || null, actif: id ? f.get("actif") === "on" : true, reference };
+  }
   const doublon = await db.carteMenu.findFirst({ where: { nom: { equals: nom, mode: "insensitive" }, ...(id ? { id: { not: id } } : {}) } });
   if (doublon) redirect(`${retourMenus(f).split("?")[0]}?carte=${doublon.id}&erreur=${encodeURIComponent("Un menu porte déjà ce nom.")}`);
   const c = id ? await db.carteMenu.update({ where: { id }, data }) : await db.carteMenu.create({ data: { ...data, ordre: await db.carteMenu.count() } });
   revalidatePath("/admin/menus");
   redirect(`${retourMenus(f).split("?")[0]}?carte=${c.id}`);
+}
+/**
+ * Reprend un menu de référence dans un menu que l'on compose (celui du site, de la cuisine…) :
+ * les plats de la référence sont ajoutés jour par jour, sur une ou plusieurs semaines, en brouillon.
+ * Les plats déjà présents restent ; le site peut ensuite adapter puis publier.
+ */
+export async function reprendreReference(f: FormData) {
+  const carteId = num(f, "carteId");
+  const { carte } = await exigerCarte(carteId);
+  const ref = await db.carteMenu.findUnique({ where: { id: num(f, "referenceId") } });
+  const retour = retourMenus(f).split("?")[0];
+  if (!ref || !ref.reference || ref.id === carte.id) redirect(`${retour}?carte=${carteId}&erreur=${encodeURIComponent("Choisissez un menu de référence.")}`);
+  const lundi = versDate(txt(f, "lundi"));
+  const semaines = Math.min(Math.max(num(f, "semaines") || 1, 1), 12);
+  const fin = new Date(lundi.getTime() + semaines * 7 * 86400000);
+  const menus = await db.menu.findMany({ where: { carteId: ref.id, date: { gte: lundi, lt: fin } }, include: { plats: true } });
+  let plats = 0;
+  for (const m of menus) {
+    if (!m.plats.length) continue;
+    const cible = await db.menu.upsert({ where: { carteId_date_repas: { carteId, date: m.date, repas: m.repas } }, create: { carteId, date: m.date, repas: m.repas }, update: {} });
+    const r = await db.platMenu.createMany({ data: m.plats.map((p) => ({ menuId: cible.id, recetteId: p.recetteId, composante: p.composante, ordre: p.ordre })), skipDuplicates: true });
+    plats += r.count;
+  }
+  revalidatePath(retour);
+  const msg = plats ? `${plats} plat(s) repris de « ${ref.nom} ». Vérifiez puis publiez.` : `Aucun plat à reprendre : « ${ref.nom} » est vide sur cette période.`;
+  redirect(`${retour}?carte=${carteId}&semaine=${versISO(lundi)}&${plats ? "ok" : "erreur"}=${encodeURIComponent(msg)}`);
 }
 /** Un menu pour chaque type de convive actif qui n'en a pas encore (ex. « Menu Maternelle »). */
 export async function creerMenusParConvive(f: FormData) {

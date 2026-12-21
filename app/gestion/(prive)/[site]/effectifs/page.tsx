@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { exigerSiteGestion, referentielsGestion, moisValide, joursDuMois, debutMois, moisSuivant } from "@/lib/gestion";
-import { enregistrerFrequentation } from "@/lib/actions-gestion";
+import { enregistrerFrequentation, reprendreEffectifsCommandes } from "@/lib/actions-gestion";
 import SelecteurMois from "@/components/gestion/SelecteurMois";
 
 export const dynamic = "force-dynamic";
 
 const JOURS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
 
-export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ mois?: string; service?: string; ok?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ mois?: string; service?: string; ok?: string; repris?: string; erreur?: string }> }) {
   const { site: id } = await params;
   const { site } = await exigerSiteGestion(Number(id) || 0, "effectifs");
   const sp = await searchParams;
@@ -28,6 +28,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <h2>Effectifs</h2>
       <p className="sous">Nombre de convives servis par jour, pour chaque type de convive du site. Un onglet par service. Laissez vide les jours sans service ; Tabulation pour passer d'une case à l'autre.</p>
       <SelecteurMois mois={mois} base={b} extra={`&service=${encodeURIComponent(service)}`} />
+      {sp.erreur && <div className="erreur">{sp.erreur}</div>}
+      {site.accesCuisineCentrale && (
+        <form action={reprendreEffectifsCommandes} className="carte ligne">
+          <input type="hidden" name="siteId" value={site.id} /><input type="hidden" name="mois" value={mois} />
+          <span style={{ flex: 1 }}>Cuisine centrale : reprenez les repas commandés par les clients que vous livrez (déjeuner et dîner, par type de convive, jusqu&apos;à aujourd&apos;hui). Les jours déjà saisis pour ces services et convives sont remplacés.</span>
+          <button className="second">Reprendre depuis les commandes</button>
+        </form>
+      )}
+      {sp.repris && <div className="ok">{Number(sp.repris).toLocaleString("fr-FR")} repas repris des commandes.</div>}
       {sp.ok && <div className="ok">Effectifs enregistrés. <Link href={`/gestion/${site.id}/factures?mois=${mois}`}>Voir la facture des repas du mois</Link></div>}
       <div className="onglets">
         {site.services.map((s) => (

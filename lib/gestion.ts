@@ -303,6 +303,17 @@ export const commandesAFacturer = (etablissementId: number, mois: string, jusqua
   date: { gte: versDate(`${mois}-01`), lt: versDate(`${moisSuivant(mois)}-01`), lte: jusquau },
 });
 
+/** Repas d'une commande par type de convive : la composante la plus commandée (entrée + plat + dessert = 1 repas). */
+export function repasDeCommande(lignes: { quantite: number; recette: { composante: string }; typeConvive: { nom: string } }[]): Map<string, number> {
+  const parConvive = new Map<string, Map<string, number>>();
+  for (const l of lignes) {
+    const m = parConvive.get(l.typeConvive.nom) ?? new Map<string, number>();
+    m.set(l.recette.composante, (m.get(l.recette.composante) ?? 0) + l.quantite);
+    parConvive.set(l.typeConvive.nom, m);
+  }
+  return new Map([...parConvive].map(([c, comp]) => [c, Math.max(0, ...comp.values())]));
+}
+
 export type ClientAFacturer = {
   etab: { id: number; nom: string; adresse: string | null; factureNom: string | null; factureAdresse: string | null; factureSiret: string | null; factureTva: string | null };
   lignes: LigneRepasMois[]; manquants: LigneRepasMois[]; totalHT: number; nbCommandes: number;
@@ -334,15 +345,9 @@ export async function livraisonsAFacturer(site: { id: number }, mois: string): P
   for (const c of commandes) {
     const x = parClient.get(c.etablissementId) ?? { etab: c.etablissement, nb: new Map<string, number>(), nbCommandes: 0 };
     x.nbCommandes += 1;
-    const parConvive = new Map<string, Map<string, number>>();
-    for (const l of c.lignes) {
-      const m = parConvive.get(l.typeConvive.nom) ?? new Map<string, number>();
-      m.set(l.recette.composante, (m.get(l.recette.composante) ?? 0) + l.quantite);
-      parConvive.set(l.typeConvive.nom, m);
-    }
-    for (const [convive, comp] of parConvive) {
+    for (const [convive, n] of repasDeCommande(c.lignes)) {
       const cle = `${SERVICE_DU_REPAS[c.repas]}|${convive}`;
-      x.nb.set(cle, (x.nb.get(cle) ?? 0) + Math.max(0, ...comp.values()));
+      x.nb.set(cle, (x.nb.get(cle) ?? 0) + n);
     }
     parClient.set(c.etablissementId, x);
   }

@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { db } from "./db";
 import { exigerRole, hacherMotDePasse, verifierMotDePasse, ouvrirSession, motDePasseValide, sitesAttribues } from "./auth";
 import { cookies } from "next/headers";
-import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, livraisonsAFacturer, commandesAFacturer, libelleMois, moisSuivant, envoiBloquant, bornesDecade, decadeTerminee, decadeDuJour, produitsAInventorier } from "./gestion";
+import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, livraisonsAFacturer, commandesAFacturer, repasDeCommande, SERVICE_DU_REPAS, libelleMois, moisSuivant, envoiBloquant, bornesDecade, decadeTerminee, decadeDuJour, produitsAInventorier } from "./gestion";
 import { versDate } from "./dates";
 import { geocoder } from "./geo";
 import { rattacherCuisineUnique } from "./cuisines";
@@ -615,6 +615,38 @@ export async function genererFacturesClients(f: FormData) {
   const msg = `${prets.length} brouillon${prets.length > 1 ? "s" : ""} préparé${prets.length > 1 ? "s" : ""}.`;
   if (sansTarif.length) err(retour, `${msg} Tarif manquant pour ${sansTarif.map((c) => c.etab.nom).join(", ")} : ${[...new Set(sansTarif.flatMap((c) => c.manquants.map((l) => `${l.service} · ${l.convive}`)))].join(", ")}.`);
   redirect(`${retour}&ok=clients&n=${prets.length}#clients-livres`);
+}
+
+// Cuisine centrale : effectifs du mois repris des repas commandés par les clients qu'elle livre (jusqu'à aujourd'hui)
+export async function reprendreEffectifsCommandes(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  const { site } = await exigerSiteGestion(siteId, "effectifs");
+  const mois = moisValide(txt(f, "mois"));
+  const retour = `/gestion/${siteId}/effectifs?mois=${mois}`;
+  if (!site.accesCuisineCentrale) redirect(retour);
+  const demain = new Date(versDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date())).getTime() + 86400000);
+  const finMois = versDate(`${moisSuivant(mois)}-01`);
+  const commandes = await db.commande.findMany({
+    where: { date: { gte: versDate(`${mois}-01`), lt: finMois < demain ? finMois : demain }, statut: { notIn: ["BROUILLON"] }, etablissement: { cuisineId: siteId } },
+    include: { lignes: { include: { recette: { select: { composante: true } }, typeConvive: { select: { nom: true } } } } },
+  });
+  const total = new Map<string, { date: Date; service: string; categorie: string; nbRepas: number }>();
+  for (const c of commandes) for (const [categorie, n] of repasDeCommande(c.lignes)) {
+    const service = SERVICE_DU_REPAS[c.repas], cle = `${c.date.toISOString()}|${service}|${categorie}`;
+    const x = total.get(cle) ?? { date: c.date, service, categorie, nbRepas: 0 };
+    x.nbRepas += n; total.set(cle, x);
+  }
+  if (!total.size) err(retour, `Aucun repas commandé par les clients livrés en ${libelleMois(mois).toLowerCase()}.`);
+  const services = [...new Set([...site.services, ...[...total.values()].map((x) => x.service)])];
+  await db.$transaction([
+    ...[...total.values()].map((x) => db.frequentation.upsert({
+      where: { siteId_date_service_categorie: { siteId, date: x.date, service: x.service, categorie: x.categorie } },
+      update: { nbRepas: x.nbRepas }, create: { siteId, ...x },
+    })),
+    db.siteGestion.update({ where: { id: siteId }, data: { services: SERVICES_GESTION.filter((s) => services.includes(s)) } }),
+  ]);
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(`${retour}&ok=1&repris=${[...total.values()].reduce((t, x) => t + x.nbRepas, 0)}`);
 }
 
 // ---------- Envoi des factures fournisseurs au siège (par décade) ----------

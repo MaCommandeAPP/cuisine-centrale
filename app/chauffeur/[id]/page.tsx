@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { exigerRole } from "@/lib/auth";
+import { exigerRole, peut } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { horairesTournee, lignesBonLivraison, TEMPERATURE_MAX, dureeLisible } from "@/lib/livraisons";
 import { lienNavigation, lienWaze, lienItineraire } from "@/lib/geo";
@@ -20,6 +20,7 @@ const hm = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { hour: "2-
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ arret?: string; erreur?: string; livre?: string; terminee?: string; incident?: string; nc?: string }> }) {
   const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  if (u.role !== "CHAUFFEUR" && !peut(u, "livraisons")) redirect("/");
   const { id } = await params;
   const sp = await searchParams;
   const tj = await db.tourneeJour.findUnique({

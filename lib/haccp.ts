@@ -5,6 +5,7 @@ import type { Repas } from "@prisma/client";
 import { db } from "./db";
 import { utilisateurConnecte, exigerRole, type UtilisateurConnecte, exigerDroit } from "./auth";
 import { aujourdhuiISO, versDate, ajouterJours, versISO } from "./dates";
+import { dateLivraisonPour } from "./livraisons";
 
 export const TYPES_EQUIPEMENT: Record<string, { libelle: string; tMin: number | null; tMax: number | null }> = {
   CHAMBRE_POSITIVE: { libelle: "Chambre froide positive", tMin: 0, tMax: 3 },
@@ -216,10 +217,11 @@ export async function tracerLot(espace: string, numero: string) {
     for (const u of lot.utilisations) {
       // Production du jour u.date → établissements qui ont commandé la recette (ou le plat dont elle est la fiche associée)
       const conso = espace === "cuisine" ? ajouterJours(u.date, 1) : u.date;
+      const livraison = await dateLivraisonPour(conso);
       const parents = u.recetteId ? (await db.recetteLiee.findMany({ where: { enfantId: u.recetteId } })).map((x) => x.parentId) : [];
       const lignes = u.recetteId ? await db.ligneCommande.findMany({
         where: { recetteId: { in: [u.recetteId, ...parents] }, commande: { date: conso, repas: u.repas, statut: { not: "BROUILLON" } } },
-        include: { commande: { include: { etablissement: { include: { arrets: { where: { tourneeJour: { date: conso } }, include: { tourneeJour: { include: { tournee: true } } } } } } } } , typeConvive: true },
+        include: { commande: { include: { etablissement: { include: { arrets: { where: { tourneeJour: { date: livraison } }, include: { tourneeJour: { include: { tournee: true } } } } } } } } , typeConvive: true },
       }) : [];
       const etabs = new Map<number, { nom: string; portions: number; livraison: string | null; temperature: number | null }>();
       for (const l of lignes) {

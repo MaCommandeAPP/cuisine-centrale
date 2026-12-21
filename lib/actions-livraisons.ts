@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { idsClientsVisibles } from "./contexte";
-import { exigerRole, hacherMotDePasse, motDePasseValide, type UtilisateurConnecte, exigerDroit } from "./auth";
+import { exigerRole, peut, hacherMotDePasse, motDePasseValide, type UtilisateurConnecte, exigerDroit } from "./auth";
 import { versDate } from "./dates";
 import { randomBytes } from "node:crypto";
 import { geocoder } from "./geo";
@@ -12,6 +12,7 @@ import { proposerTournees, COULEURS_TOURNEES } from "./assistant-tournees";
 import { estimerRetard, mesurerImpactReel, TYPES_INCIDENT } from "./incidents";
 import { solutionsTournees, appliquerSolutionTournees } from "./solutions-tournees";
 import { parametresHaccp, ouvrirNonConformite } from "./haccp";
+import { joursConsommesTournee } from "./livraisons";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string) => txt(f, k) || null;
@@ -180,6 +181,8 @@ async function tourneeAutorisee(u: UtilisateurConnecte, tourneeJourId: number) {
   const tj = await db.tourneeJour.findUnique({ where: { id: tourneeJourId }, include: { chauffeur: true, arrets: true } });
   if (!tj) redirect("/chauffeur");
   if (u.role === "CHAUFFEUR" && tj.chauffeur?.utilisateurId !== u.id) redirect("/chauffeur");
+  // Équipe : seuls les comptes qui ont le droit Livraisons peuvent agir à la place d'un chauffeur
+  if (u.role !== "CHAUFFEUR" && !peut(u, "livraisons")) redirect("/");
   return tj;
 }
 
@@ -196,9 +199,9 @@ export async function demarrerTournee(f: FormData) {
     const ph = await parametresHaccp("cuisine");
     if (t > ph.tLivraisonMax) await ouvrirNonConformite("cuisine", "LIVRAISON", `Caisson à ${t} °C au départ de la tournée (seuil ${ph.tLivraisonMax} °C)`, null, u.nom, `tournee:${id}`);
   }
-  // Les commandes des établissements de la tournée partent en livraison
+  // Les commandes des établissements de la tournée partent en livraison (repas consommés le lendemain, ou jusqu'à la livraison suivante)
   await db.commande.updateMany({
-    where: { date: tj.date, etablissementId: { in: tj.arrets.map((a) => a.etablissementId) }, statut: { in: ["ENVOYEE", "VERROUILLEE", "EN_PRODUCTION", "PREPAREE"] } },
+    where: { date: { in: await joursConsommesTournee(tj.date) }, etablissementId: { in: tj.arrets.map((a) => a.etablissementId) }, statut: { in: ["ENVOYEE", "VERROUILLEE", "EN_PRODUCTION", "PREPAREE"] } },
     data: { statut: "EN_LIVRAISON" },
   });
   rafraichir();
@@ -239,7 +242,7 @@ export async function validerLivraison(f: FormData) {
     await ouvrirNonConformite("cuisine", "LIVRAISON", `Livraison à ${t} °C chez ${etab?.nom ?? "un établissement"} (seuil ${ph.tLivraisonMax} °C)`, opt(f, "reserves"), u.nom, `arret:${arret.id}`);
   }
   await db.commande.updateMany({
-    where: { date: tj.date, etablissementId: arret.etablissementId, statut: { in: ["ENVOYEE", "VERROUILLEE", "EN_PRODUCTION", "PREPAREE", "EN_LIVRAISON"] } },
+    where: { date: { in: await joursConsommesTournee(tj.date) }, etablissementId: arret.etablissementId, statut: { in: ["ENVOYEE", "VERROUILLEE", "EN_PRODUCTION", "PREPAREE", "EN_LIVRAISON"] } },
     data: { statut: "LIVREE" },
   });
   rafraichir();

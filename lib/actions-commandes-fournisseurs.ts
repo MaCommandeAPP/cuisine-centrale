@@ -202,7 +202,8 @@ export async function receptionnerCommande(f: FormData) {
   // 2. Référentiels : stock de la cuisine centrale et prix du catalogue (mercuriale)
   for (const x of lignes.filter((y) => y.qte > 0)) {
     if (!c.siteId) await db.produit.update({ where: { id: x.l.produitId }, data: { stock: { increment: x.qte * x.l.produit.qteParCond } } });
-    if (majPrix && x.prix > 0 && Math.abs(x.prix - x.l.produit.prixCond) > 0.004) {
+    // Le prix du catalogue (et le coût des recettes) est celui de la cuisine centrale : la réception d'un site ne le modifie pas
+    if (!c.siteId && majPrix && x.prix > 0 && Math.abs(x.prix - x.l.produit.prixCond) > 0.004) {
       await db.produit.update({ where: { id: x.l.produitId }, data: { prixCond: x.prix } });
       await db.prixProduit.create({ data: { produitId: x.l.produitId, prixCond: x.prix, source: "RECEPTION" } });
     }

@@ -1,5 +1,6 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
-import { exigerRole } from "@/lib/auth";
+import { exigerRole, peut } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { preparerLivraisons } from "@/lib/livraisons";
 import { aujourdhuiISO, versDate, versISO, ajouterJours, formatDate } from "@/lib/dates";
@@ -10,6 +11,7 @@ const LIBELLE = { PREVUE: "À démarrer", EN_COURS: "En cours", TERMINEE: "Termi
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  if (u.role !== "CHAUFFEUR" && !peut(u, "livraisons")) redirect("/");
   const { date: q } = await searchParams;
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(q ?? "") ? q! : aujourdhuiISO();
   const date = versDate(dateISO);

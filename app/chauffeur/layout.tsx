@@ -1,5 +1,6 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
-import { exigerRole } from "@/lib/auth";
+import { exigerRole, peut } from "@/lib/auth";
 import { deconnexion } from "@/lib/actions-auth";
 import { lireParametres } from "@/lib/parametres";
 
@@ -10,6 +11,7 @@ export const viewport = { themeColor: "#0f766e", width: "device-width", initialS
 // Espace chauffeur : pensé pour le téléphone
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  if (u.role !== "CHAUFFEUR" && !peut(u, "livraisons")) redirect("/");
   const prm = await lireParametres();
   return (
     <div className="ch">

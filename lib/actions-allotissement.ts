@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { exigerDroit, exigerRole } from "./auth";
+import { exigerDroit, exigerRole, peut } from "./auth";
 import { idsClientsVisibles } from "./contexte";
 import { versDate, aujourdhuiISO } from "./dates";
 import { OUVERTURES, type Ouverture, type Place } from "./allotissement-calcul";
@@ -132,6 +132,7 @@ export async function signalerNcChargement(f: FormData) {
   const retour = `/chauffeur/${tjId}`;
   const tj = await db.tourneeJour.findUnique({ where: { id: tjId }, include: { chauffeur: true, arrets: { select: { etablissementId: true } } } });
   if (!tj || (u.role === "CHAUFFEUR" && tj.chauffeur?.utilisateurId !== u.id)) redirect("/chauffeur");
+  if (u.role !== "CHAUFFEUR" && !peut(u, "livraisons") && !peut(u, "allotissement")) redirect("/");
   if (!tj.arrets.some((a) => a.etablissementId === etablissementId)) err(retour, "Ce client n'est pas sur la tournée.");
   const type = txt(f, "type") in TYPES_NC ? txt(f, "type") : "AUTRE";
   await db.allotNonConformite.create({

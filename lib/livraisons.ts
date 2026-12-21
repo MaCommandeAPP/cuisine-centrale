@@ -31,6 +31,20 @@ export async function joursConsommes(dateLivraison: Date): Promise<Date[]> {
   return l;
 }
 
+/** Jours de consommation apportés par une tournée : ceux de la date de livraison, ou à défaut le lendemain. */
+export async function joursConsommesTournee(dateLivraison: Date): Promise<Date[]> {
+  const l = await joursConsommes(dateLivraison);
+  return l.length ? l : [ajouterJours(dateLivraison, 1)];
+}
+
+/** Date de la livraison qui apporte les repas d'un jour de consommation (dernier jour de livraison avant ce jour). */
+export async function dateLivraisonPour(consommation: Date): Promise<Date> {
+  const prm = await db.parametres.findUnique({ where: { id: 1 }, select: { joursLivraison: true } });
+  const jours = prm?.joursLivraison?.length ? prm.joursLivraison : [0, 1, 2, 3, 4, 5, 6];
+  for (let k = 1; k <= 7; k++) { const d = ajouterJours(consommation, -k); if (jours.includes(d.getUTCDay())) return d; }
+  return ajouterJours(consommation, -1);
+}
+
 // Établissements à livrer à une date de livraison : au moins une commande reçue avec des portions pour les jours couverts
 export async function etablissementsALivrer(date: Date) {
   const dates = await joursConsommes(date);

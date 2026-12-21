@@ -98,6 +98,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <label className="champ large">Consignes de livraison<input name="consignesLivraison" defaultValue={e?.consignesLivraison ?? ""} placeholder="Code portail, horaires de réception, quai, personne à appeler…" /></label>
         </div>
 
+        <h3>Facturation</h3>
+        <p className="muted" style={{ margin: "-4px 0 8px" }}>Facture mensuelle des repas livrés, préparée par la cuisine centrale qui livre. Laissez vide pour facturer au nom et à l&apos;adresse du client.</p>
+        <div className="ligne">
+          <label className="champ large">Facturer à<input name="factureNom" defaultValue={e?.factureNom ?? ""} placeholder="Mairie de…, association…" /></label>
+          <label className="champ large">Adresse de facturation<input name="factureAdresse" defaultValue={e?.factureAdresse ?? ""} /></label>
+        </div>
+        <div className="ligne">
+          <label className="champ">SIRET<input name="factureSiret" defaultValue={e?.factureSiret ?? ""} /></label>
+          <label className="champ">TVA intracom.<input name="factureTva" defaultValue={e?.factureTva ?? ""} /></label>
+        </div>
+
         <h3>Jours et repas servis</h3>
         <table style={{ width: "auto" }}>
           <thead><tr><th></th>{JOURS.map((j) => <th key={j}>{j}</th>)}</tr></thead>

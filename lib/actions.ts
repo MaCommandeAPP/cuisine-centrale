@@ -160,7 +160,8 @@ export async function enregistrerEtablissement(f: FormData) {
   const data = {
     nom: txt(f, "nom"), type: txt(f, "type") || "Autre", adresse: opt(f, "adresse"), contact: opt(f, "contact"), email: opt(f, "email"),
     heureLimite: txt(f, "heureLimite") || "10:00", joursAvance: num(f, "joursAvance", 2), coefficient: num(f, "coefficient", 1),
-    nbChoixMax: num(f, "nbChoixMax", 2), tourneeId: num(f, "tourneeId") || null, consignesLivraison: opt(f, "consignesLivraison"), actif: f.get("actif") === "on" || !id,
+    nbChoixMax: num(f, "nbChoixMax", 2), tourneeId: num(f, "tourneeId") || null, consignesLivraison: opt(f, "consignesLivraison"),
+    factureNom: opt(f, "factureNom"), factureAdresse: opt(f, "factureAdresse"), factureSiret: opt(f, "factureSiret"), factureTva: opt(f, "factureTva"), actif: f.get("actif") === "on" || !id,
     ordreTournee: 0, livrerAvant: hhmm(f, "livrerAvant"), livrerApres: hhmm(f, "livrerApres"),
     fermeDebut: hhmm(f, "fermeDebut") && hhmm(f, "fermeFin") ? hhmm(f, "fermeDebut") : null, fermeFin: hhmm(f, "fermeDebut") && hhmm(f, "fermeFin") ? hhmm(f, "fermeFin") : null, dureeArret: Math.min(120, Math.max(1, num(f, "dureeArret", 10) || 10)),
     latitude: coord(f, "latitude", 90), longitude: coord(f, "longitude", 180), carteId: num(f, "carteId") || null,

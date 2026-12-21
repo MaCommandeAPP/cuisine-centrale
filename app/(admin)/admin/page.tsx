@@ -44,10 +44,6 @@ export default async function Page() {
 
       <h3>Ouvrir un site</h3>
       <div className="grille-sites">
-        <div className="carte carte-site carte-cuisine">
-          <div><strong>Cuisine centrale</strong><div className="muted">Commandes reçues, menus, plan de production, livraisons, tournées, chauffeurs et véhicules</div></div>
-          <div className="ligne"><Link className="bouton" href="/">Ouvrir la cuisine centrale</Link></div>
-        </div>
         {actifs.map((s) => (
           <div key={s.id} className="carte carte-site">
             <div>

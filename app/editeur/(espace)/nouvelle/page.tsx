@@ -1,6 +1,7 @@
 import { creerSociete } from "@/lib/actions-editeur";
 import { domainePrincipal } from "@/lib/hote";
 import BoutonEnvoi from "@/components/BoutonEnvoi";
+import ChoixModulesVendus from "@/components/ChoixModulesVendus";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           : <span className="muted">Le lien s&apos;affichera à l&apos;écran : copiez-le et envoyez-le-lui (aucun serveur d&apos;e-mails dans votre fichier .env).</span>}
 
         <h3 style={{ marginBottom: 0 }}>Abonnement</h3>
+        <ChoixModulesVendus coches={null} />
         <div className="ligne">
           <label className="champ">Fin d&apos;abonnement (facultatif)<input name="finAbonnement" type="date" /></label>
         </div>

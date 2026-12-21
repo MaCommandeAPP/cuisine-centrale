@@ -16,6 +16,7 @@ export type Societe = {
   contactEmail: string | null;
   telephone: string | null;
   finAbonnement: Date | null;
+  modules: string[] | null; // modules vendus (null : tous)
   reglagesEditeur: boolean; // peut utiliser le SMTP et la clé IA de l'éditeur (fichier .env) faute des siens
   notes: string | null;
   creeLe: Date;
@@ -56,6 +57,7 @@ export function preparerRegistre(): Promise<void> {
       "creeLe" TIMESTAMPTZ NOT NULL DEFAULT now(),
       "majLe" TIMESTAMPTZ NOT NULL DEFAULT now()
     )`);
+    await r.$executeRawUnsafe(`ALTER TABLE "Societe" ADD COLUMN IF NOT EXISTS "modules" TEXT[]`);
     await r.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "Editeur" ("id" INT PRIMARY KEY, "email" TEXT NOT NULL, "motDePasse" TEXT NOT NULL)`);
     await r.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "SessionEditeur" ("id" TEXT PRIMARY KEY, "expireLe" TIMESTAMPTZ NOT NULL)`);
   })().catch((e) => { g.registrePret = undefined; throw e; });

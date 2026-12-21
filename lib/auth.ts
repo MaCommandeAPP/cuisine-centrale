@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { db } from "./db";
 import type { Role } from "@prisma/client";
 import { aDroitCuisine, type DroitCuisine } from "./droits";
+import { modulesVendus, droitVendu, moduleDuDroit } from "./modules-vendus";
 
 const scrypt = promisify(_scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 export const COOKIE = "session_cuisine";
@@ -48,7 +49,10 @@ export async function fermerSession() {
   c.delete(COOKIE);
 }
 
-export type UtilisateurConnecte = { id: number; nom: string; email: string; role: Role; fonction: string | null; droits: string[] };
+export type UtilisateurConnecte = {
+  id: number; nom: string; email: string; role: Role; fonction: string | null; droits: string[];
+  vendus?: string[] | null; // modules vendus à la société (null : tous)
+};
 
 export async function utilisateurConnecte(): Promise<UtilisateurConnecte | null> {
   const jeton = (await cookies()).get(COOKIE)?.value;
@@ -56,7 +60,9 @@ export async function utilisateurConnecte(): Promise<UtilisateurConnecte | null>
   const s = await db.session.findUnique({ where: { id: empreinteJeton(jeton) }, include: { utilisateur: true } });
   if (!s || s.expireLe < new Date() || !s.utilisateur.actif) return null;
   const u = s.utilisateur;
-  return { id: u.id, nom: u.nom, email: u.email, role: u.role, fonction: u.fonction, droits: u.role === "CUISINE" ? await droitsAvecCodes(u.id, u.droits) : u.droits };
+  const vendus = await modulesVendus();
+  const droits = (u.role === "CUISINE" ? await droitsAvecCodes(u.id, u.droits) : u.droits).filter((d) => droitVendu(vendus, d));
+  return { id: u.id, nom: u.nom, email: u.email, role: u.role, fonction: u.fonction, droits, vendus };
 }
 
 /**
@@ -127,6 +133,9 @@ export async function exigerRole(...roles: Role[]): Promise<UtilisateurConnecte>
 export async function exigerDroit(...droits: DroitCuisine[]): Promise<UtilisateurConnecte> {
   const u = await utilisateurConnecte();
   if (!u) redirect("/connexion");
+  // Modules non vendus à la société : fermés à tous, administrateur compris
+  if (droits.length && !droits.some((d) => droitVendu(u.vendus, d)))
+    redirect(`/module-indisponible?module=${moduleDuDroit(droits[0] ?? "production")}`);
   if (u.role === "ADMIN") return u;
   if (u.role === "GESTION") {
     // Code de gestion : la cuisine centrale donne tout ; sinon les modules Fiches et référentiels / Commandes fournisseurs cochés
@@ -146,7 +155,7 @@ export async function exigerDroit(...droits: DroitCuisine[]): Promise<Utilisateu
 }
 
 /** Droit cuisine pour l'affichage (menus, boutons) : même règle que exigerDroit, sans redirection. */
-export const peut = (u: UtilisateurConnecte, d: DroitCuisine) => u.role === "ADMIN" || u.role === "GESTION" || u.droits.includes(d);
+export const peut = (u: UtilisateurConnecte, d: DroitCuisine) => droitVendu(u.vendus, d) && (u.role === "ADMIN" || u.role === "GESTION" || u.droits.includes(d));
 
 /** Espace de commande fournisseurs : la cuisine centrale (siteId null) ou le site du code de gestion. */
 export async function siteCommandes(u: UtilisateurConnecte): Promise<number | null> {

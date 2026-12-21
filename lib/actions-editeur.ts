@@ -9,11 +9,13 @@ import { connecterEditeur, deconnecterEditeur, exigerEditeur, migrerBase, migrer
 import { empreinteJeton } from "./auth";
 import { nouveauJeton } from "./acces";
 import { lancerMiseAJour } from "./mise-a-jour";
+import { MODULES_VENDABLES } from "./modules-vendus";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string) => txt(f, k) || null;
 const err = (chemin: string, m: string): never => redirect(`${chemin}${chemin.includes("?") ? "&" : "?"}erreur=${encodeURIComponent(m)}`);
 const JOURS_LIEN = 7;
+const modulesCoches = (f: FormData) => f.getAll("modulesVendus").map(String).filter((m) => MODULES_VENDABLES.some((x) => x.cle === m));
 
 const essais = new Map<string, { n: number; jusqua: number }>();
 
@@ -76,6 +78,7 @@ export async function creerSociete(f: FormData) {
   if (!nom) err(retour, "Indiquez le nom de la société.");
   if (!identifiantValide(identifiant)) err(retour, "Identifiant invalide : lettres minuscules, chiffres et tirets (2 à 40), ni « editeur », « www », « admin »…");
   if (!existante && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(adminEmail)) err(retour, "Indiquez l'adresse e-mail de l'administrateur de la société.");
+  if (!modulesCoches(f).length) err(retour, "Cochez au moins un module vendu.");
   const liste = await listerSocietes(true);
   if (liste.some((s) => s.identifiant === identifiant)) err(retour, `L'identifiant « ${identifiant} » est déjà pris.`);
 
@@ -106,9 +109,9 @@ export async function creerSociete(f: FormData) {
 
   const fin = opt(f, "finAbonnement");
   const rows = await registre().$queryRawUnsafe<{ id: number }[]>(
-    `INSERT INTO "Societe" ("identifiant", "nom", "urlBase", "contactNom", "contactEmail", "telephone", "finAbonnement", "reglagesEditeur", "notes")
-     VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8, $9) RETURNING "id"`,
-    identifiant, nom, urlBase!, adminNom || null, adminEmail || null, opt(f, "telephone"), fin, f.get("reglagesEditeur") === "on", opt(f, "notes"),
+    `INSERT INTO "Societe" ("identifiant", "nom", "urlBase", "contactNom", "contactEmail", "telephone", "finAbonnement", "reglagesEditeur", "notes", "modules")
+     VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8, $9, $10::text[]) RETURNING "id"`,
+    identifiant, nom, urlBase!, adminNom || null, adminEmail || null, opt(f, "telephone"), fin, f.get("reglagesEditeur") === "on", opt(f, "notes"), modulesCoches(f),
   );
   oublierCacheSocietes();
   const s = (await societeParId(rows[0].id))!;
@@ -136,9 +139,9 @@ export async function modifierSociete(f: FormData) {
   if (domaine && (await listerSocietes(true)).some((x) => x.domaine === domaine && x.id !== id)) err(retour, "Ce domaine est déjà utilisé par une autre société.");
   await registre().$executeRawUnsafe(
     `UPDATE "Societe" SET "nom" = $2, "domaine" = $3, "contactNom" = $4, "contactEmail" = $5, "telephone" = $6, "finAbonnement" = $7::date,
-     "reglagesEditeur" = $8, "notes" = $9, "majLe" = now() WHERE "id" = $1`,
+     "reglagesEditeur" = $8, "notes" = $9, "modules" = $10::text[], "majLe" = now() WHERE "id" = $1`,
     id, txt(f, "nom") || s!.nom, domaine, opt(f, "contactNom"), opt(f, "contactEmail"), opt(f, "telephone"), opt(f, "finAbonnement"),
-    f.get("reglagesEditeur") === "on", opt(f, "notes"),
+    f.get("reglagesEditeur") === "on", opt(f, "notes"), modulesCoches(f),
   );
   oublierCacheSocietes();
   redirect(`${retour}?ok=1`);

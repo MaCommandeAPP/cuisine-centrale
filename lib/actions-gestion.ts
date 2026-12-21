@@ -1,4 +1,5 @@
 "use server";
+import { estVendu } from "./modules-vendus";
 
 import { randomInt } from "node:crypto";
 import { TOUS_MODULES } from "./modules";
@@ -55,9 +56,11 @@ export type ResultatCode = { ok?: boolean; erreur?: string; code?: string; motDe
 /** Administrateur (tous les codes) ou directeur (les codes de son secteur) ; renvoie aussi les modules qu'il peut ouvrir. */
 async function gestionnaireDeCodes() {
   const u = await exigerRole("ADMIN", "DIRECTEUR");
-  if (u.role === "ADMIN") return { u, autorises: ["cuisine", ...TOUS_MODULES], directeurId: null as number | null };
+  // Jamais au-delà des modules vendus à la société
+  const vendu = (m: string) => estVendu(u.vendus, m);
+  if (u.role === "ADMIN") return { u, autorises: ["cuisine", ...TOUS_MODULES].filter(vendu), directeurId: null as number | null };
   const d = await db.utilisateur.findUnique({ where: { id: u.id } });
-  return { u, autorises: d?.modulesAutorises ?? [], directeurId: u.id };
+  return { u, autorises: (d?.modulesAutorises ?? []).filter(vendu), directeurId: u.id };
 }
 async function siteDuGestionnaire(id: number) {
   const g = await gestionnaireDeCodes();
@@ -86,12 +89,22 @@ export async function creerSiteGestion(_: ResultatCode, f: FormData): Promise<Re
   // Rattachement : le directeur crée pour son secteur ; l'administrateur peut choisir un directeur
   const directeurId = g.directeurId ?? (ent(f, "directeurId") || null);
   if (!modules.length && !accesCuisineCentrale) return { erreur: "Cochez au moins un module : c'est ce que le code de gestion ouvrira." };
-  await db.siteGestion.create({
+  // Module cuisine centrale : identité propre de la cuisine (étiquettes, estampille), demandée à la création
+  const agrement = accesCuisineCentrale ? opt(f, "numeroAgrement") : null;
+  if (accesCuisineCentrale && !agrement) return { erreur: "Indiquez le numéro d'agrément sanitaire de la cuisine centrale (il figure sur l'estampille des étiquettes)." };
+  const nouveau = await db.siteGestion.create({
     data: {
       code, nom, type, responsable: opt(f, "responsable"), convives, services, modules, accesCuisineCentrale, ...(directeurId ? { directeur: { connect: { id: directeurId } } } : {}),
       utilisateur: { create: { email: `${code.toLowerCase()}@code-gestion`, nom, role: "GESTION" as const, motDePasse: await hacherMotDePasse(motDePasse) } },
     },
   });
+  if (accesCuisineCentrale) {
+    const adresse = opt(f, "adresseCuisine");
+    const pos = adresse ? await geocoder(adresse).catch(() => null) : null;
+    await db.parametres.create({
+      data: { siteId: nouveau.id, nomCuisine: txt(f, "nomCuisine") || nom, numeroAgrement: agrement, adresse, telephone: opt(f, "telephoneCuisine"), latitude: pos?.lat ?? null, longitude: pos?.lon ?? null },
+    });
+  }
   // Premier code « cuisine centrale » : les données de la cuisine (tournées, stock, HACCP, clients) lui sont rattachées
   if (accesCuisineCentrale) await rattacherCuisineUnique(db);
   revaliderCodes();
@@ -120,7 +133,7 @@ export async function basculerSiteGestion(f: FormData) {
 export async function enregistrerReglagesSite(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
   const { u, site } = await exigerSiteGestion(siteId);
-  const autorises = u.role === "ADMIN" ? ["cuisine", ...TOUS_MODULES] : u.role === "DIRECTEUR" ? (await db.utilisateur.findUnique({ where: { id: u.id } }))?.modulesAutorises ?? [] : null;
+  const autorises = (u.role === "ADMIN" ? ["cuisine", ...TOUS_MODULES] : u.role === "DIRECTEUR" ? (await db.utilisateur.findUnique({ where: { id: u.id } }))?.modulesAutorises ?? [] : null)?.filter((m) => estVendu(u.vendus, m)) ?? null;
   const services = f.getAll("services").map(String).filter((s) => SERVICES_GESTION.includes(s));
   const convives = f.getAll("convives").map(String).filter(Boolean);
   const type = txt(f, "type") || "Autre";

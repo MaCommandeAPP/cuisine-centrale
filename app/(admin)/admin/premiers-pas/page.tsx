@@ -5,6 +5,7 @@ import { lireParametres } from "@/lib/parametres";
 import { premiersPasEntreprise, premiersPasConvives, terminerPremiersPas } from "@/lib/actions-societe";
 import { reglagesEmail } from "@/lib/reglages-societe";
 import { iaConfiguree } from "@/lib/ia-recettes";
+import { estVendu } from "@/lib/modules-vendus";
 
 export const dynamic = "force-dynamic";
 
@@ -24,12 +25,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
     reglagesEmail(),
     iaConfiguree(),
   ]);
+  const cuisineVendue = estVendu(moi.vendus, "cuisine");
   const faits = {
     entreprise: Boolean(p.nomSociete),
     convives: convives.length > 0,
     codes: codes > 0,
     comptes: comptes > 0,
-    clients: clients > 0,
+    clients: clients > 0 || !cuisineVendue, // sans cuisine centrale, pas de clients livrés
     reglages: Boolean(email.smtpUrl),
   };
   const nbFaits = Object.values(faits).filter(Boolean).length;
@@ -39,18 +41,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
   return (
     <>
       <h2>Premiers pas</h2>
-      <p className="sous">Bienvenue ! Ces six étapes préparent votre espace. Vous pouvez les faire dans l&apos;ordre que vous voulez, les reprendre plus tard (menu Réglages › Premiers pas) et tout modifier ensuite. {nbFaits} étape{nbFaits > 1 ? "s" : ""} sur 6 faite{nbFaits > 1 ? "s" : ""}.</p>
+      <p className="sous">Bienvenue ! Ces six étapes préparent l&apos;espace de votre entreprise. Vous pouvez les faire dans l&apos;ordre que vous voulez, les reprendre plus tard (menu Réglages › Premiers pas) et tout modifier ensuite. {nbFaits} étape{nbFaits > 1 ? "s" : ""} sur 6 faite{nbFaits > 1 ? "s" : ""}.</p>
       {ok && <div className="ok">Enregistré.</div>}
 
       <div className="carte" style={{ maxWidth: 820 }}>
-        <h3 style={{ marginTop: 0 }}>1. Votre entreprise et votre cuisine <Etat fait={faits.entreprise} /></h3>
+        <h3 style={{ marginTop: 0 }}>1. Votre entreprise <Etat fait={faits.entreprise} /></h3>
         <form action={premiersPasEntreprise} style={{ display: "grid", gap: 12 }}>
           <label className="champ plein">Raison sociale<input name="nomSociete" defaultValue={p.nomSociete ?? ""} required placeholder="ex. Restauration Dupont SAS" /></label>
           <label className="champ plein">Adresse<input name="adresse" defaultValue={p.adresse ?? ""} /></label>
           <label className="champ plein">Téléphone<input name="telephone" defaultValue={p.telephone ?? ""} /></label>
-          <label className="champ plein">Nom de la cuisine (imprimé sur les étiquettes)<input name="nomCuisine" defaultValue={p.nomCuisine} /></label>
-          <label className="champ plein">Numéro d&apos;agrément sanitaire<input name="numeroAgrement" defaultValue={p.numeroAgrement ?? ""} placeholder="FR 75.056.001 CE (si vous avez une cuisine centrale)" /></label>
-          <span className="muted" style={{ marginTop: -6 }}>Si vous avez plusieurs cuisines centrales, chacune aura son propre agrément dans les réglages de son code de gestion (étape 4). Les autres réglages (livraisons, tournées) sont dans <Link href="/admin/parametres">Paramètres</Link>.</span>
           <div><button>Enregistrer</button></div>
         </form>
       </div>
@@ -68,12 +67,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
       </div>
 
       <div className="carte" style={{ maxWidth: 820 }} id="codes">
-        <h3 style={{ marginTop: 0 }}>3. Vos clients (établissements livrés) <Etat fait={faits.clients} /></h3>
-        <p>Créez les établissements qui commandent (crèches, écoles, EHPAD…), avec leurs jours de service et leur heure limite de commande. {clients > 0 && <strong>{clients} établissement{clients > 1 ? "s" : ""} créé{clients > 1 ? "s" : ""}.</strong>}</p>
-        <Link href="/admin/etablissements" className="bouton">Ouvrir les établissements</Link>
+        {cuisineVendue ? <>
+          <h3 style={{ marginTop: 0 }}>3. Vos clients (établissements livrés) <Etat fait={faits.clients} /></h3>
+          <p>Créez les établissements qui commandent (crèches, écoles, EHPAD…), avec leurs jours de service et leur heure limite de commande. {clients > 0 && <strong>{clients} établissement{clients > 1 ? "s" : ""} créé{clients > 1 ? "s" : ""}.</strong>}</p>
+          <Link href="/admin/etablissements" className="bouton">Ouvrir les établissements</Link>
+        </> : <h3 style={{ marginTop: 0 }}>3. Clients livrés <span className="badge gris">Sans objet : module cuisine centrale non inclus</span></h3>}
 
         <h3>4. Vos codes de gestion <Etat fait={faits.codes} /></h3>
-        <p>Un code par cuisine ou par site en gestion, autant que nécessaire. Cochez le module <strong>Cuisine centrale</strong> pour une cuisine qui produit et livre : son numéro d&apos;agrément, son adresse et ses mentions d&apos;étiquette se règlent ensuite dans ses <em>Réglages du site</em>. {codes > 0 && <strong>{codes} code{codes > 1 ? "s" : ""}, dont {codesCuisine} cuisine{codesCuisine > 1 ? "s" : ""} centrale{codesCuisine > 1 ? "s" : ""}.</strong>}</p>
+        <p>Un code par cuisine ou par site en gestion, autant que nécessaire. Si l&apos;un d&apos;eux est une cuisine qui produit et livre, cochez le module <strong>Cuisine centrale</strong> : le nom de la cuisine et son numéro d&apos;agrément vous sont alors demandés, puis restent modifiables dans ses <em>Réglages du site</em>. {codes > 0 && <strong>{codes} code{codes > 1 ? "s" : ""}, dont {codesCuisine} cuisine{codesCuisine > 1 ? "s" : ""} centrale{codesCuisine > 1 ? "s" : ""}.</strong>}</p>
         <Link href="/admin/gestion" className="bouton">Créer un code de gestion</Link>
 
         <h3>5. Les comptes de votre équipe <Etat fait={faits.comptes} /></h3>

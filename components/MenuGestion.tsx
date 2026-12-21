@@ -51,15 +51,15 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
       {site.modules.length > 0 && <LienMenu href={b} icone="analyse" exact>Tableau de bord gestion</LienMenu>}
       {cuisine && (
         <>
-          {d("production") && <GroupeMenu id="gs-cuisine" titre="Cuisine centrale" ouvertParDefaut chemins={["/", "/commandes", "/production", "/admin/menus"]}>
+          {d("production") && <GroupeMenu id="gs-cuisine" titre="Cuisine centrale" ouvertParDefaut chemins={["/", "/commandes", "/production", "/admin/menus", "/conditionnement"]}>
             <LienMenu href="/" icone="accueil" exact>Tableau de bord cuisine</LienMenu>
             <LienMenu href="/commandes" icone="commandes">Commandes reçues</LienMenu>
             <LienMenu href="/admin/menus" icone="menus">Menus</LienMenu>
             <LienMenu href="/production" icone="production">Plan de production</LienMenu>
+            <LienMenu href="/conditionnement" icone="production" exact>Générer les conditionnements</LienMenu>
             <LienMenu href="/production/historique" icone="historique">Plans enregistrés</LienMenu>
           </GroupeMenu>}
           {d("production") && <GroupeMenu id="gs-conditionnement" titre="Conditionnement" chemins={["/conditionnement"]}>
-            <LienMenu href="/conditionnement" icone="production" exact>Générer les conditionnements</LienMenu>
             <LienMenu href="/conditionnement/contenants" icone="produits">Mes conditionnements</LienMenu>
             <LienMenu href="/conditionnement/modeles" icone="recettes">Mes modèles</LienMenu>
             <LienMenu href="/conditionnement/attribution" icone="cle">Attribution condi.</LienMenu>

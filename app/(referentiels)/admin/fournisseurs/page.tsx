@@ -3,11 +3,15 @@ import { db } from "@/lib/db";
 import { enregistrerFournisseur } from "@/lib/actions";
 import Link from "next/link";
 import { MODES_ENVOI, JOURS, EN_COURS } from "@/lib/commandes-fournisseurs";
+import { ajouterGrossistes } from "@/lib/actions-bibliotheque";
+import { FOURNISSEURS_NATIONAUX } from "@/lib/bibliotheque-produits";
+import BoutonEnvoi from "@/components/BoutonEnvoi";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ grossistes?: string; produits?: string; rattaches?: string }> }) {
   await exigerDroit("referentiels");
+  const sp = await searchParams;
   const fournisseurs = await db.fournisseur.findMany({ orderBy: { nom: "asc" }, include: { _count: { select: { produits: true } }, commandes: { where: { statut: { in: EN_COURS } }, select: { id: true } } } });
   const champs = (f?: (typeof fournisseurs)[number]) => (
     <>
@@ -39,6 +43,13 @@ export default async function Page() {
   return (
     <>
       <h2>Fournisseurs</h2>
+      {sp.grossistes !== undefined && <div className="ok">{sp.grossistes} grossiste(s) ajouté(s), {sp.produits} produit(s) ajouté(s) au catalogue{Number(sp.rattaches) ? `, ${sp.rattaches} produit(s) existant(s) rattaché(s)` : ""}. Les prix viennent de la mercuriale de chaque grossiste (Catalogue produits › importer une mercuriale).</div>}
+      {FOURNISSEURS_NATIONAUX.some((n) => !fournisseurs.some((f) => f.nom.toLowerCase() === n.nom.toLowerCase())) && (
+        <form action={ajouterGrossistes} className="carte ligne-entre" style={{ alignItems: "center" }}>
+          <div><strong>Grands grossistes de la restauration collective</strong><br /><span className="muted">{FOURNISSEURS_NATIONAUX.map((n) => n.nom).join(", ")}, avec un catalogue de départ de 240 produits courants, sans prix. Complétez ensuite vos contacts, votre n° client et importez leurs mercuriales.</span></div>
+          <BoutonEnvoi className="second" attente="Ajout des grossistes…">Ajouter les grossistes</BoutonEnvoi>
+        </form>
+      )}
       <p className="sous">Fiches fournisseurs partagées avec le module <Link href="/commandes-fournisseurs">Commandes fournisseurs</Link> : les besoins du plan de production sont regroupés par fournisseur, en tenant compte du franco, des jours de livraison et du mode d&apos;envoi (e-mail ou EDI).</p>
       <form action={enregistrerFournisseur} className="carte ligne">{champs()}<button>Ajouter</button></form>
       {fournisseurs.map((f) => (

@@ -123,7 +123,7 @@ export async function enregistrerFicheIA(f: FormData) {
     }
     const donnees = {
       nom, composante, tauxPerte: Math.max(0, num(f, "tauxPerte")), dlcJours: Math.max(1, Math.round(num(f, "dlcJours", 3))),
-      regimes, textures: textures.length ? textures : ["Normale"], etapes, cuisson, generePar: "IA",
+      regimes, textures: textures.length ? textures : ["Normale"], etapes, cuisson, generePar: fiche.remarques?.startsWith("Fiche modèle") ? "BIBLIOTHEQUE" : "IA",
       suggestions: suggestions.length ? suggestions : Prisma.DbNull,
     };
     let rid: number;

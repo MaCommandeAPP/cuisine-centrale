@@ -31,11 +31,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <>
       <p className="muted"><Link href="/admin/recettes/ia">← Créer une autre fiche avec l'IA</Link></p>
       <h2>Relecture : {f.nom || b.intitule}</h2>
-      <p className="sous">Proposition de l'IA pour « {b.intitule} »{b.precisions ? ` (${b.precisions})` : ""}. Vérifiez et corrigez, puis enregistrez. Coût de la rédaction : environ {eur(b.coutUsd)}.</p>
+      <p className="sous">{b.coutUsd > 0 ? "Proposition de l'IA" : "Fiche modèle"} pour « {b.intitule} »{b.precisions ? ` (${b.precisions})` : ""}. Vérifiez et corrigez, puis enregistrez.{b.coutUsd > 0 && <> Coût de la rédaction : environ {eur(b.coutUsd)}.</>}</p>
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
       {parent && <div className="ok">Elle sera associée à la fiche « {parent.nom} ».</div>}
       {cible && <div className="alerte">Elle remplacera le contenu de la fiche existante « {cible.nom} ».</div>}
-      {f.remarques && <div className="alerte"><div><strong>Remarque de l'IA : </strong>{f.remarques}</div></div>}
+      {f.remarques && <div className="alerte"><div><strong>Remarque : </strong>{f.remarques}</div></div>}
 
       <form action={enregistrerFicheIA}>
         <input type="hidden" name="brouillonId" value={b.id} />

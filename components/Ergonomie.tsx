@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import OngletsTravail from "./OngletsTravail";
 
 // Barre du haut commune à tous les espaces qui ont un menu latéral :
 // fil d'Ariane, recherche rapide de n'importe quelle page (Ctrl/⌘ + K),
@@ -154,6 +155,7 @@ export default function Ergonomie() {
           <span>Aller à une page…</span><kbd>Ctrl K</kbd>
         </button>
       </header>
+      <OngletsTravail chemin={chemin} />
       <div className="voile-tiroir no-print" onClick={() => document.body.classList.remove("menu-ouvert")} />
       {onglets.length > 1 && (
         <nav className="onglets-bas no-print" aria-label="Navigation rapide">

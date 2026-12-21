@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { db } from "./db";
 import { exigerRole, exigerAccesEtablissement, exigerDroit } from "./auth";
 import { nouveauJeton } from "./acces";
-import { codesClients, exigerClient, filtreCommandesClients } from "./contexte";
+import { codesClients, exigerClient, filtreCommandesClients, cuisineCourante } from "./contexte";
 import { geocoder } from "./geo";
 import { versDate, heureLimiteCommande } from "./dates";
 import { exigerCarte, droitsMenus, carteIdEtablissement } from "./menus";
@@ -349,7 +349,7 @@ export async function enregistrerPlan(f: FormData) {
   const date = versDate(dateISO);
   const repas = txt(f, "repas") as Repas;
   const codes = await codesClients(u);
-  const p = await instantaneProduction(date, repas, await filtreCommandesClients(u));
+  const p = await instantaneProduction(date, repas, await filtreCommandesClients(u), await cuisineCourante(u));
   const der = await db.planProduction.aggregate({ where: { date, repas }, _max: { version: true } });
   const plan = await db.planProduction.create({
     data: {

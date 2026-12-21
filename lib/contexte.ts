@@ -59,3 +59,16 @@ export async function idsClientsVisibles(u: UtilisateurConnecte): Promise<Set<nu
   if (!("siteId" in f)) return null;
   return new Set((await db.etablissement.findMany({ where: f, select: { id: true } })).map((e) => e.id));
 }
+
+/**
+ * Cuisine centrale de travail : le code « cuisine centrale » ouvert (ou celui du compte du code),
+ * sinon l'unique code cuisine centrale attribué au compte. null : cuisine par défaut (réglages communs).
+ */
+export async function cuisineCourante(u: UtilisateurConnecte): Promise<number | null> {
+  const active = await gestionActive(u);
+  if (active) return active.accesCuisineCentrale ? active.id : null;
+  if (u.role !== "CUISINE" && u.role !== "DIRECTEUR") return null;
+  const ids = (await sitesAttribues(u)).map((s) => s.id);
+  const cc = await db.siteGestion.findMany({ where: { id: { in: ids }, accesCuisineCentrale: true }, select: { id: true } });
+  return cc.length === 1 ? cc[0].id : null;
+}

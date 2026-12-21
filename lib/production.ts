@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { parametresCuisine } from "./parametres";
 import { heureLimiteCommande } from "./dates";
 import type { Prisma, Repas } from "@prisma/client";
 import { COMPOSANTES } from "./constantes";
@@ -152,13 +153,14 @@ export type Instantane = {
   cuisine?: { nom: string; adresse: string | null; telephone: string | null; agrement: string | null; conservation: string; mention: string | null };
 };
 
-export async function instantaneProduction(date: Date, repas: Repas, filtre: Prisma.CommandeWhereInput = {}): Promise<Instantane> {
+export async function instantaneProduction(date: Date, repas: Repas, filtre: Prisma.CommandeWhereInput = {}, cuisineId: number | null = null): Promise<Instantane> {
   const plan = await calculerProduction(date, repas, filtre);
   const recettes = await db.recette.findMany({
     where: { id: { in: plan.commandes.flatMap((c) => c.lignes.map((l) => l.recetteId)) } },
     include: { ingredients: { include: { produit: true } }, liees: { include: { enfant: { include: { ingredients: { include: { produit: true } } } } } } },
   });
-  const prm = (await db.parametres.findUnique({ where: { id: 1 } })) ?? { nomCuisine: "Cuisine centrale", adresse: null, telephone: null, numeroAgrement: null, conservation: "À conserver entre 0 et 3 °C", mentionEtiquette: null };
+  // Identité de la cuisine qui produit (code « cuisine centrale » ouvert, sinon réglages communs) : étiquettes et documents
+  const prm = await parametresCuisine(cuisineId);
   const fab = new Date(date.getTime() - 86400000);
   const jour = (n: number) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC" }).format(new Date(date.getTime() + n * 86400000));
   const fournisseurs = [...plan.parFournisseur].map(([nom, lignes]) => ({

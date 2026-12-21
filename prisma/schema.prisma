@@ -418,23 +418,26 @@ model PlanProduction {
   @@index([date])
 }
 
-// Paramètres de la cuisine centrale (une seule ligne, id = 1)
+// Paramètres de la cuisine centrale. Ligne id = 1 (siteId vide) : réglages communs et cuisine par défaut.
+// Une ligne par code de gestion « cuisine centrale » (siteId) : identité propre de cette cuisine (agrément, adresse, étiquettes, GLN).
 model Parametres {
-  id                   Int     @id @default(1)
-  nomCuisine           String  @default("Cuisine centrale")
+  id                   Int          @id @default(autoincrement())
+  siteId               Int?         @unique
+  site                 SiteGestion? @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  nomCuisine           String       @default("Cuisine centrale")
   adresse              String?
   telephone            String?
   numeroAgrement       String? // ex. FR 75.056.001 CE
-  conservation         String  @default("À conserver entre 0 et 3 °C")
+  conservation         String       @default("À conserver entre 0 et 3 °C")
   mentionEtiquette     String? // mention libre en bas d'étiquette
   latitude             Float? // position de la cuisine (départ et retour des tournées)
   longitude            Float?
-  portionsParConteneur Int     @default(50) // portions transportées par conteneur isotherme (pour le chargement des camions)
-  dureeMaxTournee      Int     @default(420) // minutes, du départ de la cuisine au retour
-  joursLivraison       Int[]   @default([0, 1, 2, 3, 4, 5, 6]) // jours de la semaine où l'on livre (0 = dimanche) ; livraison la veille de la consommation
-  vitesseMoyenne       Int     @default(45) // km/h, pour l'estimation des trajets
-  routage              String  @default("ESTIMATION") // ESTIMATION (sans Internet) ou OSRM (itinéraires routiers)
-  eviterPeages         Boolean @default(false) // choix par défaut de l'assistant de tournées
+  portionsParConteneur Int          @default(50) // portions transportées par conteneur isotherme (pour le chargement des camions)
+  dureeMaxTournee      Int          @default(420) // minutes, du départ de la cuisine au retour
+  joursLivraison       Int[]        @default([0, 1, 2, 3, 4, 5, 6]) // jours de la semaine où l'on livre (0 = dimanche) ; livraison la veille de la consommation
+  vitesseMoyenne       Int          @default(45) // km/h, pour l'estimation des trajets
+  routage              String       @default("ESTIMATION") // ESTIMATION (sans Internet) ou OSRM (itinéraires routiers)
+  eviterPeages         Boolean      @default(false) // choix par défaut de l'assistant de tournées
   adressePublique      String? // adresse de l'application vue depuis les téléphones (ex. http://192.168.1.20:3000)
   gln                  String? // identifiant GLN de la cuisine (émetteur des commandes EDI)
 }
@@ -607,6 +610,7 @@ model SiteGestion {
   commandesFournisseurs CommandeFournisseur[]
   equipe                Utilisateur[]         @relation("AccesSites")
   clients               Etablissement[]
+  parametresCuisine     Parametres?
 }
 
 // Profil de taux de charges (non-cadre, cadre, contrat aidé...) détaillé par cotisation

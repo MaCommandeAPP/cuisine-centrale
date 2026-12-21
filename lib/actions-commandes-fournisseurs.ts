@@ -6,7 +6,7 @@ import { db } from "./db";
 import { exigerDroit, siteCommandes } from "./auth";
 import { aujourdhuiISO, versDate, formatDate } from "./dates";
 import { envoyerEmail, smtpConfigure, urlBase } from "./acces";
-import { nouveauNumero, premiereLivraison, propositionsCommande, totalLignes, euros } from "./commandes-fournisseurs";
+import { nouveauNumero, premiereLivraison, propositionsCommande, totalLignes, euros, contexteCommandes } from "./commandes-fournisseurs";
 import { ouvrirNonConformite } from "./haccp";
 
 const B = "/commandes-fournisseurs";
@@ -104,7 +104,7 @@ export async function envoyerCommande(f: FormData) {
   const retour = `${B}/commandes/${c.id}`;
   if (c.statut !== "BROUILLON") err(retour, "Ce bon de commande est déjà envoyé.");
   if (!c.lignes.length) err(retour, "Ajoutez au moins un produit.");
-  const prm = await db.parametres.findUnique({ where: { id: 1 } });
+  const { prm } = await contexteCommandes();
   const acheteur = site?.nom ?? prm?.nomCuisine ?? "Cuisine centrale";
   let info = "";
   if (c.modeEnvoi === "EMAIL") {

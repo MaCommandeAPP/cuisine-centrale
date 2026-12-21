@@ -140,6 +140,24 @@ export async function enregistrerReglagesSite(f: FormData) {
   redirect(`/gestion/${siteId}/reglages?ok=1`);
 }
 
+// Identité d'une cuisine centrale (code de gestion « cuisine centrale ») : agrément, adresse, mentions d'étiquette, GLN
+export async function enregistrerReglagesCuisine(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  const { u, site } = await exigerSiteGestion(siteId);
+  const retour = `/gestion/${siteId}/reglages`;
+  if (!site.accesCuisineCentrale) err(retour, "Ce code de gestion n'a pas le module Cuisine centrale.");
+  // Administrateur, directeur du secteur, compte du code, ou équipe avec le droit Production
+  if (u.role === "CUISINE" && !u.droits.includes("production")) err(retour, "Réglages de la cuisine réservés au droit Production.");
+  const data = {
+    nomCuisine: txt(f, "nomCuisine") || site.nom, adresse: opt(f, "adresseCuisine"), telephone: opt(f, "telephone"),
+    numeroAgrement: opt(f, "numeroAgrement"), conservation: txt(f, "conservation") || "À conserver entre 0 et 3 °C",
+    mentionEtiquette: opt(f, "mentionEtiquette"), gln: opt(f, "gln"),
+  };
+  await db.parametres.upsert({ where: { siteId }, create: { siteId, ...data }, update: data });
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(`${retour}?ok=1#cuisine`);
+}
+
 // ---------- Paramètres (administrateur) ----------
 export async function enregistrerProfilCharges(f: FormData) {
   await exigerRole("ADMIN");

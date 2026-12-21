@@ -1,5 +1,5 @@
 import { exigerDroit } from "@/lib/auth";
-import { codesClients, filtreCommandesClients, filtrePlans } from "@/lib/contexte";
+import { codesClients, filtreCommandesClients, filtrePlans, cuisineCourante } from "@/lib/contexte";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { instantaneProduction, verrouillerCommandesEchues } from "@/lib/production";
@@ -19,7 +19,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   const repas = (sp.repas === "SOIR" ? "SOIR" : "MIDI") as Repas;
   const date = versDate(dateISO);
   const [p, enregistres] = await Promise.all([
-    instantaneProduction(date, repas, await filtreCommandesClients(u)),
+    instantaneProduction(date, repas, await filtreCommandesClients(u), await cuisineCourante(u)),
     db.planProduction.findMany({ where: { date, repas, ...filtrePlans(await codesClients(u)) }, orderBy: { version: "desc" }, include: { auteur: true } }),
   ]);
 

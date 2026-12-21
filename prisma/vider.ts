@@ -14,6 +14,8 @@ export async function viderBase(db: PrismaClient) {
   const supprimes = await db.utilisateur.deleteMany({ where: { role: { not: "ADMIN" } } });
   // Paramètres de la cuisine remis à zéro (nom par défaut, sans adresse ni agrément de démonstration)
   await db.parametres.create({ data: { id: 1 } });
+  // La ligne 1 est créée à la main : le compteur repart à 2 pour les réglages propres à chaque cuisine centrale
+  await db.$executeRawUnsafe(`SELECT setval('"Parametres_id_seq"', 1)`);
   const admins = await db.utilisateur.findMany({ where: { role: "ADMIN" }, select: { email: true, nom: true } });
   return { tables: tables.length, comptesSupprimes: supprimes.count, admins };
 }

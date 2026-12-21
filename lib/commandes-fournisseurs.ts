@@ -154,5 +154,9 @@ export async function contexteCommandes() {
   const site = siteId ? await db.siteGestion.findUnique({ where: { id: siteId } }) : null;
   // Filtre des bons de commande visibles
   const where = siteId ? { siteId } : u.role === "ADMIN" ? {} : { siteId: null };
-  return { u, siteId, site, where, cuisine: siteId === null };
+  // Identité de l'acheteur pour la cuisine centrale : réglages du code « cuisine centrale » de travail
+  const { cuisineCourante } = await import("./contexte");
+  const { parametresCuisine } = await import("./parametres");
+  const prm = await parametresCuisine(siteId === null ? await cuisineCourante(u) : null);
+  return { u, siteId, site, where, cuisine: siteId === null, prm };
 }

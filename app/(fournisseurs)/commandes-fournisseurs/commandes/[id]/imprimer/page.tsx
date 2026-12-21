@@ -8,10 +8,9 @@ export const dynamic = "force-dynamic";
 
 // Bon de commande imprimable (PDF depuis le navigateur)
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  const { where, site } = await contexteCommandes();
+  const { where, site, prm } = await contexteCommandes();
   const c = await db.commandeFournisseur.findFirst({ where: { id: Number((await params).id) || 0, ...where }, include: { fournisseur: true, site: true, lignes: { include: { produit: true }, orderBy: { id: "asc" } } } });
   if (!c) redirect("/commandes-fournisseurs/commandes");
-  const prm = await db.parametres.findUnique({ where: { id: 1 } });
   const acheteur = c.site ?? site;
   const total = totalLignes(c.lignes);
   const tva = c.lignes.reduce((s, l) => s + l.quantite * l.prixCond * (l.produit.tauxTva / 100), 0);

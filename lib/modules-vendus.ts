@@ -3,10 +3,10 @@
 import { redirect } from "next/navigation";
 import { multiSocietes } from "./hote";
 import { societeCourante } from "./societes";
-import { MODULE_CUISINE, MODULE_MENUS, MODULES_GESTION } from "./modules";
+import { MODULE_CUISINE, MODULES_GESTION } from "./modules";
 
 /** Tous les modules, dans l'ordre d'affichage (cuisine centrale puis modules des codes de gestion). */
-export const MODULES_VENDABLES: { cle: string; libelle: string; detail: string }[] = [MODULE_CUISINE, MODULE_MENUS, ...MODULES_GESTION];
+export const MODULES_VENDABLES: { cle: string; libelle: string; detail: string }[] = [MODULE_CUISINE, ...MODULES_GESTION];
 
 /** null : tout est ouvert. Sinon la liste des clés vendues. */
 export async function modulesVendus(): Promise<string[] | null> {
@@ -38,6 +38,6 @@ export async function exigerModuleVendu(cle: string) {
 
 /** Module concerné par une page de l'espace d'un code de gestion (/gestion/<id>/<page>). */
 export function moduleDePageGestion(page: string | undefined): string | null {
-  const m: Record<string, string> = { effectifs: "effectifs", achats: "achats", stocks: "achats", frais: "frais", personnel: "personnel", ventes: "ventes", factures: "factures", budget: "pilotage", rapport: "pilotage" };
+  const m: Record<string, string> = { menus: "menus", effectifs: "effectifs", achats: "achats", stocks: "achats", frais: "frais", personnel: "personnel", ventes: "ventes", factures: "factures", budget: "pilotage", rapport: "pilotage" };
   return page ? m[page] ?? null : null;
 }

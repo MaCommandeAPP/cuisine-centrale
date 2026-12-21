@@ -8,7 +8,7 @@ export type Droit = "admin" | "direction" | "menus" | DroitCuisine;
 export const DROITS: { cle: Droit; libelle: string; detail: string }[] = [
   { cle: "admin", libelle: "Administration complète", detail: "Accès à tout : paramètres, comptes, tous les codes de gestion" },
   { cle: "direction", libelle: "Direction de secteur", detail: "Crée et pilote les codes de gestion de son secteur, vise les envois" },
-  { cle: "menus", libelle: "Menus et diététique", detail: "Compose les menus de chaque type de convive (les autres comptes les consultent seulement)" },
+  { cle: "menus", libelle: "Menus de référence", detail: "Compose les menus de référence par type de convive, que les gestions et les autres comptes reprennent" },
   { cle: "production", libelle: "Production", detail: "Commandes reçues, consultation des menus, plans de production" },
   { cle: "livraisons", libelle: "Livraisons", detail: "Plan de livraison, assistant, tournées, chauffeurs, véhicules" },
   { cle: "allotissement", libelle: "Allotissement", detail: "Local et étagères, place des clients, vue 3D, contrôle des NC au chargement" },

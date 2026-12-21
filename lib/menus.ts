@@ -1,7 +1,7 @@
 // Plusieurs menus (ex. Menu scolaire, Menu EHPAD), chacun attribuable à un code de gestion
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { exigerRole, type UtilisateurConnecte } from "./auth";
+import { exigerRole, sitesAttribues, type UtilisateurConnecte } from "./auth";
 import { estVendu } from "./modules-vendus";
 
 export async function carteParDefaut() {
@@ -16,37 +16,52 @@ export async function carteIdEtablissement(etab: { carteId: number | null }) {
 
 /**
  * Qui voit et qui compose les menus.
- * Avec le module « Menus et diététique » : seuls l'administrateur et les comptes qui ont le droit « Menus »
- * (diététicienne, directeur de secteur) composent les menus ; la cuisine et les codes de gestion les consultent.
- * Sans ce module : comme avant, la cuisine (droit Production) compose les menus et un site modifie le menu qui lui est attribué.
- * tous : voit tous les menus (sinon ceux de son site) ; gerer : crée et compose tous les menus ; siteModifie : compose le menu de son site.
+ * Menus de référence : composés par l'administrateur et les comptes qui ont le droit « Menus de référence »
+ * (diététicienne, directeur de secteur) ; toutes les gestions et tous les comptes qui ont les menus les consultent et les reprennent.
+ * Avec le module « Menus » vendu : seuls ces mêmes comptes composent les menus de la cuisine ; la cuisine les consulte.
+ * Sans ce module : comme avant, la cuisine (droit Production) compose les menus.
+ * Un code de gestion qui a le module « Menus » compose ses propres menus (souvent repris d'un menu de référence).
+ * tous : voit tous les menus (sinon ceux du site et les menus de référence) ; gerer : crée et compose les menus de la cuisine ;
+ * reference : crée et compose les menus de référence ; siteModifie : compose les menus du site.
  */
-export async function droitsMenus(u: UtilisateurConnecte) {
+export async function droitsMenus(u: UtilisateurConnecte, siteOuvert?: { id: number; modules: string[] } | null) {
   const reserve = estVendu(u.vendus, "menus");
   const equipe = u.role === "CUISINE" || u.role === "DIRECTEUR";
-  const r = (tous: boolean, gerer: boolean, siteId: number | null, siteModifie = false) => ({ tous, gerer, siteId, siteModifie, reserve });
-  if (u.role === "ADMIN") return r(true, true, null);
-  if (equipe && reserve && u.droits.includes("menus")) return r(true, true, null);
+  const referent = u.role === "ADMIN" || (equipe && reserve && u.droits.includes("menus"));
+  const r = (tous: boolean, gerer: boolean, siteId: number | null, siteModifie = false) => ({ tous, gerer, siteId, siteModifie, reserve, reference: referent });
+  // Espace d'un code de gestion (/gestion/<id>/menus) : les menus de ce site, plus les menus de référence
+  if (siteOuvert) return r(false, false, siteOuvert.id, siteOuvert.modules.includes("menus") || !reserve);
+  if (referent) return r(true, true, null);
   if (equipe && u.droits.includes("production")) return r(true, !reserve, null);
   if (u.role === "GESTION") {
     const site = await db.siteGestion.findUnique({ where: { utilisateurId: u.id } });
     if (site?.accesCuisineCentrale) return r(true, !reserve, site.id);
-    return r(false, false, site?.id ?? -1, !reserve);
+    return r(false, false, site?.id ?? -1, !!site && (site.modules.includes("menus") || !reserve));
   }
   return r(false, false, -1);
 }
 
 /** Peut composer ce menu (plats, publication) ? */
-export const peutComposer = (d: Awaited<ReturnType<typeof droitsMenus>>, carte: { siteId: number | null }) =>
-  d.gerer || (d.siteModifie && carte.siteId === d.siteId);
+export const peutComposer = (d: Awaited<ReturnType<typeof droitsMenus>>, carte: { siteId: number | null; reference?: boolean }) =>
+  carte.reference ? d.reference : d.gerer || (d.siteModifie && carte.siteId === d.siteId);
 
-export async function cartesAccessibles(u: UtilisateurConnecte) {
-  const d = await droitsMenus(u);
+export async function cartesAccessibles(u: UtilisateurConnecte, siteOuvert?: { id: number; modules: string[] } | null) {
+  const d = await droitsMenus(u, siteOuvert);
   return db.carteMenu.findMany({
-    where: d.tous ? {} : { siteId: d.siteId },
-    orderBy: [{ actif: "desc" }, { ordre: "asc" }, { id: "asc" }],
+    where: d.tous ? {} : { OR: [{ siteId: d.siteId }, { reference: true, actif: true }] },
+    orderBy: [{ actif: "desc" }, { reference: "desc" }, { ordre: "asc" }, { id: "asc" }],
     include: { site: { select: { id: true, code: true, nom: true } }, typeConvive: { select: { id: true, nom: true } }, _count: { select: { etablissements: true } } },
   });
+}
+
+/** Site dont la personne compose les menus pour ce menu (code de gestion qui lui est ouvert), sinon null. */
+async function siteDeLaCarte(u: UtilisateurConnecte, siteId: number | null) {
+  if (!siteId) return null;
+  const site = await db.siteGestion.findUnique({ where: { id: siteId }, select: { id: true, modules: true, utilisateurId: true } });
+  if (!site) return null;
+  if (u.role === "ADMIN" || (u.role === "GESTION" && site.utilisateurId === u.id)) return site;
+  if ((u.role === "CUISINE" || u.role === "DIRECTEUR") && (await sitesAttribues(u)).some((s) => s.id === site.id)) return site;
+  return null;
 }
 
 /** Contrôle qu'on peut modifier ce menu (ajout de plats, publication…). */
@@ -54,8 +69,10 @@ export async function exigerCarte(carteId: number) {
   const u = await exigerRole("ADMIN", "CUISINE", "GESTION", "DIRECTEUR");
   const carte = await db.carteMenu.findUnique({ where: { id: carteId } });
   if (!carte) redirect("/");
-  const d = await droitsMenus(u);
-  if (!d.tous && carte.siteId !== d.siteId) redirect("/");
-  if (!peutComposer(d, carte)) redirect(`/admin/menus?carte=${carte.id}&erreur=${encodeURIComponent("Les menus sont composés par la diététicienne, le directeur de secteur ou l'administrateur.")}`);
+  const general = await droitsMenus(u);
+  const site = !carte.reference && !general.gerer ? await siteDeLaCarte(u, carte.siteId) : null;
+  const d = site ? await droitsMenus(u, site) : general;
+  if (!d.tous && carte.siteId !== d.siteId && !carte.reference) redirect("/");
+  if (!peutComposer(d, carte)) redirect(`/admin/menus?carte=${carte.id}&erreur=${encodeURIComponent(carte.reference ? "Les menus de référence sont composés par la diététicienne, le directeur de secteur ou l'administrateur." : "Ce menu est composé par la diététicienne, le directeur de secteur ou l'administrateur.")}`);
   return { u, carte, d };
 }

@@ -217,8 +217,12 @@ function revaliderMenus(f: FormData) {
 }
 export async function ajouterPlatMenu(f: FormData) {
   const menu = await menuDe(f);
-  const recette = await db.recette.findUnique({ where: { id: num(f, "recetteId") } });
-  if (!recette) return;
+  // Plat choisi dans la liste, ou tapé dans le champ de recherche (nom exact de la fiche)
+  const nom = txt(f, "recetteNom");
+  const recette = num(f, "recetteId")
+    ? await db.recette.findUnique({ where: { id: num(f, "recetteId") } })
+    : nom ? await db.recette.findFirst({ where: { actif: true, nom: { equals: nom, mode: "insensitive" } } }) ?? await db.recette.findFirst({ where: { actif: true, nom: { contains: nom, mode: "insensitive" } }, orderBy: { nom: "asc" } }) : null;
+  if (!recette) redirect(`${retourMenus(f).split("?")[0]}?carte=${num(f, "carteId")}&semaine=${txt(f, "date")}&erreur=${encodeURIComponent(`Aucune fiche recette ne correspond à « ${nom} ».`)}`);
   await db.platMenu.upsert({
     where: { menuId_recetteId: { menuId: menu.id, recetteId: recette.id } },
     create: { menuId: menu.id, recetteId: recette.id, composante: recette.composante }, update: {},

@@ -154,6 +154,8 @@ export default async function EditeurMenus({ u, base, carte: carteDemandee, sema
               <button className="second">Recopier sur la semaine suivante</button>
             </form>}
           </div>
+          {/* Liste commune aux champs « Rechercher un plat » : on tape quelques lettres, le navigateur propose les fiches */}
+          {composer && <datalist id="recettes-menu">{recettes.map((r) => <option key={r.id} value={r.nom}>{r.composante}</option>)}</datalist>}
           {(["MIDI", "SOIR"] as const).map((repas) => (
             <div key={repas}>
               <h3>{repas === "MIDI" ? "Midi" : "Soir"}</h3>
@@ -179,10 +181,7 @@ export default async function EditeurMenus({ u, base, carte: carteDemandee, sema
                       ))}
                       {composer && <form action={ajouterPlatMenu} style={{ marginTop: 6 }}>
                         {caches}
-                        <select name="recetteId" style={{ width: "100%", fontSize: 12.5, padding: "6px 8px" }} required>
-                          <option value="">+ ajouter un plat</option>
-                          {recettes.map((r) => <option key={r.id} value={r.id}>{r.composante} · {r.nom}</option>)}
-                        </select>
+                        <input name="recetteNom" list="recettes-menu" required placeholder="🔍 Plat…" title="Tapez quelques lettres du plat" autoComplete="off" style={{ width: "100%", fontSize: 12.5, padding: "6px 8px" }} />
                         <button className="second petit-bouton" style={{ marginTop: 6 }}>Ajouter</button>
                       </form>}
                       {composer && plats.length > 0 && (

@@ -152,6 +152,7 @@ export default async function EditeurMenus({ u, base, carte: carteDemandee, sema
             <Link className="bouton second" href={lien({ carte: carte.id, semaine: versISO(ajouterJours(lundi, -7)) })}>← Semaine précédente</Link>
             <strong style={{ padding: "7px 4px" }}>Semaine du {formatDate(lundi).toLowerCase()}</strong>
             <Link className="bouton second" href={lien({ carte: carte.id, semaine: versISO(ajouterJours(lundi, 7)) })}>Semaine suivante →</Link>
+            <Link className="bouton second" href={`${base}/imprimer?carte=${carte.id}&semaine=${versISO(lundi)}`}>🖨 Imprimer le menu</Link>
             {composer && <form action={dupliquerSemaine} style={{ margin: 0 }}>
               <input type="hidden" name="lundi" value={versISO(lundi)} /><input type="hidden" name="carteId" value={carte.id} /><input type="hidden" name="retour" value={base} />
               <button className="second">Recopier sur la semaine suivante</button>

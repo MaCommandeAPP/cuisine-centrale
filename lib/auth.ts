@@ -111,6 +111,8 @@ export async function accueilUtilisateur(u: { id: number; role: Role; droits: st
   // Avec des codes de gestion attribués : la gestion de son premier site (lien vers la cuisine centrale dans le menu)
   const sites = await sitesAttribues(u);
   if (sites.length) return "/gestion"; // profil : modules autorisés + synthèse de ses codes
+  // Diététicienne : ses menus d'abord
+  if (u.droits.includes("menus") && !u.droits.includes("production")) return "/admin/menus";
   return aDroitCuisine(u.droits) ? "/" : "/compte";
 }
 
@@ -130,7 +132,7 @@ export async function exigerRole(...roles: Role[]): Promise<UtilisateurConnecte>
  * Sans argument : au moins un droit cuisine (ou compte cuisine). Avec arguments : l'un de ces droits.
  * L'administrateur et un code de gestion « cuisine centrale » ont tous les droits.
  */
-export async function exigerDroit(...droits: DroitCuisine[]): Promise<UtilisateurConnecte> {
+export async function exigerDroit(...droits: (DroitCuisine | "menus")[]): Promise<UtilisateurConnecte> {
   const u = await utilisateurConnecte();
   if (!u) redirect("/connexion");
   // Modules non vendus à la société : fermés à tous, administrateur compris
@@ -146,7 +148,7 @@ export async function exigerDroit(...droits: DroitCuisine[]): Promise<Utilisateu
     redirect(site ? `/gestion/${site.id}` : "/gestion/connexion");
   }
   if (u.role === "CUISINE" || u.role === "DIRECTEUR") {
-    const ok = droits.length ? droits.some((d) => u.droits.includes(d)) : u.role === "CUISINE" || aDroitCuisine(u.droits);
+    const ok = droits.length ? droits.some((d) => u.droits.includes(d)) : u.role === "CUISINE" || aDroitCuisine(u.droits) || u.droits.includes("menus");
     if (ok) return u;
     if (aDroitCuisine(u.droits)) redirect(`/?refuse=${droits[0] ?? ""}`);
     redirect(u.role === "CUISINE" ? await accueilUtilisateur(u) : "/direction");
@@ -155,7 +157,7 @@ export async function exigerDroit(...droits: DroitCuisine[]): Promise<Utilisateu
 }
 
 /** Droit cuisine pour l'affichage (menus, boutons) : même règle que exigerDroit, sans redirection. */
-export const peut = (u: UtilisateurConnecte, d: DroitCuisine) => droitVendu(u.vendus, d) && (u.role === "ADMIN" || u.role === "GESTION" || u.droits.includes(d));
+export const peut = (u: UtilisateurConnecte, d: DroitCuisine | "menus") => droitVendu(u.vendus, d) && (u.role === "ADMIN" || u.role === "GESTION" || u.droits.includes(d));
 
 /** Espace de commande fournisseurs : la cuisine centrale (siteId null) ou le site du code de gestion. */
 export async function siteCommandes(u: UtilisateurConnecte): Promise<number | null> {

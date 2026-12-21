@@ -56,7 +56,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
 
       <div className="carte" style={{ maxWidth: 820 }} id="convives">
         <h3 style={{ marginTop: 0 }}>2. Vos types de convives <Etat fait={faits.convives} /></h3>
-        <p className="muted">Ils servent aux grammages des fiches recettes, aux commandes des clients et à la saisie des effectifs.{convives.length ? <> Déjà créés : <strong>{convives.map((c) => c.nom).join(", ")}</strong>.</> : null}</p>
+        <p className="muted">{convives.length ? <> Déjà créés : <strong>{convives.map((c) => c.nom).join(", ")}</strong>.</> : null}</p>
         <form action={premiersPasConvives} style={{ display: "grid", gap: 12 }}>
           <fieldset className="coches"><legend>Cochez ceux que vous servez</legend>
             {SUGGESTIONS_CONVIVES.filter((n) => !existants.has(n.toLowerCase())).map((n) => <label key={n} className="coche"><input type="checkbox" name="suggestion" value={n} /> {n}</label>)}

@@ -1,6 +1,7 @@
 "use server";
 // Réglages de la société (e-mails, IA) et assistant de premier paramétrage (Administration)
 import { redirect } from "next/navigation";
+import { lireFichierLogo } from "./logo";
 import { revalidatePath } from "next/cache";
 import { db } from "./db";
 import { exigerRole } from "./auth";
@@ -19,8 +20,24 @@ export async function enregistrerReglagesSociete(f: FormData) {
   if (smtpUrl && !/^smtps?:\/\//i.test(smtpUrl)) redirect(`/admin/parametres?erreur=${encodeURIComponent("L'adresse du serveur d'e-mails doit commencer par smtp:// ou smtps://")}#emails`);
   const cleIa = secret(f, "cleIa", p.cleIa);
   if (cleIa && !cleIa.startsWith("sk-ant-")) redirect(`/admin/parametres?erreur=${encodeURIComponent("La clé de l'API Claude commence par sk-ant-")}#ia`);
-  await db.parametres.update({ where: { id: 1 }, data: { nomSociete: opt(f, "nomSociete"), mailFrom: opt(f, "mailFrom"), smtpUrl, cleIa } });
+  await db.parametres.update({ where: { id: 1 }, data: { mailFrom: opt(f, "mailFrom"), smtpUrl, cleIa } });
   redirect("/admin/parametres?ok=1#emails");
+}
+
+/** Identité de l'entreprise (Administration › Paramètres). */
+export async function enregistrerEntreprise(f: FormData) {
+  await exigerRole("ADMIN");
+  await lireParametres();
+  const logo = await lireFichierLogo(f);
+  if (typeof logo === "string") redirect(`/admin/parametres?erreur=${encodeURIComponent(logo)}`);
+  const changementLogo = f.get("retirerLogo") === "on"
+    ? { logo: null, logoType: null, logoMajLe: null }
+    : logo ? { ...logo, logoMajLe: new Date() } : {};
+  await db.parametres.update({
+    where: { id: 1 },
+    data: { nomSociete: opt(f, "nomSociete"), adresse: opt(f, "adresse"), telephone: opt(f, "telephone"), adressePublique: opt(f, "adressePublique"), ...changementLogo },
+  });
+  redirect("/admin/parametres?ok=1");
 }
 
 // ---------- Assistant de premier paramétrage ----------

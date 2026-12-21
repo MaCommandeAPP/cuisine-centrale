@@ -17,6 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         <label className="champ plein">Nom de la société<input name="nom" required placeholder="ex. Restauration Dupont" /></label>
         <label className="champ plein">Identifiant (début de son adresse)<input name="identifiant" pattern="[a-z0-9][a-z0-9\-]{0,38}[a-z0-9]" placeholder="ex. dupont : laissé vide, il est tiré du nom" /></label>
         <span className="muted" style={{ marginTop: -8 }}>Son adresse sera <strong>identifiant.{domainePrincipal()}</strong>. Lettres minuscules, chiffres et tirets.</span>
+        <label className="champ plein">Logo de la société (facultatif : PNG, JPEG ou WebP, 1 Mo maximum)<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" /></label>
 
         <h3 style={{ marginBottom: 0 }}>Administrateur de la société</h3>
         <div className="ligne">

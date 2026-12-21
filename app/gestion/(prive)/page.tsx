@@ -1,4 +1,5 @@
 import Link from "next/link";
+import LogoSociete from "@/components/LogoSociete";
 import { redirect } from "next/navigation";
 import OublierGestion from "@/components/OublierGestion";
 import { aDroitCuisine, libelleFonction } from "@/lib/droits";
@@ -56,7 +57,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
     <div className="gs-consolide">
       <OublierGestion />
       <header className="gs-barre">
-        <div className="marque"><div className="logo gs-logo">€</div><div><strong>Espace gestion</strong><span>Vue consolidée · administrateur</span></div></div>
+        <div className="marque"><LogoSociete repli="€" className="logo gs-logo" /><div><strong>Espace gestion</strong><span>Vue consolidée · administrateur</span></div></div>
         <div className="ligne" style={{ margin: 0 }}>
           <Link href="/admin">⌂ Administration</Link>
           <Link href="/admin/gestion">Codes de gestion</Link>

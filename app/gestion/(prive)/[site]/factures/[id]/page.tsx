@@ -6,6 +6,7 @@ import { majFacture, ajouterLigneFacture, ajouterLigneMad, supprimerLigneFacture
 import { totauxFacture, LIBELLE_TYPE_FACTURE, LIBELLE_STATUT_FACTURE, COULEUR_STATUT_FACTURE } from "@/lib/factures";
 import { versISO } from "@/lib/dates";
 import BoutonImprimer from "@/components/BoutonImprimer";
+import { adresseLogo } from "@/lib/logo";
 
 export const dynamic = "force-dynamic";
 const fmt = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC" });
@@ -17,10 +18,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const f = await db.facture.findFirst({ where: { id: Number(id) || 0, siteId: site.id }, include: { lignes: { orderBy: { ordre: "asc" } } } });
   if (!f) notFound();
-  const [{ tva }, salaries, origine] = await Promise.all([
+  const [{ tva }, salaries, origine, logo] = await Promise.all([
     referentielsGestion(),
     f.type === "MAD" ? db.salarie.findMany({ where: { siteId: site.id }, include: { profil: { include: { lignes: true } } }, orderBy: { nom: "asc" } }) : [],
     f.factureOrigineId ? db.facture.findUnique({ where: { id: f.factureOrigineId } }) : null,
+    adresseLogo(),
   ]);
   const t = totauxFacture(f.lignes);
   const brouillon = f.statut === "BROUILLON";
@@ -96,6 +98,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <article className="facture">
         <header className="facture-tete">
           <div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {logo && <img src={logo} alt="" className="facture-logo" />}
             <strong className="facture-emetteur">{site.raisonSociale ?? site.nom}</strong>
             {site.adresse && <div>{site.adresse}</div>}
             {site.siret && <div>SIRET {site.siret}</div>}

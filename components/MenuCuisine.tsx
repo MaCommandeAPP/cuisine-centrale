@@ -1,4 +1,5 @@
 import Link from "next/link";
+import LogoSociete from "@/components/LogoSociete";
 import MemoEspace from "./MemoEspace";
 import LienMenu from "@/components/LienMenu";
 import GroupeMenu from "@/components/GroupeMenu";
@@ -24,7 +25,7 @@ export default async function MenuCuisine({ u, profil }: { u: UtilisateurConnect
       <MemoEspace espace="cuisine" />
       {mesCodes.length > 0
         ? <div className="marque"><div className="logo">{u.nom.split(/\s+/).map((m) => m[0]).join("").slice(0, 2).toUpperCase()}</div><div><strong>Mon profil</strong><span>{u.nom} · {libelleFonction(u.fonction) ?? LIBELLE_ROLE[u.role]}</span></div></div>
-        : <div className="marque"><div className="logo">CC</div><div><strong>{param?.nomCuisine ?? "Cuisine centrale"}</strong><span>{u.nom} · {libelleFonction(u.fonction) ?? LIBELLE_ROLE[u.role]}</span></div></div>}
+        : <div className="marque"><LogoSociete repli="CC" /><div><strong>{param?.nomCuisine ?? "Cuisine centrale"}</strong><span>{u.nom} · {libelleFonction(u.fonction) ?? LIBELLE_ROLE[u.role]}</span></div></div>}
       {u.role === "ADMIN" && <a href="/profil" className="retour-admin">← Administration</a>}
       {u.role === "DIRECTEUR" && <Link href="/direction" className="retour-admin">← Direction</Link>}
       {mesCodes.length > 0 && <LienMenu href="/gestion" icone="analyse" exact>Mon profil · synthèse</LienMenu>}
@@ -41,11 +42,14 @@ export default async function MenuCuisine({ u, profil }: { u: UtilisateurConnect
         <LienMenu href="/production" icone="production">Plan de production</LienMenu>
         <LienMenu href="/production/historique" icone="historique">Plans enregistrés</LienMenu>
       </GroupeMenu>)}
+      {!peut(u, "production") && u.droits.includes("menus") && peut(u, "menus") && <LienMenu href="/admin/menus" icone="menus">Menus par convive</LienMenu>}
       {peut(u, "production") && (
       <GroupeMenu id="conditionnement" titre="Conditionnement" chemins={["/conditionnement"]}>
-        <LienMenu href="/conditionnement" icone="production" exact>Plan de conditionnement</LienMenu>
-        <LienMenu href="/conditionnement/regles" icone="analyse">Règles par grammage</LienMenu>
-        <LienMenu href="/conditionnement/formats" icone="parametres">Formats GN</LienMenu>
+        <LienMenu href="/conditionnement" icone="production" exact>Générer les conditionnements</LienMenu>
+        <LienMenu href="/conditionnement/contenants" icone="produits">Mes conditionnements</LienMenu>
+        <LienMenu href="/conditionnement/modeles" icone="recettes">Mes modèles</LienMenu>
+        <LienMenu href="/conditionnement/attribution" icone="cle">Attribution condi.</LienMenu>
+        <LienMenu href="/conditionnement/formats" icone="parametres">Formats GN et règles</LienMenu>
       </GroupeMenu>)}
       {peut(u, "livraisons") && (
       <GroupeMenu id="livraisons" titre="Livraisons" ouvertParDefaut chemins={["/livraisons", "/admin/tournees", "/admin/chauffeurs", "/admin/vehicules"]}>

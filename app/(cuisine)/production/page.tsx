@@ -30,7 +30,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
           <h2>Plan de production</h2>
           <p className="sous">{formatDate(date)} · {repas === "MIDI" ? "midi" : "soir"} · {p.nbEtablissements} établissement(s) · environ {p.totalRepas.toLocaleString("fr-FR")} repas</p>
         </div>
-        <Link className="bouton second no-print" href="/production/historique">Plans enregistrés</Link>
+        <div className="ligne no-print" style={{ margin: 0 }}>
+          <Link className="bouton" href={`/conditionnement?du=${dateISO}&au=${dateISO}&repas=${repas}`}>Feuille de production (liste des conditionnements)</Link>
+          <Link className="bouton second" href={`/conditionnement?du=${dateISO}&au=${dateISO}&repas=${repas}&vue=production`}>Production en poids net</Link>
+          <Link className="bouton second" href="/production/historique">Plans enregistrés</Link>
+        </div>
       </div>
       <form className="ligne no-print">
         <input type="date" name="date" defaultValue={dateISO} />

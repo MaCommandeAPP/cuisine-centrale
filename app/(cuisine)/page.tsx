@@ -24,6 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
   await exigerModuleVendu("cuisine");
   // Compte sans aucun droit sur la cuisine centrale : seulement « Mon compte »
   if ((u.role === "CUISINE" || u.role === "DIRECTEUR") && !aDroitCuisine(u.droits)) redirect(await accueilUtilisateur(u));
+  if (u.role === "CUISINE" && u.droits.includes("menus") && !u.droits.includes("production")) redirect("/admin/menus");
   const { refuse } = await searchParams;
   const refuseLib = refuse !== undefined ? DROITS.find((d) => d.cle === refuse)?.libelle ?? "cette page" : null;
   await verrouillerCommandesEchues();

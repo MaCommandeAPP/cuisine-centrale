@@ -258,21 +258,41 @@ export async function dupliquerSemaine(f: FormData) {
 }
 // Création, renommage et attribution d'un menu à un code de gestion (cuisine et administration)
 export async function enregistrerCarte(f: FormData) {
-  const u = await exigerRole("ADMIN", "CUISINE", "GESTION");
+  const u = await exigerRole("ADMIN", "CUISINE", "GESTION", "DIRECTEUR");
   const d = await droitsMenus(u);
   if (!d.gerer) return;
   const id = num(f, "id");
   const nom = txt(f, "nom");
   if (!nom) return;
-  const data = { nom, description: opt(f, "description"), siteId: num(f, "siteId") || null, actif: id ? f.get("actif") === "on" : true };
+  const data = { nom, description: opt(f, "description"), siteId: num(f, "siteId") || null, typeConviveId: num(f, "typeConviveId") || null, actif: id ? f.get("actif") === "on" : true };
   const doublon = await db.carteMenu.findFirst({ where: { nom: { equals: nom, mode: "insensitive" }, ...(id ? { id: { not: id } } : {}) } });
   if (doublon) redirect(`${retourMenus(f).split("?")[0]}?carte=${doublon.id}&erreur=${encodeURIComponent("Un menu porte déjà ce nom.")}`);
   const c = id ? await db.carteMenu.update({ where: { id }, data }) : await db.carteMenu.create({ data: { ...data, ordre: await db.carteMenu.count() } });
   revalidatePath("/admin/menus");
   redirect(`${retourMenus(f).split("?")[0]}?carte=${c.id}`);
 }
+/** Un menu pour chaque type de convive actif qui n'en a pas encore (ex. « Menu Maternelle »). */
+export async function creerMenusParConvive(f: FormData) {
+  const u = await exigerRole("ADMIN", "CUISINE", "GESTION", "DIRECTEUR");
+  if (!(await droitsMenus(u)).gerer) return;
+  const [types, cartes] = await Promise.all([
+    db.typeConvive.findMany({ where: { actif: true }, orderBy: [{ ordre: "asc" }, { nom: "asc" }] }),
+    db.carteMenu.findMany({ select: { nom: true, typeConviveId: true } }),
+  ]);
+  let ordre = cartes.length;
+  let premier: number | null = null;
+  for (const t of types) {
+    if (cartes.some((c) => c.typeConviveId === t.id)) continue;
+    let nom = `Menu ${t.nom}`;
+    if (cartes.some((c) => c.nom.toLowerCase() === nom.toLowerCase())) nom = `${nom} (${t.id})`;
+    const c = await db.carteMenu.create({ data: { nom, typeConviveId: t.id, description: `Composé pour les convives « ${t.nom} »`, ordre: ordre++ } });
+    premier ??= c.id;
+  }
+  revalidatePath("/admin/menus");
+  redirect(`${retourMenus(f).split("?")[0]}${premier ? `?carte=${premier}` : ""}`);
+}
 export async function supprimerCarte(f: FormData) {
-  const u = await exigerRole("ADMIN", "CUISINE", "GESTION");
+  const u = await exigerRole("ADMIN", "CUISINE", "GESTION", "DIRECTEUR");
   if (!(await droitsMenus(u)).gerer) return;
   const id = num(f, "id");
   if ((await db.carteMenu.count()) <= 1) return;

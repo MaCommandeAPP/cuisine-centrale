@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { utilisateurConnecte, accueilUtilisateur } from "@/lib/auth";
 import { connexion, creerPremierAdmin } from "@/lib/actions-auth";
 import { multiSocietes } from "@/lib/hote";
+import { adresseLogo } from "@/lib/logo";
 
 export const dynamic = "force-dynamic";
 
@@ -12,10 +13,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   if (u) redirect(await accueilUtilisateur(u));
   // Plusieurs sociétés : le premier administrateur est créé par l'éditeur (lien d'accès), jamais depuis cette page
   const premier = !multiSocietes() && (await db.utilisateur.count()) === 0;
+  const [logo, prm] = await Promise.all([adresseLogo(), db.parametres.findUnique({ where: { id: 1 }, select: { nomSociete: true } }).catch(() => null)]);
+  const nom = prm?.nomSociete || "Cuisine centrale";
   return (
     <div className="page-connexion">
       <div className="visuel">
-        <div className="marque" style={{ padding: 0 }}><div className="logo" style={{ background: "#2563d9" }}>CC</div><strong style={{ color: "#fff" }}>Cuisine centrale</strong></div>
+        {logo
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <div className="marque" style={{ padding: 0 }}><img src={logo} alt={nom} className="connexion-logo" /><strong style={{ color: "#fff" }}>{nom}</strong></div>
+          : <div className="marque" style={{ padding: 0 }}><div className="logo" style={{ background: "#2563d9" }}>CC</div><strong style={{ color: "#fff" }}>{nom}</strong></div>}
         <div>
           <h1>Les commandes de vos établissements, de la saisie à la livraison.</h1>
           <p>Un seul outil pour recevoir les commandes, calculer la production et préparer les livraisons.</p>

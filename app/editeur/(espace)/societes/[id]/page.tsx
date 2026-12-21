@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { societeParId, adresseSociete, clientPour, hoteRequete } from "@/lib/societes";
 import { statsSociete } from "@/lib/editeur-stats";
-import { modifierSociete, changerStatutSociete, nouveauLienAdministrateur } from "@/lib/actions-editeur";
+import { modifierSociete, changerStatutSociete, nouveauLienAdministrateur, changerLogoSociete } from "@/lib/actions-editeur";
 import BoutonCopier from "@/components/BoutonCopier";
 import ChoixModulesVendus from "@/components/ChoixModulesVendus";
 
@@ -22,10 +22,13 @@ export default async function Page({ params, searchParams }: {
   const h = await headers();
   const hote = await hoteRequete();
   const url = adresseSociete(s, hote, h.get("x-forwarded-proto") ?? (hote?.includes("localhost") ? "http" : "https"));
-  const [stats, admins] = await Promise.all([
+  const [stats, admins, prmLogo] = await Promise.all([
     statsSociete(s),
     clientPour(s.urlBase).utilisateur.findMany({ where: { role: "ADMIN" }, select: { nom: true, email: true, actif: true, motDePasse: true, derniereConnexion: true }, orderBy: { id: "asc" } }).catch(() => []),
+    clientPour(s.urlBase).parametres.findUnique({ where: { id: 1 }, select: { logo: true, logoType: true } }).catch(() => null),
   ]);
+  // L'espace éditeur n'a pas l'adresse de la société : le logo est affiché directement
+  const logo = prmLogo?.logo && prmLogo.logoType ? `data:${prmLogo.logoType};base64,${Buffer.from(prmLogo.logo).toString("base64")}` : null;
 
   return (
     <>
@@ -34,7 +37,7 @@ export default async function Page({ params, searchParams }: {
       <p className="sous">Adresse : <a href={url} target="_blank" rel="noreferrer">{url}</a> · créée le {jour(s.creeLe)}</p>
 
       {sp.creee && <div className="ok">{sp.creee === "existante" ? "Société enregistrée : sa base existante a été mise à jour, ses données sont gardées." : "Société créée : sa base est prête et vierge."}</div>}
-      {sp.ok && <div className="ok">Modifications enregistrées.</div>}
+      {sp.ok && <div className="ok">{sp.ok === "logo" ? "Logo enregistré." : "Modifications enregistrées."}</div>}
       {sp.statut === "SUSPENDUE" && <div className="alerte">Accès suspendu : plus personne de cette société ne peut se connecter. Ses données sont conservées.</div>}
       {sp.statut === "ACTIVE" && <div className="ok">Accès rétabli.</div>}
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
@@ -51,6 +54,26 @@ export default async function Page({ params, searchParams }: {
           ? <p>{stats.comptes} compte{stats.comptes > 1 ? "s" : ""} actif{stats.comptes > 1 ? "s" : ""} · {stats.codes} code{stats.codes > 1 ? "s" : ""} de gestion (dont {stats.cuisines} cuisine{stats.cuisines > 1 ? "s" : ""} centrale{stats.cuisines > 1 ? "s" : ""}) · {stats.clients} client{stats.clients > 1 ? "s" : ""} livré{stats.clients > 1 ? "s" : ""} · dernière connexion : {jour(stats.derniereConnexion)}</p>
           : <p className="erreur">Base injoignable. Vérifiez que PostgreSQL tourne et que la base existe.</p>}
       </div>
+
+      <h3>Logo</h3>
+      <div className="carte formulaire-logo">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {logo ? <img src={logo} alt="Logo de la société" /> : <span className="muted">Aucun logo.</span>}
+        <form action={changerLogoSociete} className="ligne" style={{ margin: 0 }}>
+          <input type="hidden" name="id" value={s.id} />
+          <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" required />
+          <button className="second">{logo ? "Remplacer" : "Ajouter"}</button>
+        </form>
+        {logo && <form action={changerLogoSociete} style={{ margin: 0 }}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="retirer" value="1" /><button className="lien-bouton danger">Retirer</button></form>}
+      </div>
+
+      <h3>Ouvrir un module (pour tester)</h3>
+      <div className="carte ligne">
+        {[["/admin", "Administration"], ["/", "Cuisine centrale"], ["/allotissement", "Allotissement"], ["/conditionnement", "Conditionnement"], ["/haccp/cuisine", "HACCP"], ["/commandes-fournisseurs", "Commandes fournisseurs"], ["/chauffeur", "Espace chauffeur"], ["/client", "Site de commande des clients"]].map(([c, l]) => (
+          <a key={c} href={`${url}${c}`} target="_blank" rel="noreferrer" className="bouton second">{l}</a>
+        ))}
+      </div>
+      <p className="muted petit-texte">S&apos;ouvre dans un nouvel onglet, à l&apos;adresse de la société (connectez-vous avec un compte de la société).</p>
 
       <h3>Administrateurs de la société</h3>
       <div className="carte">

@@ -60,7 +60,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <form action={enregistrerReglagesCuisine} id="cuisine" className="carte formulaire" style={{ maxWidth: 640, marginTop: 18 }}>
           <input type="hidden" name="siteId" value={site.id} />
           <h3 style={{ marginTop: 0 }}>Cuisine centrale de ce code</h3>
-          <p className="muted">Propres à cette cuisine : ils figurent sur les étiquettes, les plans de production et les bons de commande fournisseurs établis depuis ce code. Ses tournées, véhicules et chauffeurs partent de son adresse. Les jours de livraison et le mode de calcul des trajets restent dans les réglages communs de l&apos;administration.</p>
+          <p className="muted">Identité imprimée sur les étiquettes, les plans de production et les bons de commande de cette cuisine.</p>
           <label className="champ">Nom de la cuisine (étiquettes)<input name="nomCuisine" defaultValue={cc.nomCuisine} disabled={!modifCuisine} /></label>
           <label className="champ">Adresse de la cuisine<input name="adresseCuisine" defaultValue={cc.adresse ?? ""} disabled={!modifCuisine} /></label>
           <div className="ligne">
@@ -73,6 +73,27 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <label className="champ">GLN (identifiant EDI des commandes fournisseurs)<input name="gln" defaultValue={cc.gln ?? ""} inputMode="numeric" disabled={!modifCuisine} /></label>
           <label className="champ">Conditions de conservation<input name="conservation" defaultValue={cc.conservation} disabled={!modifCuisine} /></label>
           <label className="champ">Mention libre en bas d&apos;étiquette<input name="mentionEtiquette" defaultValue={cc.mentionEtiquette ?? ""} disabled={!modifCuisine} /></label>
+          <h4 style={{ margin: "8px 0 0" }}>Livraisons et tournées</h4>
+          <div className="ligne">
+            <label className="champ">Durée max. d&apos;une tournée (h)<input name="dureeMaxHeures" inputMode="decimal" defaultValue={String(cc.dureeMaxTournee / 60).replace(".", ",")} className="petit" disabled={!modifCuisine} /></label>
+            <label className="champ">Portions par conteneur<input name="portionsParConteneur" type="number" min="1" max="500" defaultValue={cc.portionsParConteneur} className="petit" disabled={!modifCuisine} /></label>
+            <label className="champ">Vitesse moyenne (km/h)<input name="vitesseMoyenne" type="number" min="15" max="110" defaultValue={cc.vitesseMoyenne} className="petit" disabled={!modifCuisine} /></label>
+          </div>
+          <div className="ligne">
+            <label className="champ">Calcul des trajets<select name="routage" defaultValue={cc.routage} disabled={!modifCuisine}>
+              <option value="ESTIMATION">Estimation (sans Internet)</option>
+              <option value="OSRM">Itinéraires routiers réels (Internet)</option>
+            </select></label>
+            <label className="coche"><input type="checkbox" name="eviterPeages" defaultChecked={cc.eviterPeages} disabled={!modifCuisine} /> Éviter les péages</label>
+          </div>
+          <fieldset className="coches"><legend>Jours de livraison (la veille de la consommation)</legend>
+            {[["1", "Lundi"], ["2", "Mardi"], ["3", "Mercredi"], ["4", "Jeudi"], ["5", "Vendredi"], ["6", "Samedi"], ["0", "Dimanche"]].map(([v, l]) => <label key={v} className="coche"><input type="checkbox" name="joursLivraison" value={v} defaultChecked={cc.joursLivraison.includes(Number(v))} disabled={!modifCuisine} /> {l}</label>)}
+          </fieldset>
+          <h4 style={{ margin: "6px 0 0" }}>Production</h4>
+          <fieldset className="coches"><legend>Feuilles de production et de conditionnement</legend>
+            <label className="coche"><input type="radio" name="modeProduction" value="CONDITIONNEMENT" defaultChecked={cc.modeProduction !== "POIDS"} disabled={!modifCuisine} /> Au conditionnement : les bacs sont calculés d&apos;après le modèle de chaque fiche</label>
+            <label className="coche"><input type="radio" name="modeProduction" value="POIDS" defaultChecked={cc.modeProduction === "POIDS"} disabled={!modifCuisine} /> Au poids : poids par client, la cuisine choisit ses bacs (petites cuisines)</label>
+          </fieldset>
           {modifCuisine ? <button>Enregistrer la cuisine</button> : <p className="muted">Réglages réservés au droit Production.</p>}
         </form>
       )}

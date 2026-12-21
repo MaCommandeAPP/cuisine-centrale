@@ -10,6 +10,7 @@ import { empreinteJeton } from "./auth";
 import { nouveauJeton } from "./acces";
 import { lancerMiseAJour } from "./mise-a-jour";
 import { MODULES_VENDABLES } from "./modules-vendus";
+import { lireFichierLogo } from "./logo";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string) => txt(f, k) || null;
@@ -79,6 +80,8 @@ export async function creerSociete(f: FormData) {
   if (!identifiantValide(identifiant)) err(retour, "Identifiant invalide : lettres minuscules, chiffres et tirets (2 à 40), ni « editeur », « www », « admin »…");
   if (!existante && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(adminEmail)) err(retour, "Indiquez l'adresse e-mail de l'administrateur de la société.");
   if (!modulesCoches(f).length) err(retour, "Cochez au moins un module vendu.");
+  const logo = await lireFichierLogo(f);
+  if (typeof logo === "string") err(retour, logo);
   const liste = await listerSocietes(true);
   if (liste.some((s) => s.identifiant === identifiant)) err(retour, `L'identifiant « ${identifiant} » est déjà pris.`);
 
@@ -119,6 +122,7 @@ export async function creerSociete(f: FormData) {
   // Réglages de départ et compte du premier administrateur
   const c = clientPour(urlBase!);
   await c.parametres.upsert({ where: { id: 1 }, create: { id: 1, nomSociete: nom }, update: {} });
+  if (logo && typeof logo !== "string") await c.parametres.update({ where: { id: 1 }, data: { ...logo, logoMajLe: new Date() } });
   let suite = "";
   if (adminEmail) {
     const { lien, nom: n } = await lienAdministrateur(s, adminEmail, adminNom);
@@ -126,6 +130,24 @@ export async function creerSociete(f: FormData) {
     suite = `&lien=${encodeURIComponent(lien)}${envoye ? "&envoye=1" : ""}`;
   }
   redirect(`/editeur/societes/${s.id}?creee=${existante ? "existante" : "1"}${suite}`);
+}
+
+/** Logo de la société : remplacé par le fichier envoyé, ou retiré. */
+export async function changerLogoSociete(f: FormData) {
+  await exigerEditeur();
+  const id = Number(txt(f, "id"));
+  const s = await societeParId(id);
+  if (!s) redirect("/editeur");
+  const retour = `/editeur/societes/${id}`;
+  const c = clientPour(s.urlBase);
+  if (f.get("retirer") === "1") {
+    await c.parametres.updateMany({ where: { id: 1 }, data: { logo: null, logoType: null, logoMajLe: null } });
+    redirect(`${retour}?ok=logo`);
+  }
+  const logo = await lireFichierLogo(f);
+  if (!logo || typeof logo === "string") return err(retour, logo || "Choisissez une image.");
+  await c.parametres.upsert({ where: { id: 1 }, create: { id: 1, nomSociete: s.nom, ...logo, logoMajLe: new Date() }, update: { ...logo, logoMajLe: new Date() } });
+  redirect(`${retour}?ok=logo`);
 }
 
 export async function modifierSociete(f: FormData) {

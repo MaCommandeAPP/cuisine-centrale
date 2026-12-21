@@ -90,3 +90,41 @@ export function controlerTranches(liste: Regle[]) {
 
 export const libelleGn = (format: string | null, profondeur: number | null) => (format ? `GN ${format}${profondeur ? ` · ${profondeur} mm` : ""}` : "Hors GN (individuel)");
 export const grammes = (g: number) => (g >= 1000 ? `${(g / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} kg` : `${Math.round(g).toLocaleString("fr-FR")} g`);
+
+export type ContenantCalcul = { id: number; libelle: string; collectif: boolean; poidsMin: number | null; poidsMax: number | null };
+
+/**
+ * Répartit un poids dans les contenants d'un modèle : les plus grands bacs remplis au maximum,
+ * puis le plus petit bac qui contient le reste. Contenant individuel : un par portion.
+ */
+export function repartir(poids: number, portions: number, grammage: number, contenants: ContenantCalcul[]): { c: ContenantCalcul; poids: number; nb: number }[] {
+  if (poids <= 0) return [];
+  const coll = contenants.filter((c) => c.collectif);
+  if (!coll.length) {
+    const ind = contenants[0];
+    return ind ? [{ c: ind, poids: Math.round(grammage), nb: portions }] : [];
+  }
+  const tries = [...coll].sort((a, b) => (b.poidsMax ?? Infinity) - (a.poidsMax ?? Infinity));
+  const res: { c: ContenantCalcul; poids: number; nb: number }[] = [];
+  let reste = poids;
+  let garde = 0;
+  while (reste > 0.5 && garde++ < 10000) {
+    const grand = tries[0];
+    if (grand.poidsMax === null || reste <= grand.poidsMax) {
+      const petit = [...tries].reverse().find((c) => c.poidsMax === null || c.poidsMax >= reste) ?? grand;
+      res.push({ c: petit, poids: reste, nb: 1 });
+      break;
+    }
+    res.push({ c: grand, poids: grand.poidsMax, nb: 1 });
+    reste -= grand.poidsMax;
+  }
+  // Regroupe les bacs identiques (même contenant, même poids)
+  const m = new Map<string, { c: ContenantCalcul; poids: number; nb: number }>();
+  for (const r of res) {
+    const k = `${r.c.id}|${Math.round(r.poids)}`;
+    const x = m.get(k);
+    if (x) x.nb += 1; else m.set(k, { ...r });
+  }
+  return [...m.values()];
+}
+

@@ -1,4 +1,5 @@
 "use server";
+import { opStock } from "./stock";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -89,7 +90,8 @@ export async function enregistrerReception(f: FormData) {
     include: { lots: true },
   });
   // Cuisine centrale : les lots acceptés entrent en stock dans le catalogue produits
-  if (ctx.cuisine) for (const l of r.lots) if (l.produitId && l.restant > 0) await db.produit.update({ where: { id: l.produitId }, data: { stock: { increment: l.restant } } });
+  // Les lots acceptés entrent en stock dans l'espace (cuisine centrale ou site)
+  for (const l of r.lots) if (l.produitId && l.restant > 0) await opStock(ctx.espace, l.produitId, l.restant);
   if (!conforme) {
     const desc = [camionKo ? `camion à ${tCamion} °C` : null, ...pointsKo.map((x) => `non conforme : ${x}`), ...motifsLots].filter(Boolean).join(" ; ");
     await ouvrirNonConformite(ctx.espace, "RECEPTION", `Réception ${fournisseur}${r.bonLivraison ? ` (BL ${r.bonLivraison})` : ""} : ${desc}`, opt(f, "commentaire"), ctx.auteur, `reception:${r.id}`);
@@ -195,9 +197,7 @@ export async function enregistrerControle(f: FormData) {
  * Chaque sortie (ou retour) d'un lot vers la production met donc aussi à jour le stock du produit.
  */
 function mouvementStock(lot: { espace: string; produitId: number | null }, delta: number) {
-  return lot.espace === "cuisine" && lot.produitId && delta
-    ? [db.produit.update({ where: { id: lot.produitId }, data: { stock: { increment: delta } } })]
-    : [];
+  return lot.produitId && delta ? [opStock(lot.espace, lot.produitId, delta)] : [];
 }
 
 /** Affecte automatiquement les lots en stock aux besoins de la production (DLC la plus courte d'abord). */
@@ -206,7 +206,7 @@ export async function affecterLotsAuto(f: FormData) {
   if (!ctx.cuisine) retour(f, "/tracabilite");
   const dateProd = versDate(dateOu(f, "date"));
   const repas = repasDe(f);
-  const besoins = await besoinsParRecette(ajouterJours(dateProd, 1), repas);
+  const besoins = await besoinsParRecette(ajouterJours(dateProd, 1), repas, ctx.siteId);
   await libererUtilisations(ctx.espace, dateProd, repas, f.get("toutes") === "1" ? undefined : "auto");
   const manquants: string[] = [];
   for (const b of besoins) {

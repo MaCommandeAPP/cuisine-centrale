@@ -1,9 +1,13 @@
 // Module HACCP (plan de maîtrise sanitaire) : accès, paramètres, conformité, tableau de bord, traçabilité.
-// « espace » = "cuisine" pour la cuisine centrale, ou l'id d'un site en gestion.
+// « espace » = l'id du code de gestion (cuisine centrale ou site), ou "cuisine" pour la cuisine par défaut (sans code).
+// L'adresse /haccp/cuisine ouvre le HACCP de la cuisine centrale de travail.
 import { redirect } from "next/navigation";
 import type { Repas } from "@prisma/client";
 import { db } from "./db";
-import { utilisateurConnecte, exigerRole, type UtilisateurConnecte, exigerDroit } from "./auth";
+import { utilisateurConnecte, exigerRole, type UtilisateurConnecte, exigerDroit, sitesAttribues } from "./auth";
+import { cuisineCourante } from "./contexte";
+import { parametresCuisine } from "./parametres";
+import { espaceCuisine } from "./stock";
 import { aujourdhuiISO, versDate, ajouterJours, versISO } from "./dates";
 import { dateLivraisonPour } from "./livraisons";
 
@@ -29,34 +33,51 @@ export const CATEGORIES_NC: Record<string, string> = {
 
 export type ContexteHaccp = { u: UtilisateurConnecte; espace: string; nom: string; cuisine: boolean; siteId: number | null; auteur: string };
 
+/** Espace HACCP d'une cuisine centrale : son code de gestion, ou "cuisine" pour la cuisine par défaut. */
+export const espaceHaccpCuisine = espaceCuisine;
+
 /** Accès : cuisine centrale (admin, équipe cuisine, code avec le module cuisine) ou site (admin, code du site avec le module HACCP). */
 export async function exigerEspaceHaccp(espace: string): Promise<ContexteHaccp> {
   if (!(await utilisateurConnecte())) redirect("/connexion");
   if (espace === "cuisine") {
     const u = await exigerDroit("haccp");
+    let cuisineId: number | null;
     if (u.role === "GESTION") {
       const s = await db.siteGestion.findUnique({ where: { utilisateurId: u.id } });
       if (!s?.modules.includes("haccp") || !s.accesCuisineCentrale) redirect(s ? `/gestion/${s.id}` : "/");
-    }
-    const p = await db.parametres.findUnique({ where: { id: 1 } });
-    return { u, espace, nom: p?.nomCuisine ?? "Cuisine centrale", cuisine: true, siteId: null, auteur: u.nom };
+      cuisineId = s!.id;
+    } else cuisineId = await cuisineCourante(u);
+    // HACCP de la cuisine centrale de travail (son code), sinon celui de la cuisine par défaut
+    const p = await parametresCuisine(cuisineId);
+    return { u, espace: espaceHaccpCuisine(cuisineId), nom: p.nomCuisine, cuisine: true, siteId: cuisineId, auteur: u.nom };
   }
-  const u = await exigerRole("ADMIN", "GESTION", "CUISINE");
+  const u = await exigerRole("ADMIN", "GESTION", "CUISINE", "DIRECTEUR");
   const site = await db.siteGestion.findUnique({ where: { id: Number(espace) || 0 }, include: { equipe: { select: { id: true } } } });
   if (!site) redirect("/");
+  // Code « cuisine centrale » : son propre HACCP de cuisine (droit HACCP de l'équipe sur ce code, ou le compte du code)
+  if (site.accesCuisineCentrale) {
+    if (u.role === "GESTION" && (site.utilisateurId !== u.id || !site.actif || !site.modules.includes("haccp"))) redirect("/gestion");
+    if (u.role === "CUISINE" || u.role === "DIRECTEUR") {
+      if (!u.droits.includes("haccp") || !(await sitesAttribues(u)).some((s) => s.id === site.id)) redirect("/");
+    }
+    const p = await parametresCuisine(site.id);
+    return { u, espace: String(site.id), nom: p.nomCuisine, cuisine: true, siteId: site.id, auteur: u.role === "GESTION" ? site.responsable ?? site.nom : u.nom };
+  }
+  if (u.role === "DIRECTEUR") redirect("/direction");
   // Compte de l'équipe : code de gestion attribué qui a le module HACCP
   if (u.role === "CUISINE" && (!site.equipe.some((x) => x.id === u.id) || !site.modules.includes("haccp") || !(u.droits.includes("haccp") || u.droits.includes("haccp_site")))) redirect("/");
-  // Un site qui a la cuisine centrale n'a qu'un HACCP : celui de la cuisine centrale
-  if (site.accesCuisineCentrale) redirect("/haccp/cuisine");
   if (u.role === "GESTION" && (site.utilisateurId !== u.id || !site.actif || !site.modules.includes("haccp"))) redirect("/gestion");
   return { u, espace: String(site.id), nom: site.nom, cuisine: false, siteId: site.id, auteur: u.role === "GESTION" ? site!.responsable ?? site!.nom : u.nom };
 }
+
+/** Commandes produites par une cuisine centrale : celles des clients qu'elle livre (sans cuisine précisée : toutes). */
+export const filtreCuisineCommandes = (cuisineId: number | null | undefined) => (cuisineId ? { etablissement: { cuisineId } } : {});
 
 /** Paramètres de l'espace ; au premier accès, un paramétrage type est créé (modifiable). */
 export async function parametresHaccp(espace: string) {
   const p = await db.haccpParametres.findUnique({ where: { espace } });
   if (p) return p;
-  const cuisine = espace === "cuisine";
+  const cuisine = espace === "cuisine" || !!(await db.siteGestion.findFirst({ where: { id: Number(espace) || 0, accesCuisineCentrale: true }, select: { id: true } }));
   const equipements = cuisine
     ? [["Chambre froide produits finis", "CHAMBRE_POSITIVE"], ["Chambre froide matières premières", "CHAMBRE_POSITIVE"], ["Chambre froide négative", "CHAMBRE_NEGATIVE"], ["Cellule de refroidissement", "CELLULE"]]
     : [["Réfrigérateur cuisine", "REFRIGERATEUR"], ["Congélateur", "CONGELATEUR"], ["Bain-marie / étuve de service", "ETUVE"]];
@@ -106,7 +127,7 @@ export async function recettesDuJour(ctx: ContexteHaccp, dateISO: string) {
   if (ctx.cuisine) {
     const conso = ajouterJours(versDate(dateISO), 1);
     const lignes = await db.ligneCommande.findMany({
-      where: { commande: { date: conso, statut: { not: "BROUILLON" } } },
+      where: { commande: { date: conso, statut: { not: "BROUILLON" }, ...filtreCuisineCommandes(ctx.siteId) } },
       include: { commande: { select: { repas: true } }, recette: { include: { liees: { include: { enfant: true } } } } },
     });
     const m = new Map<string, { recetteId: number; nom: string; repas: Repas; portions: number }>();
@@ -122,9 +143,9 @@ export async function recettesDuJour(ctx: ContexteHaccp, dateISO: string) {
 }
 
 /** Besoins de matières par recette et par produit pour une date de consommation (cuisine centrale). */
-export async function besoinsParRecette(dateConso: Date, repas: Repas) {
+export async function besoinsParRecette(dateConso: Date, repas: Repas, cuisineId: number | null = null) {
   const commandes = await db.commande.findMany({
-    where: { date: dateConso, repas, statut: { not: "BROUILLON" } },
+    where: { date: dateConso, repas, statut: { not: "BROUILLON" }, ...filtreCuisineCommandes(cuisineId) },
     include: { etablissement: true, lignes: { include: { recette: { include: { ingredients: { include: { produit: true, grammages: true } }, liees: { include: { enfant: { include: { ingredients: { include: { produit: true, grammages: true } } } } } } } } } } },
   });
   const m = new Map<string, { produitId: number; produit: string; unite: string; recetteId: number; recette: string; quantite: number }>();
@@ -182,7 +203,7 @@ export async function tableauDeBordHaccp(ctx: ContexteHaccp) {
   const echeances = controlesEcheance.filter((c) => { if (vus.has(c.type)) return false; vus.add(c.type); return true; });
   let livraisons: { etablissement: string; temperature: number; le: Date | null }[] = [];
   if (ctx.cuisine) {
-    const arrets = await db.arretLivraison.findMany({ where: { temperature: { gt: p.tLivraisonMax }, livreLe: { gte: ajouterJours(date, -7) } }, include: { etablissement: true }, orderBy: { livreLe: "desc" } });
+    const arrets = await db.arretLivraison.findMany({ where: { temperature: { gt: p.tLivraisonMax }, livreLe: { gte: ajouterJours(date, -7) }, ...(ctx.siteId ? { tourneeJour: { tournee: { cuisineId: ctx.siteId } } } : {}) }, include: { etablissement: true }, orderBy: { livreLe: "desc" } });
     livraisons = arrets.map((a) => ({ etablissement: a.etablissement.nom, temperature: a.temperature!, le: a.livreLe }));
   }
   return { p, jour, equipements, relevesManquants, horsLimites, nettoyageAFaire, taches, ncOuvertes, lotsAlerte, temoinsADetruire, temoinsJour, echeances, recettes, depuis30, livraisons };
@@ -206,7 +227,7 @@ export async function ouvrirNonConformite(espace: string, categorie: string, des
 }
 
 /** Traçabilité descendante : d'un numéro de lot aux établissements livrés. */
-export async function tracerLot(espace: string, numero: string) {
+export async function tracerLot(espace: string, numero: string, cuisine = espace === "cuisine") {
   const lots = await db.haccpLot.findMany({
     where: { espace, numeroLot: { equals: numero.trim(), mode: "insensitive" } },
     include: { reception: true, utilisations: { orderBy: { date: "asc" } } },
@@ -216,7 +237,7 @@ export async function tracerLot(espace: string, numero: string) {
     const usages = [];
     for (const u of lot.utilisations) {
       // Production du jour u.date → établissements qui ont commandé la recette (ou le plat dont elle est la fiche associée)
-      const conso = espace === "cuisine" ? ajouterJours(u.date, 1) : u.date;
+      const conso = cuisine ? ajouterJours(u.date, 1) : u.date;
       const livraison = await dateLivraisonPour(conso);
       const parents = u.recetteId ? (await db.recetteLiee.findMany({ where: { enfantId: u.recetteId } })).map((x) => x.parentId) : [];
       const lignes = u.recetteId ? await db.ligneCommande.findMany({

@@ -1,3 +1,4 @@
+import { stocksDe, espaceCuisine } from "./stock";
 import { db } from "./db";
 import { calculerProduction } from "./production";
 import { ajouterJours, jourSemaine, versDate, versISO, aujourdhuiISO, heureLimiteCommande } from "./dates";
@@ -57,12 +58,13 @@ export type Proposition = { fournisseur: Fournisseur | null; lignes: LignePropos
  * sur la période, moins le stock et ce qui est déjà commandé, plus le réassort des produits sous leur stock minimum.
  * La cuisine produit la veille (J-1) : la marchandise doit arriver au plus tard la veille de la consommation.
  */
-export async function propositionsCommande(debutISO: string, jours: number): Promise<Proposition[]> {
+// cuisineId : cuisine centrale qui commande (ses clients, son stock, ses bons en cours)
+export async function propositionsCommande(debutISO: string, jours: number, cuisineId: number | null = null): Promise<Proposition[]> {
   const besoins = new Map<number, { besoin: number; pourLe: Date }>();
   for (let i = 0; i < jours; i++) {
     const date = ajouterJours(versDate(debutISO), i);
     for (const repas of ["MIDI", "SOIR"] as const) {
-      const p = await calculerProduction(date, repas);
+      const p = await calculerProduction(date, repas, cuisineId ? { etablissement: { cuisineId } } : {}, cuisineId);
       for (const b of p.besoins) {
         const x = besoins.get(b.produitId) ?? { besoin: 0, pourLe: ajouterJours(date, -1) };
         x.besoin += b.besoin;
@@ -72,8 +74,9 @@ export async function propositionsCommande(debutISO: string, jours: number): Pro
   }
   const [produits, ouvertes] = await Promise.all([
     db.produit.findMany({ where: { actif: true, OR: [{ id: { in: [...besoins.keys()] } }, { stockMini: { gt: 0 } }] }, include: { fournisseur: true } }),
-    db.ligneCommandeFournisseur.findMany({ where: { commande: { siteId: null, statut: { in: EN_COURS } } } }),
+    db.ligneCommandeFournisseur.findMany({ where: { commande: { siteId: null, ...(cuisineId ? { cuisineId } : {}), statut: { in: EN_COURS } } } }),
   ]);
+  const stocks = await stocksDe(espaceCuisine(cuisineId));
   const enCommande = new Map<number, number>();
   for (const l of ouvertes) enCommande.set(l.produitId, (enCommande.get(l.produitId) ?? 0) + Math.max(0, l.quantite - (l.quantiteRecue ?? 0)));
 
@@ -83,14 +86,15 @@ export async function propositionsCommande(debutISO: string, jours: number): Pro
     const cmd = (enCommande.get(pr.id) ?? 0) * pr.qteParCond;
     const besoin = Math.round(b?.besoin ?? 0);
     // Réassort : remonter au stock minimum après consommation des besoins
-    const manque = besoin + pr.stockMini - pr.stock - cmd;
+    const stock = stocks.get(pr.id) ?? 0;
+    const manque = besoin + pr.stockMini - stock - cmd;
     if (manque <= 0) continue;
     const nbCond = pr.qteParCond > 0 ? Math.ceil(manque / pr.qteParCond) : 0;
     if (!nbCond) continue;
-    const motif = b && besoin > pr.stock + cmd ? (pr.stockMini > 0 ? "Plan de production + stock minimum" : "Plan de production") : "Stock minimum";
+    const motif = b && besoin > stock + cmd ? (pr.stockMini > 0 ? "Plan de production + stock minimum" : "Plan de production") : "Stock minimum";
     const cle = pr.fournisseurId ?? 0;
     const prop = parFournisseur.get(cle) ?? { fournisseur: pr.fournisseur, lignes: [], total: 0, livraison: null, tardive: false };
-    prop.lignes.push({ produit: pr, besoin, stock: pr.stock, enCommande: cmd, aCommander: manque, nbCond, motif, pourLe: b?.pourLe ?? null });
+    prop.lignes.push({ produit: pr, besoin, stock, enCommande: cmd, aCommander: manque, nbCond, motif, pourLe: b?.pourLe ?? null });
     prop.total += nbCond * pr.prixCond;
     parFournisseur.set(cle, prop);
   }
@@ -152,11 +156,14 @@ export async function contexteCommandes() {
   const u = await exigerDroit("fournisseurs");
   const siteId = await siteCommandes(u);
   const site = siteId ? await db.siteGestion.findUnique({ where: { id: siteId } }) : null;
-  // Filtre des bons de commande visibles
-  const where = siteId ? { siteId } : u.role === "ADMIN" ? {} : { siteId: null };
-  // Identité de l'acheteur pour la cuisine centrale : réglages du code « cuisine centrale » de travail
+  // Cuisine centrale de travail (bons de la cuisine) : son code de gestion
   const { cuisineCourante } = await import("./contexte");
+  const cuisineId = siteId === null ? await cuisineCourante(u) : null;
+  // Filtre des bons de commande visibles
+  const where = siteId ? { siteId } : cuisineId ? { siteId: null, cuisineId } : u.role === "ADMIN" ? {} : { siteId: null };
+  // Identité de l'acheteur pour la cuisine centrale : réglages du code « cuisine centrale » de travail
   const { parametresCuisine } = await import("./parametres");
-  const prm = await parametresCuisine(siteId === null ? await cuisineCourante(u) : null);
-  return { u, siteId, site, where, cuisine: siteId === null, prm };
+  const prm = await parametresCuisine(cuisineId);
+  const espace = siteId ? String(siteId) : espaceCuisine(cuisineId);
+  return { u, siteId, site, where, cuisine: siteId === null, cuisineId, espace, prm };
 }

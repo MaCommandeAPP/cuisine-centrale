@@ -72,7 +72,6 @@ model Produit {
   allergenes      String[]
   labels          String[]
   origine         String?
-  stock           Float                      @default(0) // en unité de base
   actif           Boolean                    @default(true)
   ingredients     IngredientRecette[]
   lots            HaccpLot[]
@@ -82,6 +81,18 @@ model Produit {
   stockMini       Float                      @default(0) // en unité de base : alerte et proposition de réapprovisionnement
   lignesCommande  LigneCommandeFournisseur[]
   historiquePrix  PrixProduit[]
+  stocks          StockProduit[]
+}
+
+// Stock d'un produit dans un espace : une cuisine centrale (id de son code de gestion, ou "cuisine" pour la cuisine par défaut)
+// ou un site. Il monte à la réception et baisse quand les lots partent en production ; le détail par lot est dans le HACCP.
+model StockProduit {
+  espace    String
+  produitId Int
+  produit   Produit @relation(fields: [produitId], references: [id], onDelete: Cascade)
+  quantite  Float   @default(0) // en unité de base
+
+  @@id([espace, produitId])
 }
 
 // Historique des prix (mercuriale) : à chaque changement de prix du catalogue ou à la réception
@@ -104,6 +115,8 @@ model CommandeFournisseur {
   fournisseur          Fournisseur                @relation(fields: [fournisseurId], references: [id])
   siteId               Int? // code de gestion qui commande ; vide = cuisine centrale
   site                 SiteGestion?               @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  cuisineId            Int? // bon de la cuisine centrale (siteId vide) : son code de gestion ; vide = cuisine par défaut
+  cuisine              SiteGestion?               @relation("CuisineCommandesFournisseurs", fields: [cuisineId], references: [id], onDelete: SetNull)
   statut               String                     @default("BROUILLON") // BROUILLON, ENVOYEE, CONFIRMEE, PARTIELLE, RECUE, ANNULEE
   origine              String                     @default("MANUELLE") // MANUELLE, BESOINS (plan de production), STOCK (stock mini)
   dateLivraison        DateTime                   @db.Date
@@ -626,6 +639,7 @@ model SiteGestion {
   tournees              Tournee[]             @relation("CuisineTournees")
   vehicules             Vehicule[]            @relation("CuisineVehicules")
   chauffeurs            Chauffeur[]           @relation("CuisineChauffeurs")
+  commandesCuisine      CommandeFournisseur[] @relation("CuisineCommandesFournisseurs")
 }
 
 // Profil de taux de charges (non-cadre, cadre, contrat aidé...) détaillé par cotisation

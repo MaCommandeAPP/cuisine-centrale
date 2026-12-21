@@ -10,6 +10,7 @@ import { cookies } from "next/headers";
 import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, libelleMois, moisSuivant, envoiBloquant, bornesDecade, decadeTerminee, decadeDuJour, produitsAInventorier } from "./gestion";
 import { versDate } from "./dates";
 import { geocoder } from "./geo";
+import { rattacherCuisineUnique } from "./cuisines";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string) => txt(f, k) || null;
@@ -91,6 +92,8 @@ export async function creerSiteGestion(_: ResultatCode, f: FormData): Promise<Re
       utilisateur: { create: { email: `${code.toLowerCase()}@code-gestion`, nom, role: "GESTION" as const, motDePasse: await hacherMotDePasse(motDePasse) } },
     },
   });
+  // Premier code « cuisine centrale » : les données de la cuisine (tournées, stock, HACCP, clients) lui sont rattachées
+  if (accesCuisineCentrale) await rattacherCuisineUnique(db);
   revaliderCodes();
   return { ok: true, code, motDePasse, nom };
 }
@@ -136,6 +139,7 @@ export async function enregistrerReglagesSite(f: FormData) {
       } : {}),
     },
   });
+  await rattacherCuisineUnique(db);
   revalidatePath(`/gestion/${siteId}`, "layout");
   revaliderCodes();
   redirect(`/gestion/${siteId}/reglages?ok=1`);

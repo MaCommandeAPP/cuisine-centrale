@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { parametresCuisine } from "./parametres";
+import { stocksDe, espaceCuisine } from "./stock";
 import { heureLimiteCommande } from "./dates";
 import type { Prisma, Repas } from "@prisma/client";
 import { COMPOSANTES } from "./constantes";
@@ -31,7 +32,8 @@ export type LigneBesoin = {
 };
 
 // filtre : limite le calcul aux clients visibles par la personne (voir filtreCommandesClients)
-export async function calculerProduction(date: Date, repas: Repas, filtre: Prisma.CommandeWhereInput = {}) {
+// cuisineId : cuisine centrale qui produit (son stock est déduit des besoins)
+export async function calculerProduction(date: Date, repas: Repas, filtre: Prisma.CommandeWhereInput = {}, cuisineId: number | null = null) {
   const commandes = await db.commande.findMany({
     where: { ...filtre, date, repas, statut: { not: "BROUILLON" }, lignes: { some: {} } },
     include: {
@@ -78,7 +80,7 @@ export async function calculerProduction(date: Date, repas: Repas, filtre: Prism
         const pr = ing.produit;
         const b = besoins.get(pr.id) ?? {
           produitId: pr.id, produit: pr.nom, unite: pr.uniteBase, fournisseur: pr.fournisseur?.nom ?? "Sans fournisseur",
-          besoin: 0, stock: pr.stock, aCommander: 0, nbCond: 0, conditionnement: pr.conditionnement ?? `${pr.qteParCond} ${pr.uniteBase}`, cout: 0,
+          besoin: 0, stock: 0, aCommander: 0, nbCond: 0, conditionnement: pr.conditionnement ?? `${pr.qteParCond} ${pr.uniteBase}`, cout: 0,
         };
         b.besoin += qte;
         besoins.set(pr.id, b);
@@ -88,8 +90,10 @@ export async function calculerProduction(date: Date, repas: Repas, filtre: Prism
   }
 
   const produits = await db.produit.findMany({ where: { id: { in: [...besoins.keys()] } } });
+  const stocks = await stocksDe(espaceCuisine(cuisineId), [...besoins.keys()]);
   for (const b of besoins.values()) {
     const pr = produits.find((p) => p.id === b.produitId)!;
+    b.stock = stocks.get(b.produitId) ?? 0;
     b.besoin = Math.round(b.besoin);
     b.aCommander = Math.max(0, b.besoin - b.stock);
     b.nbCond = pr.qteParCond > 0 ? Math.ceil(b.aCommander / pr.qteParCond) : 0;
@@ -154,7 +158,7 @@ export type Instantane = {
 };
 
 export async function instantaneProduction(date: Date, repas: Repas, filtre: Prisma.CommandeWhereInput = {}, cuisineId: number | null = null): Promise<Instantane> {
-  const plan = await calculerProduction(date, repas, filtre);
+  const plan = await calculerProduction(date, repas, filtre, cuisineId);
   const recettes = await db.recette.findMany({
     where: { id: { in: plan.commandes.flatMap((c) => c.lignes.map((l) => l.recetteId)) } },
     include: { ingredients: { include: { produit: true } }, liees: { include: { enfant: { include: { ingredients: { include: { produit: true } } } } } } },

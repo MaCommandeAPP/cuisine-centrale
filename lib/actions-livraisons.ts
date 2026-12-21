@@ -13,6 +13,7 @@ import { estimerRetard, mesurerImpactReel, TYPES_INCIDENT } from "./incidents";
 import { solutionsTournees, appliquerSolutionTournees } from "./solutions-tournees";
 import { parametresHaccp, ouvrirNonConformite } from "./haccp";
 import { joursConsommesTournee } from "./livraisons";
+import { espaceCuisine } from "./stock";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string) => txt(f, k) || null;
@@ -210,8 +211,10 @@ export async function demarrerTournee(f: FormData) {
   if (tj.statut !== "PREVUE") redirect(retour);
   await db.tourneeJour.update({ where: { id }, data: { statut: "EN_COURS", departLe: new Date(), tempDepart: t } });
   if (t !== null && !Number.isNaN(t)) {
-    const ph = await parametresHaccp("cuisine");
-    if (t > ph.tLivraisonMax) await ouvrirNonConformite("cuisine", "LIVRAISON", `Caisson à ${t} °C au départ de la tournée (seuil ${ph.tLivraisonMax} °C)`, null, u.nom, `tournee:${id}`);
+    // HACCP de la cuisine centrale d'où part la tournée
+    const espace = espaceCuisine(tj.tournee.cuisineId);
+    const ph = await parametresHaccp(espace);
+    if (t > ph.tLivraisonMax) await ouvrirNonConformite(espace, "LIVRAISON", `Caisson à ${t} °C au départ de la tournée (seuil ${ph.tLivraisonMax} °C)`, null, u.nom, `tournee:${id}`);
   }
   // Les commandes des établissements de la tournée partent en livraison (repas consommés le lendemain, ou jusqu'à la livraison suivante)
   await db.commande.updateMany({
@@ -250,10 +253,11 @@ export async function validerLivraison(f: FormData) {
     data: { temperature: t, receptionnaire, reserves: opt(f, "reserves"), livreLe: arret.livreLe ?? maintenant, arriveeLe: arret.arriveeLe ?? maintenant },
   });
   // HACCP : livraison au-dessus du seuil de la liaison froide → non-conformité
-  const ph = await parametresHaccp("cuisine");
+  const espace = espaceCuisine(tj.tournee.cuisineId);
+  const ph = await parametresHaccp(espace);
   if (t! > ph.tLivraisonMax) {
     const etab = await db.etablissement.findUnique({ where: { id: arret.etablissementId } });
-    await ouvrirNonConformite("cuisine", "LIVRAISON", `Livraison à ${t} °C chez ${etab?.nom ?? "un établissement"} (seuil ${ph.tLivraisonMax} °C)`, opt(f, "reserves"), u.nom, `arret:${arret.id}`);
+    await ouvrirNonConformite(espace, "LIVRAISON", `Livraison à ${t} °C chez ${etab?.nom ?? "un établissement"} (seuil ${ph.tLivraisonMax} °C)`, opt(f, "reserves"), u.nom, `arret:${arret.id}`);
   }
   await db.commande.updateMany({
     where: { date: { in: await joursConsommesTournee(tj.date) }, etablissementId: arret.etablissementId, statut: { in: ["ENVOYEE", "VERROUILLEE", "EN_PRODUCTION", "PREPAREE", "EN_LIVRAISON"] } },

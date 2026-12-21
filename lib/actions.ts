@@ -7,6 +7,7 @@ import { db } from "./db";
 import { exigerRole, exigerAccesEtablissement, exigerDroit } from "./auth";
 import { nouveauJeton } from "./acces";
 import { codesClients, exigerClient, filtreCommandesClients, cuisineCourante } from "./contexte";
+import { fixerStock, espaceCuisine } from "./stock";
 import { geocoder } from "./geo";
 import { versDate, heureLimiteCommande } from "./dates";
 import { exigerCarte, droitsMenus, carteIdEtablissement } from "./menus";
@@ -59,12 +60,12 @@ export async function enregistrerFournisseur(f: FormData) {
 
 // ---------- Produits ----------
 export async function enregistrerProduit(f: FormData) {
-  await exigerDroit("referentiels");
+  const u = await exigerDroit("referentiels");
   const id = num(f, "id");
   const data = {
     nom: txt(f, "nom"), famille: opt(f, "famille"), fournisseurId: num(f, "fournisseurId") || null,
     uniteBase: txt(f, "uniteBase") || "g", conditionnement: opt(f, "conditionnement"),
-    qteParCond: num(f, "qteParCond", 1000), prixCond: num(f, "prixCond"), stock: num(f, "stock"),
+    qteParCond: num(f, "qteParCond", 1000), prixCond: num(f, "prixCond"),
     origine: opt(f, "origine"), allergenes: liste(f, "allergenes"), labels: liste(f, "labels"),
     actif: f.get("actif") === "on" || !id,
     reference: opt(f, "reference"), ean: opt(f, "ean"), tauxTva: f.has("tauxTva") ? num(f, "tauxTva", 5.5) : undefined, stockMini: num(f, "stockMini"),
@@ -74,6 +75,8 @@ export async function enregistrerProduit(f: FormData) {
   const avant = id ? await db.produit.findUnique({ where: { id } }) : null;
   const pr = id ? await db.produit.update({ where: { id }, data }) : await db.produit.create({ data });
   if (!avant || avant.prixCond !== pr.prixCond) await db.prixProduit.create({ data: { produitId: pr.id, prixCond: pr.prixCond, source: "CATALOGUE" } });
+  // Stock saisi sur la fiche : celui de la cuisine centrale de travail
+  if (f.has("stock")) await fixerStock(espaceCuisine(await cuisineCourante(u)), pr.id, num(f, "stock"));
   revalidatePath("/admin/produits");
   redirect("/admin/produits");
 }

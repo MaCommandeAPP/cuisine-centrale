@@ -119,10 +119,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
           {!salaries.length && <tr><td colSpan={6} className="muted">Aucun salarié.</td></tr>}</tbody></table></div>
     </>;
   } else if (onglet === "haccp") {
-    // Espace HACCP de chaque code : celui de la cuisine pour un code cuisine centrale, sinon celui du site
-    const infos = await db.siteGestion.findMany({ where: { id: { in: ids } }, select: { id: true, accesCuisineCentrale: true } });
+    // Espace HACCP de chaque code : le sien (une cuisine centrale a son propre HACCP)
     const espaceDe = new Map<string, number>();
-    for (const s of sites) { const e = infos.find((i) => i.id === s.id)?.accesCuisineCentrale ? "cuisine" : String(s.id); if (!espaceDe.has(e)) espaceDe.set(e, s.id); }
+    for (const s of sites) espaceDe.set(String(s.id), s.id);
     const espaces = [...espaceDe.keys()];
     const quand = { gte: debutMois(debut), lt: debutMois(moisSuivant(mois)) };
     const [releves, receptions, lots, cuissons, temoins, nettoyages, ncPeriode, ncOuvertes, controles] = await Promise.all([

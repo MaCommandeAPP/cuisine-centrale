@@ -1,3 +1,4 @@
+import { stocksDe } from "@/lib/stock";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { contexteCommandes, premiereLivraison } from "@/lib/commandes-fournisseurs";
@@ -10,7 +11,8 @@ const kg = (n: number, u: string) => (u === "g" ? `${(n / 1000).toLocaleString("
 
 // Catalogue de commande : tous les produits commandables, recherche et filtres, panier par fournisseur
 export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string }> }) {
-  const { site } = await contexteCommandes();
+  const { site, espace } = await contexteCommandes();
+  const stocks = await stocksDe(espace);
   const sp = await searchParams;
   const produits = await db.produit.findMany({ where: { actif: true }, orderBy: { nom: "asc" }, include: { fournisseur: true, historiquePrix: { orderBy: { le: "desc" }, take: 2 } } });
   const donnees: ProduitCatalogue[] = produits.map((p) => {
@@ -20,7 +22,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
     return {
       id: p.id, nom: p.nom, reference: p.reference, ean: p.ean, famille: p.famille, origine: p.origine, conditionnement: p.conditionnement,
       prixCond: p.prixCond, prixUnite: `${parUnite.toLocaleString("fr-FR", { style: "currency", currency: "EUR" })} / ${unite}`,
-      labels: p.labels, allergenes: p.allergenes, stockBas: !site && p.stockMini > 0 && p.stock < p.stockMini, stockTexte: site ? "—" : kg(p.stock, p.uniteBase),
+      labels: p.labels, allergenes: p.allergenes, stockBas: p.stockMini > 0 && (stocks.get(p.id) ?? 0) < p.stockMini && !site, stockTexte: kg(stocks.get(p.id) ?? 0, p.uniteBase),
       variation: a && b && b.prixCond > 0 ? ((a.prixCond - b.prixCond) / b.prixCond) * 100 : null,
       fournisseur: p.fournisseur ? { id: p.fournisseur.id, nom: p.fournisseur.nom, franco: p.fournisseur.franco, fraisPort: p.fournisseur.fraisPort, livraison: formatDate(premiereLivraison(p.fournisseur)).toLowerCase() } : null,
     };

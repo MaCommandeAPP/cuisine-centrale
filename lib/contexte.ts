@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { db } from "./db";
 import type { Prisma } from "@prisma/client";
 import { sitesAttribues, type UtilisateurConnecte } from "./auth";
+import { aDroitCuisine } from "./droits";
 
 export const COOKIE_GESTION = "gestion";
 
@@ -82,9 +83,18 @@ export async function idsClientsVisibles(u: UtilisateurConnecte): Promise<Set<nu
 export async function cuisineCourante(u: UtilisateurConnecte): Promise<number | null> {
   const active = await gestionActive(u);
   if (active) return active.accesCuisineCentrale ? active.id : null;
+  if (u.role === "ADMIN") return cuisineUnique();
   if (u.role !== "CUISINE" && u.role !== "DIRECTEUR") return null;
   const ids = (await sitesAttribues(u)).map((s) => s.id);
   const cc = await db.siteGestion.findMany({ where: { id: { in: ids }, accesCuisineCentrale: true }, select: { id: true } });
+  if (cc.length === 1) return cc[0].id;
+  // Compte de l'équipe cuisine sans code cuisine centrale attribué : la cuisine, s'il n'y en a qu'une
+  return cc.length === 0 && aDroitCuisine(u.droits) ? cuisineUnique() : null;
+}
+
+/** L'unique code de gestion « cuisine centrale » actif, s'il n'y en a qu'un. */
+export async function cuisineUnique(): Promise<number | null> {
+  const cc = await db.siteGestion.findMany({ where: { accesCuisineCentrale: true, actif: true }, select: { id: true }, take: 2 });
   return cc.length === 1 ? cc[0].id : null;
 }
 
@@ -99,7 +109,11 @@ export async function cuisinesVisibles(u: UtilisateurConnecte): Promise<number[]
   if (u.role === "ADMIN") return null;
   if (u.role !== "CUISINE" && u.role !== "DIRECTEUR") return [];
   const ids = (await sitesAttribues(u)).map((s) => s.id);
-  return (await db.siteGestion.findMany({ where: { id: { in: ids }, accesCuisineCentrale: true }, select: { id: true } })).map((c) => c.id);
+  const cc = (await db.siteGestion.findMany({ where: { id: { in: ids }, accesCuisineCentrale: true }, select: { id: true } })).map((c) => c.id);
+  if (cc.length) return cc;
+  // Équipe cuisine sans code cuisine centrale attribué : la cuisine, s'il n'y en a qu'une
+  const unique = aDroitCuisine(u.droits) ? await cuisineUnique() : null;
+  return unique ? [unique] : [];
 }
 
 /** Filtre Prisma { cuisineId } des éléments d'une cuisine (tournée, véhicule, chauffeur) visibles par la personne. */

@@ -1,5 +1,6 @@
 import { exigerDroit, peut, accueilUtilisateur } from "@/lib/auth";
-import { filtreCommandesClients, perimetreLivraisons } from "@/lib/contexte";
+import { filtreCommandesClients, perimetreLivraisons, cuisineCourante } from "@/lib/contexte";
+import { espaceCuisine } from "@/lib/stock";
 import { redirect } from "next/navigation";
 import { aDroitCuisine, DROITS } from "@/lib/droits";
 import Link from "next/link";
@@ -39,8 +40,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
     db.commande.findMany({ where: { ...fCommandes, statut: { not: "BROUILLON" } }, orderBy: { majLe: "desc" }, take: 8, include: { etablissement: true, lignes: true } }),
   ]);
   const [ncHaccp, lotsDlc] = await Promise.all([
-    db.haccpNonConformite.count({ where: { espace: "cuisine", statut: "OUVERTE" } }),
-    db.haccpLot.count({ where: { espace: "cuisine", restant: { gt: 0 }, dlc: { lt: demain } } }),
+    db.haccpNonConformite.count({ where: { espace: espaceCuisine(await cuisineCourante(u)), statut: "OUVERTE" } }),
+    db.haccpLot.count({ where: { espace: espaceCuisine(await cuisineCourante(u)), restant: { gt: 0 }, dlc: { lt: demain } } }),
   ]);
   const tourneesActives = livraisons.tournees.filter((t) => t.arrets.length);
   const portions = cmdDemain.reduce((s, c) => s + c.lignes.reduce((t, l) => t + l.quantite, 0), 0);

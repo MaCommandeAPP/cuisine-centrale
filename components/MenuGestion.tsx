@@ -24,7 +24,7 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
   const d = (cle: string) => !(equipe || directeur) || u.droits.includes(cle);
   const voitHaccp = site.modules.includes("haccp") && (directeur ? site.accesCuisineCentrale && u.droits.includes("haccp") : !equipe || u.droits.includes("haccp") || (!site.accesCuisineCentrale && u.droits.includes("haccp_site")));
   // Un site qui a la cuisine centrale tient le HACCP de la cuisine (production, réceptions, livraisons)
-  const espaceHaccp = cuisine ? "cuisine" : String(site.id);
+  const espaceHaccp = String(site.id); // une cuisine centrale a son propre HACCP, comme un site
   const h = `/haccp/${espaceHaccp}`;
   const [nbMenus, nc] = await Promise.all([
     db.carteMenu.count({ where: { siteId: site.id } }),

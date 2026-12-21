@@ -1,3 +1,4 @@
+import { stocksDe } from "@/lib/stock";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { contexteCommandes, STATUTS_CF, EN_COURS, totalLignes, euros } from "@/lib/commandes-fournisseurs";
@@ -7,13 +8,14 @@ import Icone from "@/components/Icone";
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const { where, cuisine, site } = await contexteCommandes();
+  const { where, cuisine, site, espace } = await contexteCommandes();
+  const stocks = await stocksDe(espace);
   const auj = versDate(aujourdhuiISO());
   const debutMois = versDate(aujourdhuiISO().slice(0, 8) + "01");
   const [ouvertes, mois, sousMini] = await Promise.all([
     db.commandeFournisseur.findMany({ where: { ...where, statut: { in: EN_COURS } }, include: { fournisseur: true, lignes: true, site: true }, orderBy: { dateLivraison: "asc" } }),
     db.commandeFournisseur.findMany({ where: { ...where, statut: { not: "ANNULEE" }, creeLe: { gte: debutMois } }, include: { lignes: true } }),
-    cuisine ? db.produit.findMany({ where: { actif: true, stockMini: { gt: 0 } }, include: { fournisseur: true } }).then((ps) => ps.filter((p) => p.stock < p.stockMini)) : Promise.resolve([]),
+    cuisine ? db.produit.findMany({ where: { actif: true, stockMini: { gt: 0 } }, include: { fournisseur: true } }).then((ps) => ps.filter((p) => (stocks.get(p.id) ?? 0) < p.stockMini)) : Promise.resolve([]),
   ]);
   const brouillons = ouvertes.filter((c) => c.statut === "BROUILLON");
   const attente = ouvertes.filter((c) => c.statut === "ENVOYEE");

@@ -5,6 +5,7 @@ import { initialiserParametresGestion, joursDuMois, libelleMois } from "../lib/g
 import { randomBytes } from "node:crypto";
 import { aujourdhuiISO, versDate, ajouterJours, jourSemaine } from "../lib/dates";
 import { parametresHaccp } from "../lib/haccp";
+import { rattacherCuisineUnique } from "../lib/cuisines";
 
 const db = new PrismaClient();
 
@@ -45,7 +46,7 @@ async function main() {
   const pomme = await P("Pommes", "Fruits", primeur.id, "Plateau 7 kg", 7000, 12, [], ["Local"]);
   const oeuf = await P("Œufs", "Épicerie", epicerie.id, "Plateau 30 pièces", 30, 7.5, ["Œufs"], ["Bio"], "pièce");
   const vinaigrette = await P("Vinaigrette moutarde", "Épicerie", epicerie.id, "Bidon 2 L", 2000, 9, ["Moutarde"], [], "ml");
-  await db.produit.update({ where: { id: carotte.id }, data: { stock: 15000 } });
+  await db.stockProduit.create({ data: { espace: "cuisine", produitId: carotte.id, quantite: 15000 } });
   // Commandes fournisseurs : références, EAN, stock minimum et historique des prix (mercuriale)
   let refN = 1;
   for (const p of await db.produit.findMany({ orderBy: { id: "asc" } })) {
@@ -54,9 +55,12 @@ async function main() {
     if (p.id === boeuf.id || p.id === creme.id) await db.prixProduit.create({ data: { produitId: p.id, prixCond: p.prixCond, le: new Date(Date.now() - 6 * 86400000), source: "RECEPTION" } });
     refN++;
   }
-  await db.produit.update({ where: { id: pates.id }, data: { stockMini: 10000, stock: 4000 } });
-  await db.produit.update({ where: { id: yaourt.id }, data: { stockMini: 96, stock: 40 } });
-  await db.produit.update({ where: { id: salade.id }, data: { stockMini: 24, stock: 6 } });
+  await db.produit.update({ where: { id: pates.id }, data: { stockMini: 10000 } });
+  await db.stockProduit.create({ data: { espace: "cuisine", produitId: pates.id, quantite: 4000 } });
+  await db.produit.update({ where: { id: yaourt.id }, data: { stockMini: 96 } });
+  await db.stockProduit.create({ data: { espace: "cuisine", produitId: yaourt.id, quantite: 40 } });
+  await db.produit.update({ where: { id: salade.id }, data: { stockMini: 24 } });
+  await db.stockProduit.create({ data: { espace: "cuisine", produitId: salade.id, quantite: 6 } });
 
   const R = async (nom: string, composante: string, perte: number, regimes: string[], textures: string[], ings: [number, number[]][]) => {
     const r = await db.recette.create({ data: { nom, composante, tauxPerte: perte, regimes, textures } });
@@ -358,6 +362,8 @@ async function main() {
   console.log("Données d'exemple créées.\nCuisine : admin@demo.fr / demo-admin-2026, cuisine@demo.fr / demo-cuisine-2026 (directeur de cuisine centrale), clientele@demo.fr / demo-clientele-2026 (chargée de clientèle)\nChauffeur : chauffeur@demo.fr / demo-chauffeur-2026\nDirecteur de secteur : directeur@demo.fr / demo-directeur-2026\nEspace gestion (/gestion/connexion) : GES-0001, GES-0002 ou GES-0003 (cuisine centrale) / demo-gestion-2026");
   // Horaires de réception (exemple)
   await db.etablissement.updateMany({ where: { nom: "EHPAD d'Arnas" }, data: { livrerApres: "15:00", livrerAvant: "18:30" } });
+  // Une seule cuisine centrale (GES-0003) : stock, HACCP, tournées et bons de la cuisine lui sont rattachés
+  await rattacherCuisineUnique(db);
   for (const l of liens) console.log(`Lien client ${l.nom} : /acces/${l.lienAcces}`);
 }
 

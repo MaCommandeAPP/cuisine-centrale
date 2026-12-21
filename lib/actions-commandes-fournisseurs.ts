@@ -1,4 +1,6 @@
 "use server";
+import { opStock, espaceCuisine } from "./stock";
+import { cuisineCourante } from "./contexte";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -21,7 +23,9 @@ async function contexte() {
   const u = await exigerDroit("fournisseurs");
   const siteId = await siteCommandes(u);
   const site = siteId ? await db.siteGestion.findUnique({ where: { id: siteId } }) : null;
-  return { u, siteId, site, auteur: u.role === "GESTION" ? site?.responsable ?? site?.nom ?? u.nom : u.nom };
+  // Bons de la cuisine centrale : rattachés à la cuisine de travail (son code de gestion)
+  const cuisineId = siteId === null ? await cuisineCourante(u) : null;
+  return { u, siteId, cuisineId, site, auteur: u.role === "GESTION" ? site?.responsable ?? site?.nom ?? u.nom : u.nom };
 }
 
 /** Bon de commande accessible dans le contexte (un site ne voit que les siens ; l'administration voit tout). */
@@ -29,33 +33,35 @@ async function commandeDuContexte(id: number) {
   const ctx = await contexte();
   const c = await db.commandeFournisseur.findUnique({ where: { id }, include: { fournisseur: true, lignes: { include: { produit: true } }, site: true } });
   if (!c || (ctx.u.role !== "ADMIN" && c.siteId !== ctx.siteId)) redirect(B);
+  // Bon d'une autre cuisine centrale
+  if (!c!.siteId && ctx.cuisineId && c!.cuisineId !== ctx.cuisineId) redirect(B);
   return { ...ctx, c: c! };
 }
 
 export async function creerCommande(f: FormData) {
-  const { siteId, auteur } = await contexte();
+  const { siteId, cuisineId, auteur } = await contexte();
   const fournisseur = await db.fournisseur.findUnique({ where: { id: Number(txt(f, "fournisseurId")) || 0 } });
   if (!fournisseur) err(`${B}/commandes`, "Choisissez un fournisseur.");
   const c = await db.commandeFournisseur.create({
-    data: { numero: await nouveauNumero(), fournisseurId: fournisseur!.id, siteId, dateLivraison: premiereLivraison(fournisseur!), modeEnvoi: fournisseur!.modeEnvoi, fraisPort: 0, creePar: auteur },
+    data: { numero: await nouveauNumero(), fournisseurId: fournisseur!.id, siteId, cuisineId, dateLivraison: premiereLivraison(fournisseur!), modeEnvoi: fournisseur!.modeEnvoi, fraisPort: 0, creePar: auteur },
   });
   redirect(`${B}/commandes/${c.id}`);
 }
 
 // Transforme les propositions (plan de production + stock minimum) en bons de commande brouillons, un par fournisseur
 export async function creerDepuisPropositions(f: FormData) {
-  const { u, auteur } = await contexte();
+  const { u, auteur, cuisineId } = await contexte();
   if (await siteCommandes(u)) err(B, "Les propositions sont calculées pour la cuisine centrale.");
   const debut = txt(f, "debut") || aujourdhuiISO();
   const jours = Math.min(14, Math.max(1, Number(txt(f, "jours")) || 7));
   const choisis = f.getAll("fournisseurs").map(Number);
-  const props = await propositionsCommande(debut, jours);
+  const props = await propositionsCommande(debut, jours, cuisineId);
   let n = 0;
   for (const p of props) {
     if (!p.fournisseur || !choisis.includes(p.fournisseur.id) || !p.livraison) continue;
     await db.commandeFournisseur.create({
       data: {
-        numero: await nouveauNumero(), fournisseurId: p.fournisseur.id, siteId: null, origine: "BESOINS", dateLivraison: p.livraison,
+        numero: await nouveauNumero(), fournisseurId: p.fournisseur.id, siteId: null, cuisineId, origine: "BESOINS", dateLivraison: p.livraison,
         modeEnvoi: p.fournisseur.modeEnvoi, fraisPort: p.total < p.fournisseur.franco ? p.fournisseur.fraisPort : 0, creePar: auteur,
         note: `Besoins du ${formatDate(versDate(debut)).toLowerCase()} sur ${jours} jour(s)`,
         lignes: { create: p.lignes.map((l) => ({ produitId: l.produit.id, quantite: l.nbCond, prixCond: l.produit.prixCond, besoin: l.aCommander })) },
@@ -150,7 +156,7 @@ export async function dupliquerCommande(f: FormData) {
   const { c, auteur, siteId } = await commandeDuContexte(Number(txt(f, "id")));
   const n = await db.commandeFournisseur.create({
     data: {
-      numero: await nouveauNumero(), fournisseurId: c.fournisseurId, siteId: c.siteId ?? siteId, dateLivraison: premiereLivraison(c.fournisseur), modeEnvoi: c.modeEnvoi, creePar: auteur,
+      numero: await nouveauNumero(), fournisseurId: c.fournisseurId, siteId: c.siteId ?? siteId, cuisineId: c.cuisineId, dateLivraison: premiereLivraison(c.fournisseur), modeEnvoi: c.modeEnvoi, creePar: auteur,
       note: `Reprise de ${c.numero}`, lignes: { create: c.lignes.map((l) => ({ produitId: l.produitId, quantite: l.quantite, prixCond: l.produit.prixCond })) },
     },
   });
@@ -172,8 +178,10 @@ export async function receptionnerCommande(f: FormData) {
   const retour = `${B}/commandes/${c.id}`;
   if (!["ENVOYEE", "CONFIRMEE", "PARTIELLE"].includes(c.statut)) err(retour, "Ce bon de commande ne peut pas être réceptionné.");
   const majPrix = f.get("majPrix") === "on";
-  const site = c.siteId ? await db.siteGestion.findUnique({ where: { id: c.siteId } }) : null;
-  const espace = !c.siteId ? "cuisine" : site?.modules.includes("haccp") ? (site.accesCuisineCentrale ? "cuisine" : String(site.id)) : null;
+  // Bon d'un site : ce site ; bon de la cuisine centrale : son code de gestion (achats, HACCP et stock de cette cuisine)
+  const site = c.siteId ? await db.siteGestion.findUnique({ where: { id: c.siteId } }) : c.cuisineId ? await db.siteGestion.findUnique({ where: { id: c.cuisineId } }) : null;
+  const espaceStock = c.siteId ? String(c.siteId) : espaceCuisine(c.cuisineId);
+  const espace = !c.siteId ? espaceStock : site?.modules.includes("haccp") ? espaceStock : null;
   const lignes = c.lignes.map((l, i) => {
     const qte = Math.max(0, nb(f, `recu_${l.id}`));
     const t = txt(f, `t_${l.id}`);
@@ -201,7 +209,8 @@ export async function receptionnerCommande(f: FormData) {
 
   // 2. Référentiels : stock de la cuisine centrale et prix du catalogue (mercuriale)
   for (const x of lignes.filter((y) => y.qte > 0)) {
-    if (!c.siteId) await db.produit.update({ where: { id: x.l.produitId }, data: { stock: { increment: x.qte * x.l.produit.qteParCond } } });
+    // Stock de l'espace qui reçoit (cuisine centrale ou site) ; les refus n'entrent pas en stock
+    if (x.conforme) await opStock(espaceStock, x.l.produitId, x.qte * x.l.produit.qteParCond);
     // Le prix du catalogue (et le coût des recettes) est celui de la cuisine centrale : la réception d'un site ne le modifie pas
     if (!c.siteId && majPrix && x.prix > 0 && Math.abs(x.prix - x.l.produit.prixCond) > 0.004) {
       await db.produit.update({ where: { id: x.l.produitId }, data: { prixCond: x.prix } });
@@ -259,7 +268,7 @@ export async function receptionnerCommande(f: FormData) {
 
 // Catalogue de commande : les quantités saisies (en conditionnements) sont ajoutées aux brouillons, un par fournisseur
 export async function commanderDepuisCatalogue(f: FormData) {
-  const { siteId, auteur } = await contexte();
+  const { siteId, cuisineId, auteur } = await contexte();
   const quantites = [...f.entries()].filter(([k]) => k.startsWith("q_")).map(([k, v]) => ({ id: Number(k.slice(2)), q: Number(String(v).replace(",", ".")) })).filter((x) => x.id && x.q > 0);
   if (!quantites.length) err(`${B}/catalogue`, "Saisissez au moins une quantité.");
   const produits = await db.produit.findMany({ where: { id: { in: quantites.map((x) => x.id) } }, include: { fournisseur: true } });
@@ -274,9 +283,9 @@ export async function commanderDepuisCatalogue(f: FormData) {
   for (const [fournisseurId, lignes] of parFournisseur) {
     const fournisseur = lignes[0].p.fournisseur!;
     // Un brouillon déjà ouvert chez ce fournisseur est complété plutôt que d'en créer un second
-    let c = await db.commandeFournisseur.findFirst({ where: { fournisseurId, siteId, statut: "BROUILLON" }, orderBy: { id: "desc" }, include: { lignes: true } });
+    let c = await db.commandeFournisseur.findFirst({ where: { fournisseurId, siteId, ...(siteId ? {} : { cuisineId }), statut: "BROUILLON" }, orderBy: { id: "desc" }, include: { lignes: true } });
     if (!c) c = await db.commandeFournisseur.create({
-      data: { numero: await nouveauNumero(), fournisseurId, siteId, origine: "CATALOGUE", dateLivraison: premiereLivraison(fournisseur), modeEnvoi: fournisseur.modeEnvoi, fraisPort: 0, creePar: auteur },
+      data: { numero: await nouveauNumero(), fournisseurId, siteId, cuisineId, origine: "CATALOGUE", dateLivraison: premiereLivraison(fournisseur), modeEnvoi: fournisseur.modeEnvoi, fraisPort: 0, creePar: auteur },
       include: { lignes: true },
     });
     for (const { q, p } of lignes) {

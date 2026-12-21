@@ -33,13 +33,21 @@ export function heurePrevue(depart: string, index: number, dureeTrajet: number, 
 // Livraison la veille de la consommation (J-1) : la tournée du lundi soir apporte les repas du mardi.
 // Si l'on ne livre pas tous les jours, une livraison couvre aussi les jours de consommation jusqu'à la livraison suivante
 // (ex. livraisons du lundi au vendredi : le vendredi apporte samedi, dimanche et lundi).
-export async function joursConsommes(dateLivraison: Date): Promise<Date[]> {
-  const prm = await db.parametres.findUnique({ where: { id: 1 }, select: { joursLivraison: true } });
-  const jours = prm?.joursLivraison?.length ? prm.joursLivraison : [0, 1, 2, 3, 4, 5, 6];
+export function joursConsommesSelon(dateLivraison: Date, jours: number[]): Date[] {
   if (!jours.includes(dateLivraison.getUTCDay())) return [];
   const l = [ajouterJours(dateLivraison, 1)];
   for (let k = 1; k < 7 && !jours.includes(ajouterJours(dateLivraison, k).getUTCDay()); k++) l.push(ajouterJours(dateLivraison, k + 1));
   return l;
+}
+
+/** Jours de livraison réglés (0 = dimanche … 6 = samedi), tous les jours par défaut. */
+async function joursLivraison(): Promise<number[]> {
+  const prm = await db.parametres.findUnique({ where: { id: 1 }, select: { joursLivraison: true } });
+  return prm?.joursLivraison?.length ? prm.joursLivraison : [0, 1, 2, 3, 4, 5, 6];
+}
+
+export async function joursConsommes(dateLivraison: Date): Promise<Date[]> {
+  return joursConsommesSelon(dateLivraison, await joursLivraison());
 }
 
 /** Jours de consommation apportés par une tournée : ceux de la date de livraison, ou à défaut le lendemain. */
@@ -49,11 +57,13 @@ export async function joursConsommesTournee(dateLivraison: Date): Promise<Date[]
 }
 
 /** Date de la livraison qui apporte les repas d'un jour de consommation (dernier jour de livraison avant ce jour). */
-export async function dateLivraisonPour(consommation: Date): Promise<Date> {
-  const prm = await db.parametres.findUnique({ where: { id: 1 }, select: { joursLivraison: true } });
-  const jours = prm?.joursLivraison?.length ? prm.joursLivraison : [0, 1, 2, 3, 4, 5, 6];
+export function dateLivraisonSelon(consommation: Date, jours: number[]): Date {
   for (let k = 1; k <= 7; k++) { const d = ajouterJours(consommation, -k); if (jours.includes(d.getUTCDay())) return d; }
   return ajouterJours(consommation, -1);
+}
+
+export async function dateLivraisonPour(consommation: Date): Promise<Date> {
+  return dateLivraisonSelon(consommation, await joursLivraison());
 }
 
 // Établissements à livrer à une date de livraison : au moins une commande reçue avec des portions pour les jours couverts

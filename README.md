@@ -95,6 +95,12 @@ Mise à jour : bouton **Réglages › Mise à jour** dans l'admin (git pull, npm
 
 Fiches recettes par IA : `ANTHROPIC_API_KEY` dans `.env` (ou `ant auth login`), modèle `claude-opus-5-5` (repli automatique côté serveur si le modèle décline une demande). Environ 5 à 15 centimes par fiche.
 
+## Tests automatiques
+
+- `npm test` : calculs sans base de données (dates de livraison et de consommation, heure limite de commande, comptage des repas facturés, totaux de facture et avoirs, implantation des étagères et répartition des clients de l'allotissement).
+- `npm run test:base` : tests avec la base (`DATABASE_URL`) : stock par espace, commandes retenues pour une facture. Les données de test sont supprimées à la fin.
+- Sur GitHub, le workflow « Tests » lance à chaque modification : vérification des types, `npm test`, migrations sur une base PostgreSQL neuve, contrôle du schéma, données d'exemple et `npm run test:base`.
+
 ## Mise en production
 
 ```bash

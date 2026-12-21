@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import { db } from "./db";
 import { exigerRole, utilisateurConnecte, type UtilisateurConnecte, sitesAttribues } from "./auth";
 import { aujourdhuiISO, versDate } from "./dates";
+import { repasDeCommande, SERVICE_DU_REPAS } from "./repas";
+export { repasDeCommande, SERVICE_DU_REPAS };
 
 // ---------- Référentiels par défaut ----------
 export const SERVICES_GESTION = ["Petit-déjeuner", "Collation", "Déjeuner", "Goûter", "Dîner"];
@@ -293,8 +295,6 @@ export async function repasAFacturer(site: { id: number; services: string[]; con
 }
 
 // ---------- Factures des clients livrés par une cuisine centrale : commandes du mois × tarifs du code ----------
-/** Service de gestion correspondant au repas d'une commande. */
-export const SERVICE_DU_REPAS: Record<string, string> = { MIDI: "Déjeuner", SOIR: "Dîner" };
 // Commandes confirmées (envoyées ou plus loin), pas encore facturées, dont le jour de consommation est passé ou arrivé
 export const STATUTS_FACTURABLES = ["ENVOYEE", "VERROUILLEE", "EN_PRODUCTION", "PREPAREE", "EN_LIVRAISON", "LIVREE"] as const;
 /** Commandes d'un client qu'une facture de repas livrés couvre : celles du mois, non facturées, jusqu'à la date de la facture. */
@@ -302,17 +302,6 @@ export const commandesAFacturer = (etablissementId: number, mois: string, jusqua
   etablissementId, factureId: null, statut: { in: [...STATUTS_FACTURABLES] },
   date: { gte: versDate(`${mois}-01`), lt: versDate(`${moisSuivant(mois)}-01`), lte: jusquau },
 });
-
-/** Repas d'une commande par type de convive : la composante la plus commandée (entrée + plat + dessert = 1 repas). */
-export function repasDeCommande(lignes: { quantite: number; recette: { composante: string }; typeConvive: { nom: string } }[]): Map<string, number> {
-  const parConvive = new Map<string, Map<string, number>>();
-  for (const l of lignes) {
-    const m = parConvive.get(l.typeConvive.nom) ?? new Map<string, number>();
-    m.set(l.recette.composante, (m.get(l.recette.composante) ?? 0) + l.quantite);
-    parConvive.set(l.typeConvive.nom, m);
-  }
-  return new Map([...parConvive].map(([c, comp]) => [c, Math.max(0, ...comp.values())]));
-}
 
 export type ClientAFacturer = {
   etab: { id: number; nom: string; adresse: string | null; factureNom: string | null; factureAdresse: string | null; factureSiret: string | null; factureTva: string | null };

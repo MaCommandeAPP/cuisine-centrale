@@ -1,6 +1,7 @@
+import { perimetreLivraisons } from "@/lib/contexte";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { exigerRole } from "@/lib/auth";
+import { exigerRole, peut } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { horairesTournee, lignesBonLivraison, TEMPERATURE_MAX, dureeLisible } from "@/lib/livraisons";
 import { lienNavigation, lienWaze, lienItineraire } from "@/lib/geo";
@@ -20,6 +21,7 @@ const hm = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { hour: "2-
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ arret?: string; erreur?: string; livre?: string; terminee?: string; incident?: string; nc?: string }> }) {
   const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE");
+  if (u.role !== "CHAUFFEUR" && !peut(u, "livraisons")) redirect("/");
   const { id } = await params;
   const sp = await searchParams;
   const tj = await db.tourneeJour.findUnique({
@@ -27,6 +29,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     include: { tournee: true, vehicule: true, chauffeur: true, arrets: { include: { etablissement: true }, orderBy: [{ ordre: "asc" }, { id: "asc" }] } },
   });
   if (!tj || (u.role === "CHAUFFEUR" && tj.chauffeur?.utilisateurId !== u.id)) redirect("/chauffeur");
+  if (u.role !== "CHAUFFEUR") { const f = (await perimetreLivraisons(u)).filtre; if ("cuisineId" in f && tj.tournee.cuisineId !== f.cuisineId) redirect("/chauffeur"); }
 
   const enCours = tj.arrets.find((a) => !a.livreLe);
   const ouvert = sp.arret ? Number(sp.arret) : enCours?.id;

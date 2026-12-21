@@ -2,7 +2,7 @@ import Link from "next/link";
 import { exigerDroit } from "@/lib/auth";
 import { idsClientsVisibles } from "@/lib/contexte";
 import { db } from "@/lib/db";
-import { lireLocal, clientsAControler, TYPES_NC } from "@/lib/allotissement";
+import { lireLocal, cuisineAllot, clientsAControler, TYPES_NC } from "@/lib/allotissement";
 import { validerControle } from "@/lib/actions-allotissement";
 import { aujourdhuiISO, versDate, formatDate, FUSEAU } from "@/lib/dates";
 
@@ -15,13 +15,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   const sp = await searchParams;
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : aujourdhuiISO();
   const date = versDate(dateISO);
-  const l = await lireLocal();
+  const l = await lireLocal(await cuisineAllot(u));
   const [ctrl, visibles, arrets, ncJour, controles] = await Promise.all([
     clientsAControler(l),
     idsClientsVisibles(u),
-    db.arretLivraison.findMany({ where: { tourneeJour: { date } }, include: { tourneeJour: { include: { tournee: true } } } }),
-    db.allotNonConformite.findMany({ where: { date }, include: { etablissement: true, chauffeur: true, tourneeJour: { include: { tournee: true } } }, orderBy: { creeLe: "desc" } }),
-    db.allotControle.findMany({ where: { date }, orderBy: { creeLe: "desc" } }),
+    db.arretLivraison.findMany({ where: { tourneeJour: { date, tournee: { cuisineId: l.cuisineId } } }, include: { tourneeJour: { include: { tournee: true } } } }),
+    db.allotNonConformite.findMany({ where: { date, etablissement: { cuisineId: l.cuisineId } }, include: { etablissement: true, chauffeur: true, tourneeJour: { include: { tournee: true } } }, orderBy: { creeLe: "desc" } }),
+    db.allotControle.findMany({ where: { date, etablissement: { cuisineId: l.cuisineId } }, orderBy: { creeLe: "desc" } }),
   ]);
   const voit = (id: number) => !visibles || visibles.has(id);
   const duJour = new Map(arrets.map((a) => [a.etablissementId, a.tourneeJour.tournee]));

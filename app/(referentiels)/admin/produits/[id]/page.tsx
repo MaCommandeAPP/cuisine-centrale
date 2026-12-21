@@ -1,3 +1,5 @@
+import { stocksDe, espaceCuisine } from "@/lib/stock";
+import { cuisineCourante } from "@/lib/contexte";
 import { exigerDroit } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { enregistrerProduit } from "@/lib/actions";
@@ -9,8 +11,9 @@ import { STATUTS_CF, euros } from "@/lib/commandes-fournisseurs";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  await exigerDroit("referentiels");
+  const u = await exigerDroit("referentiels");
   const { id } = await params;
+  const espaceStock = espaceCuisine(await cuisineCourante(u));
   const p = id === "nouveau" ? null : await db.produit.findUnique({
     where: { id: Number(id) },
     include: { historiquePrix: { orderBy: { le: "desc" }, take: 12 }, lignesCommande: { orderBy: { id: "desc" }, take: 8, include: { commande: { include: { fournisseur: true } } } } },
@@ -38,7 +41,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <label className="champ">Conditionnement<input name="conditionnement" defaultValue={p?.conditionnement ?? ""} placeholder="Carton 5 kg" /></label>
           <label className="champ">Quantité par conditionnement (unité de base)<input name="qteParCond" type="number" step="any" defaultValue={p?.qteParCond ?? 1000} /></label>
           <label className="champ">Prix HT du conditionnement (€)<input name="prixCond" type="number" step="0.01" defaultValue={p?.prixCond ?? 0} /></label>
-          <label className="champ">Stock (unité de base)<input name="stock" type="number" step="any" defaultValue={p?.stock ?? 0} /></label>
+          <label className="champ">Stock de la cuisine (unité de base)<input name="stock" type="number" step="any" defaultValue={p ? (await stocksDe(espaceStock, [p.id])).get(p.id) ?? 0 : 0} /></label>
           <label className="champ">Stock minimum (unité de base)<input name="stockMini" type="number" step="any" defaultValue={p?.stockMini ?? 0} title="En dessous, le module Commandes fournisseurs propose un réassort" /></label>
           <label className="champ">Réf. fournisseur<input name="reference" defaultValue={p?.reference ?? ""} placeholder="code article" /></label>
           <label className="champ">EAN / GTIN<input name="ean" defaultValue={p?.ean ?? ""} inputMode="numeric" placeholder="pour l'EDI" /></label>

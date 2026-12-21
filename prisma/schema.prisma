@@ -72,7 +72,6 @@ model Produit {
   allergenes      String[]
   labels          String[]
   origine         String?
-  stock           Float                      @default(0) // en unité de base
   actif           Boolean                    @default(true)
   ingredients     IngredientRecette[]
   lots            HaccpLot[]
@@ -82,6 +81,18 @@ model Produit {
   stockMini       Float                      @default(0) // en unité de base : alerte et proposition de réapprovisionnement
   lignesCommande  LigneCommandeFournisseur[]
   historiquePrix  PrixProduit[]
+  stocks          StockProduit[]
+}
+
+// Stock d'un produit dans un espace : une cuisine centrale (id de son code de gestion, ou "cuisine" pour la cuisine par défaut)
+// ou un site. Il monte à la réception et baisse quand les lots partent en production ; le détail par lot est dans le HACCP.
+model StockProduit {
+  espace    String
+  produitId Int
+  produit   Produit @relation(fields: [produitId], references: [id], onDelete: Cascade)
+  quantite  Float   @default(0) // en unité de base
+
+  @@id([espace, produitId])
 }
 
 // Historique des prix (mercuriale) : à chaque changement de prix du catalogue ou à la réception
@@ -104,6 +115,8 @@ model CommandeFournisseur {
   fournisseur          Fournisseur                @relation(fields: [fournisseurId], references: [id])
   siteId               Int? // code de gestion qui commande ; vide = cuisine centrale
   site                 SiteGestion?               @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  cuisineId            Int? // bon de la cuisine centrale (siteId vide) : son code de gestion ; vide = cuisine par défaut
+  cuisine              SiteGestion?               @relation("CuisineCommandesFournisseurs", fields: [cuisineId], references: [id], onDelete: SetNull)
   statut               String                     @default("BROUILLON") // BROUILLON, ENVOYEE, CONFIRMEE, PARTIELLE, RECUE, ANNULEE
   origine              String                     @default("MANUELLE") // MANUELLE, BESOINS (plan de production), STOCK (stock mini)
   dateLivraison        DateTime                   @db.Date
@@ -247,6 +260,8 @@ model Etablissement {
   carte              CarteMenu?             @relation(fields: [carteId], references: [id], onDelete: SetNull)
   siteId             Int? // code de gestion de rattachement : seuls les comptes qui ont ce code voient ce client
   site               SiteGestion?           @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  cuisineId          Int? // cuisine centrale qui livre ce client (code de gestion « cuisine centrale ») ; vide : cuisine par défaut
+  cuisine            SiteGestion?           @relation("CuisineClients", fields: [cuisineId], references: [id], onDelete: SetNull)
   berceaux           Int? // agrément (berceaux) ou couverts servis : taille du client à l'allotissement
   allotRecontrole    Boolean                @default(false) // option : client à recontrôler après allotissement
   allotPlace         AllotEmplacement?
@@ -254,6 +269,7 @@ model Etablissement {
   allotControles     AllotControle[]
 
   @@index([siteId])
+  @@index([cuisineId])
 }
 
 // Jours et repas servis (7j/7, midi et/ou soir)
@@ -418,23 +434,26 @@ model PlanProduction {
   @@index([date])
 }
 
-// Paramètres de la cuisine centrale (une seule ligne, id = 1)
+// Paramètres de la cuisine centrale. Ligne id = 1 (siteId vide) : réglages communs et cuisine par défaut.
+// Une ligne par code de gestion « cuisine centrale » (siteId) : identité propre de cette cuisine (agrément, adresse, étiquettes, GLN).
 model Parametres {
-  id                   Int     @id @default(1)
-  nomCuisine           String  @default("Cuisine centrale")
+  id                   Int          @id @default(autoincrement())
+  siteId               Int?         @unique
+  site                 SiteGestion? @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  nomCuisine           String       @default("Cuisine centrale")
   adresse              String?
   telephone            String?
   numeroAgrement       String? // ex. FR 75.056.001 CE
-  conservation         String  @default("À conserver entre 0 et 3 °C")
+  conservation         String       @default("À conserver entre 0 et 3 °C")
   mentionEtiquette     String? // mention libre en bas d'étiquette
   latitude             Float? // position de la cuisine (départ et retour des tournées)
   longitude            Float?
-  portionsParConteneur Int     @default(50) // portions transportées par conteneur isotherme (pour le chargement des camions)
-  dureeMaxTournee      Int     @default(420) // minutes, du départ de la cuisine au retour
-  joursLivraison       Int[]   @default([0, 1, 2, 3, 4, 5, 6]) // jours de la semaine où l'on livre (0 = dimanche) ; livraison la veille de la consommation
-  vitesseMoyenne       Int     @default(45) // km/h, pour l'estimation des trajets
-  routage              String  @default("ESTIMATION") // ESTIMATION (sans Internet) ou OSRM (itinéraires routiers)
-  eviterPeages         Boolean @default(false) // choix par défaut de l'assistant de tournées
+  portionsParConteneur Int          @default(50) // portions transportées par conteneur isotherme (pour le chargement des camions)
+  dureeMaxTournee      Int          @default(420) // minutes, du départ de la cuisine au retour
+  joursLivraison       Int[]        @default([0, 1, 2, 3, 4, 5, 6]) // jours de la semaine où l'on livre (0 = dimanche) ; livraison la veille de la consommation
+  vitesseMoyenne       Int          @default(45) // km/h, pour l'estimation des trajets
+  routage              String       @default("ESTIMATION") // ESTIMATION (sans Internet) ou OSRM (itinéraires routiers)
+  eviterPeages         Boolean      @default(false) // choix par défaut de l'assistant de tournées
   adressePublique      String? // adresse de l'application vue depuis les téléphones (ex. http://192.168.1.20:3000)
   gln                  String? // identifiant GLN de la cuisine (émetteur des commandes EDI)
 }
@@ -476,6 +495,8 @@ model Vehicule {
   chargeUtile     Int? // kg
   energie         String        @default("GAZOLE") // GAZOLE, ESSENCE, GNV, ELECTRIQUE
   autonomieKm     Int? // véhicules électriques : autonomie réelle en livraison (groupe froid compris)
+  cuisineId       Int? // cuisine centrale du véhicule (code de gestion « cuisine centrale ») ; vide : cuisine par défaut
+  cuisine         SiteGestion?  @relation("CuisineVehicules", fields: [cuisineId], references: [id], onDelete: SetNull)
   actif           Boolean       @default(true)
   tournees        Tournee[]
   jours           TourneeJour[]
@@ -487,6 +508,8 @@ model Chauffeur {
   nom           String
   telephone     String?
   permis        String?
+  cuisineId     Int? // cuisine centrale du chauffeur ; vide : cuisine par défaut
+  cuisine       SiteGestion?         @relation("CuisineChauffeurs", fields: [cuisineId], references: [id], onDelete: SetNull)
   actif         Boolean              @default(true)
   vehiculeId    Int?
   vehicule      Vehicule?            @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
@@ -501,7 +524,9 @@ model Chauffeur {
 // Tournée type : ordre de passage et affectations par défaut
 model Tournee {
   id              Int             @id @default(autoincrement())
-  nom             String          @unique
+  nom             String
+  cuisineId       Int? // cuisine centrale d'où part la tournée ; vide : cuisine par défaut
+  cuisine         SiteGestion?    @relation("CuisineTournees", fields: [cuisineId], references: [id], onDelete: SetNull)
   couleur         String          @default("#0f766e")
   heureDepart     String          @default("07:00") // HH:MM
   dureeArret      Int             @default(10) // minutes par arrêt
@@ -516,6 +541,8 @@ model Tournee {
   etablissements  Etablissement[]
   jours           TourneeJour[]
   allotEtageres   AllotEtagere[]
+
+  @@unique([cuisineId, nom])
 }
 
 enum StatutTournee {
@@ -607,6 +634,14 @@ model SiteGestion {
   commandesFournisseurs CommandeFournisseur[]
   equipe                Utilisateur[]         @relation("AccesSites")
   clients               Etablissement[]
+  parametresCuisine     Parametres?
+  clientsLivres         Etablissement[]       @relation("CuisineClients")
+  tournees              Tournee[]             @relation("CuisineTournees")
+  vehicules             Vehicule[]            @relation("CuisineVehicules")
+  chauffeurs            Chauffeur[]           @relation("CuisineChauffeurs")
+  commandesCuisine      CommandeFournisseur[] @relation("CuisineCommandesFournisseurs")
+  allotLocal            AllotLocal?           @relation("CuisineAllotLocal")
+  allotEtageres         AllotEtagere[]        @relation("CuisineAllotEtageres")
 }
 
 // Profil de taux de charges (non-cadre, cadre, contrat aidé...) détaillé par cotisation
@@ -1046,29 +1081,33 @@ model HaccpControle {
 // Allotissement : local, étagères, place de chaque client, non-conformités au chargement et contrôles
 // =====================================================================
 model AllotLocal {
-  id                Int       @id @default(1)
-  mode              String    @default("NUMERO") // NUMERO : place fixe numérotée par client ; NORMAL : place par tournée
-  longueur          Float     @default(12) // m, axe Ouest → Est
-  largeur           Float     @default(8) // m, axe Sud → Nord
-  hauteur           Float     @default(3)
-  ouvertures        Json      @default("[]") // [{ type, mur, position, largeur }]
-  etagereLongueur   Float     @default(1.8)
-  etagereProfondeur Float     @default(0.6)
-  etagereNiveaux    Int       @default(5)
-  etagereHauteur    Float     @default(2)
-  largeurAllee      Float     @default(1.2)
-  caisseLongueur    Float     @default(0.6) // largeur d'une caisse vue de face
-  couvertsParCaisse Int       @default(20)
-  controleClients   Boolean   @default(true) // option : clients à recontrôler après allotissement
-  parTournee        Boolean   @default(false) // option : chaque tournée à une place précise selon l'arrivée du chauffeur
-  seuilNc           Int       @default(3) // NC au chargement avant passage en rouge
+  id                Int          @id @default(autoincrement())
+  cuisineId         Int?         @unique // code de gestion « cuisine centrale » (null : cuisine par défaut)
+  cuisine           SiteGestion? @relation("CuisineAllotLocal", fields: [cuisineId], references: [id], onDelete: Cascade)
+  mode              String       @default("NUMERO") // NUMERO : place fixe numérotée par client ; NORMAL : place par tournée
+  longueur          Float        @default(12) // m, axe Ouest → Est
+  largeur           Float        @default(8) // m, axe Sud → Nord
+  hauteur           Float        @default(3)
+  ouvertures        Json         @default("[]") // [{ type, mur, position, largeur }]
+  etagereLongueur   Float        @default(1.8)
+  etagereProfondeur Float        @default(0.6)
+  etagereNiveaux    Int          @default(5)
+  etagereHauteur    Float        @default(2)
+  largeurAllee      Float        @default(1.2)
+  caisseLongueur    Float        @default(0.6) // largeur d'une caisse vue de face
+  couvertsParCaisse Int          @default(20)
+  controleClients   Boolean      @default(true) // option : clients à recontrôler après allotissement
+  parTournee        Boolean      @default(false) // option : chaque tournée à une place précise selon l'arrivée du chauffeur
+  seuilNc           Int          @default(3) // NC au chargement avant passage en rouge
   calculeLe         DateTime?
-  alertes           String[]  @default([])
+  alertes           String[]     @default([])
 }
 
 model AllotEtagere {
   id          Int                @id @default(autoincrement())
-  numero      Int                @unique
+  cuisineId   Int?
+  cuisine     SiteGestion?       @relation("CuisineAllotEtageres", fields: [cuisineId], references: [id], onDelete: Cascade)
+  numero      Int
   x           Float
   y           Float
   longueur    Float
@@ -1086,6 +1125,8 @@ model AllotEtagere {
   tourneeId   Int? // option par tournée : bloc réservé à cette tournée
   tournee     Tournee?           @relation(fields: [tourneeId], references: [id], onDelete: SetNull)
   places      AllotEmplacement[]
+
+  @@unique([cuisineId, numero])
 }
 
 model AllotEmplacement {

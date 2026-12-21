@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { exigerDroit } from "@/lib/auth";
 import { idsClientsVisibles } from "@/lib/contexte";
-import { lireLocal, configDe, etatAllot, clientsAllot, tourneesAllot, clientsAControler } from "@/lib/allotissement";
+import { lireLocal, cuisineAllot, configDe, etatAllot, clientsAllot, tourneesAllot, clientsAControler } from "@/lib/allotissement";
 import { OUVERTURES, degagement, libellePlace, type Cellule } from "@/lib/allotissement-calcul";
 import { recalculerTout } from "@/lib/actions-allotissement";
 import Allot3D, { type Bloc3D } from "@/components/Allot3D";
@@ -19,8 +19,8 @@ const MESSAGES: Record<string, string> = {
 export default async function Page({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string; client?: string }> }) {
   const u = await exigerDroit("allotissement");
   const sp = await searchParams;
-  const l = await lireLocal();
-  const [etat, clients, tournees, visibles, ctrl] = await Promise.all([etatAllot(), clientsAllot(l), tourneesAllot(), idsClientsVisibles(u), clientsAControler(l)]);
+  const l = await lireLocal(await cuisineAllot(u));
+  const [etat, clients, tournees, visibles, ctrl] = await Promise.all([etatAllot(l.cuisineId), clientsAllot(l), tourneesAllot(l.cuisineId), idsClientsVisibles(u), clientsAControler(l)]);
   const cfg = configDe(l);
   const tourneeDe = new Map(tournees.map((t) => [t.id, t]));
   const parId = new Map(clients.map((c) => [c.allot.id, c]));

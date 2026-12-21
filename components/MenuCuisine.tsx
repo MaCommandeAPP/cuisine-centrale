@@ -7,7 +7,8 @@ import { peut, sitesAttribues, type UtilisateurConnecte } from "@/lib/auth";
 import { libelleFonction } from "@/lib/droits";
 import { db } from "@/lib/db";
 import MenuGestion from "@/components/MenuGestion";
-import { gestionActive } from "@/lib/contexte";
+import { gestionActive, cuisineCourante } from "@/lib/contexte";
+import { parametresCuisine } from "@/lib/parametres";
 
 const LIBELLE_ROLE = { ADMIN: "Administrateur", CUISINE: "Cuisine centrale", ETABLISSEMENT: "Établissement", CHAUFFEUR: "Chauffeur", GESTION: "Code de gestion", DIRECTEUR: "Directeur" };
 
@@ -16,7 +17,7 @@ export default async function MenuCuisine({ u, profil }: { u: UtilisateurConnect
   const site = profil ? null : await gestionActive(u);
   // Un code de gestion garde son propre menu, où la cuisine centrale est intégrée
   if (site) return <MenuGestion u={u} site={site} />;
-  const param = await db.parametres.findUnique({ where: { id: 1 } });
+  const param = await parametresCuisine(await cuisineCourante(u));
   const mesCodes = u.role === "CUISINE" ? await sitesAttribues(u) : [];
   return (
     <nav className="menu" data-contexte={mesCodes.length ? `${u.nom} · Mon profil` : `${u.nom} · ${param?.nomCuisine ?? "Cuisine centrale"}`}>

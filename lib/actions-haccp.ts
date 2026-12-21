@@ -1,4 +1,5 @@
 "use server";
+import { opStock } from "./stock";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -89,7 +90,8 @@ export async function enregistrerReception(f: FormData) {
     include: { lots: true },
   });
   // Cuisine centrale : les lots acceptés entrent en stock dans le catalogue produits
-  if (ctx.cuisine) for (const l of r.lots) if (l.produitId && l.restant > 0) await db.produit.update({ where: { id: l.produitId }, data: { stock: { increment: l.restant } } });
+  // Les lots acceptés entrent en stock dans l'espace (cuisine centrale ou site)
+  for (const l of r.lots) if (l.produitId && l.restant > 0) await opStock(ctx.espace, l.produitId, l.restant);
   if (!conforme) {
     const desc = [camionKo ? `camion à ${tCamion} °C` : null, ...pointsKo.map((x) => `non conforme : ${x}`), ...motifsLots].filter(Boolean).join(" ; ");
     await ouvrirNonConformite(ctx.espace, "RECEPTION", `Réception ${fournisseur}${r.bonLivraison ? ` (BL ${r.bonLivraison})` : ""} : ${desc}`, opt(f, "commentaire"), ctx.auteur, `reception:${r.id}`);
@@ -190,13 +192,21 @@ export async function enregistrerControle(f: FormData) {
 }
 
 // ---------- Traçabilité : lots utilisés pour la production ----------
+/**
+ * Un seul stock : les lots de la cuisine centrale sont le détail du stock du catalogue produits.
+ * Chaque sortie (ou retour) d'un lot vers la production met donc aussi à jour le stock du produit.
+ */
+function mouvementStock(lot: { espace: string; produitId: number | null }, delta: number) {
+  return lot.produitId && delta ? [opStock(lot.espace, lot.produitId, delta)] : [];
+}
+
 /** Affecte automatiquement les lots en stock aux besoins de la production (DLC la plus courte d'abord). */
 export async function affecterLotsAuto(f: FormData) {
   const ctx = await contexte(f);
   if (!ctx.cuisine) retour(f, "/tracabilite");
   const dateProd = versDate(dateOu(f, "date"));
   const repas = repasDe(f);
-  const besoins = await besoinsParRecette(ajouterJours(dateProd, 1), repas);
+  const besoins = await besoinsParRecette(ajouterJours(dateProd, 1), repas, ctx.siteId);
   await libererUtilisations(ctx.espace, dateProd, repas, f.get("toutes") === "1" ? undefined : "auto");
   const manquants: string[] = [];
   for (const b of besoins) {
@@ -211,6 +221,7 @@ export async function affecterLotsAuto(f: FormData) {
       await db.$transaction([
         db.haccpUtilisation.create({ data: { lotId: l.id, date: dateProd, repas, recetteId: b.recetteId, recetteNom: b.recette, quantite: q } }),
         db.haccpLot.update({ where: { id: l.id }, data: { restant: { decrement: q } } }),
+        ...mouvementStock(l, -q),
       ]);
       reste -= q;
     }
@@ -219,10 +230,11 @@ export async function affecterLotsAuto(f: FormData) {
   retour(f, "/tracabilite", `affecte=1${manquants.length ? `&manquants=${encodeURIComponent([...new Set(manquants)].join(", "))}` : ""}`);
 }
 async function libererUtilisations(espace: string, date: Date, repas: Repas, _mode?: string) {
-  const us = await db.haccpUtilisation.findMany({ where: { date, repas, lot: { espace } } });
+  const us = await db.haccpUtilisation.findMany({ where: { date, repas, lot: { espace } }, include: { lot: true } });
   for (const u of us) {
     await db.$transaction([
       db.haccpLot.update({ where: { id: u.lotId }, data: { restant: { increment: u.quantite } } }),
+      ...mouvementStock(u.lot, u.quantite),
       db.haccpUtilisation.delete({ where: { id: u.id } }),
     ]);
   }
@@ -234,17 +246,21 @@ export async function ajouterUtilisation(f: FormData) {
   if (!lot || !quantite) retour(f, "/tracabilite", "erreur=Choisissez%20un%20lot%20et%20une%20quantit%C3%A9");
   const recetteId = ent(f, "recetteId");
   const recetteNom = recetteId ? (await db.recette.findUnique({ where: { id: recetteId } }))?.nom ?? "" : txt(f, "recetteLibre") || "Production";
+  // On ne sort pas plus que ce qui reste dans le lot (la quantité enregistrée est celle réellement sortie)
+  const q = Math.min(quantite!, lot!.restant);
   await db.$transaction([
-    db.haccpUtilisation.create({ data: { lotId: lot!.id, date: versDate(dateOu(f, "date")), repas: repasDe(f), recetteId, recetteNom, quantite: quantite! } }),
-    db.haccpLot.update({ where: { id: lot!.id }, data: { restant: { decrement: Math.min(quantite!, lot!.restant) } } }),
+    db.haccpUtilisation.create({ data: { lotId: lot!.id, date: versDate(dateOu(f, "date")), repas: repasDe(f), recetteId, recetteNom, quantite: q } }),
+    db.haccpLot.update({ where: { id: lot!.id }, data: { restant: { decrement: q } } }),
+    ...mouvementStock(lot!, -q),
   ]);
   retour(f, "/tracabilite");
 }
 export async function retirerUtilisation(f: FormData) {
   const ctx = await contexte(f);
-  const u = await db.haccpUtilisation.findFirst({ where: { id: ent(f, "id") ?? 0, lot: { espace: ctx.espace } } });
+  const u = await db.haccpUtilisation.findFirst({ where: { id: ent(f, "id") ?? 0, lot: { espace: ctx.espace } }, include: { lot: true } });
   if (u) await db.$transaction([
     db.haccpLot.update({ where: { id: u.lotId }, data: { restant: { increment: u.quantite } } }),
+    ...mouvementStock(u.lot, u.quantite),
     db.haccpUtilisation.delete({ where: { id: u.id } }),
   ]);
   retour(f, "/tracabilite");
@@ -252,7 +268,12 @@ export async function retirerUtilisation(f: FormData) {
 export async function ajusterLot(f: FormData) {
   const ctx = await contexte(f);
   const restant = nb(f, "restant");
-  if (restant !== null) await db.haccpLot.updateMany({ where: { id: ent(f, "id") ?? 0, espace: ctx.espace }, data: { restant: Math.max(0, restant) } });
+  const lot = await db.haccpLot.findFirst({ where: { id: ent(f, "id") ?? 0, espace: ctx.espace } });
+  if (lot && restant !== null) {
+    const nouveau = Math.max(0, restant);
+    // Ajustement d'un lot (perte, casse, inventaire) : le stock du produit suit
+    await db.$transaction([db.haccpLot.update({ where: { id: lot.id }, data: { restant: nouveau } }), ...mouvementStock(lot, nouveau - lot.restant)]);
+  }
   retour(f, "/receptions");
 }
 

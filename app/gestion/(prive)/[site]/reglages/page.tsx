@@ -1,11 +1,12 @@
 import { ChoixModules } from "@/components/FormCodeGestion";
 import { exigerSiteGestion, SERVICES_GESTION, TYPES_SITE, referentielsGestion } from "@/lib/gestion";
-import { enregistrerReglagesSite } from "@/lib/actions-gestion";
+import { enregistrerReglagesSite, enregistrerReglagesCuisine } from "@/lib/actions-gestion";
+import { parametresCuisine } from "@/lib/parametres";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ ok?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ ok?: string; erreur?: string }> }) {
   const { site: id } = await params;
   const { u, site } = await exigerSiteGestion(Number(id) || 0);
   const sp = await searchParams;
@@ -15,10 +16,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const directeurs = u.role === "ADMIN" ? await db.utilisateur.findMany({ where: { role: "DIRECTEUR" }, select: { id: true, nom: true, secteur: true }, orderBy: { nom: "asc" } }) : [];
   const { convives } = await referentielsGestion();
   const listeConvives = [...new Set([...site.convives, ...convives])];
+  const cc = site.accesCuisineCentrale ? await parametresCuisine(site.id) : null;
+  const propres = cc ? await db.parametres.findUnique({ where: { siteId: site.id }, select: { latitude: true, longitude: true } }) : null;
+  const modifCuisine = u.role !== "CUISINE" || u.droits.includes("production");
   return (
     <>
       <h2>Réglages du site</h2>
       {sp.ok && <div className="ok">Réglages enregistrés.</div>}
+      {sp.erreur && <div className="erreur">{sp.erreur}</div>}
       <form action={enregistrerReglagesSite} className="carte formulaire" style={{ maxWidth: 640 }}>
         <input type="hidden" name="siteId" value={site.id} />
         <label className="champ">Nom du site<input name="nom" defaultValue={site.nom} disabled={!admin} /></label>
@@ -49,6 +54,26 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </div>
         <button>Enregistrer</button>
       </form>
+      {cc && (
+        <form action={enregistrerReglagesCuisine} id="cuisine" className="carte formulaire" style={{ maxWidth: 640, marginTop: 18 }}>
+          <input type="hidden" name="siteId" value={site.id} />
+          <h3 style={{ marginTop: 0 }}>Cuisine centrale de ce code</h3>
+          <p className="muted">Propres à cette cuisine : ils figurent sur les étiquettes, les plans de production et les bons de commande fournisseurs établis depuis ce code. Ses tournées, véhicules et chauffeurs partent de son adresse. Les jours de livraison et le mode de calcul des trajets restent dans les réglages communs de l&apos;administration.</p>
+          <label className="champ">Nom de la cuisine (étiquettes)<input name="nomCuisine" defaultValue={cc.nomCuisine} disabled={!modifCuisine} /></label>
+          <label className="champ">Adresse de la cuisine<input name="adresseCuisine" defaultValue={cc.adresse ?? ""} disabled={!modifCuisine} /></label>
+          <div className="ligne">
+            <label className="champ">Latitude<input name="latitude" inputMode="decimal" defaultValue={propres?.latitude?.toString() ?? ""} placeholder="calculée depuis l'adresse" className="moyen" disabled={!modifCuisine} /></label>
+            <label className="champ">Longitude<input name="longitude" inputMode="decimal" defaultValue={propres?.longitude?.toString() ?? ""} placeholder="calculée" className="moyen" disabled={!modifCuisine} /></label>
+          </div>
+          <span className="muted">Point de départ et de retour des tournées de cette cuisine.</span>
+          <label className="champ">Téléphone<input name="telephone" defaultValue={cc.telephone ?? ""} disabled={!modifCuisine} /></label>
+          <label className="champ">Numéro d&apos;agrément sanitaire (estampille)<input name="numeroAgrement" defaultValue={cc.numeroAgrement ?? ""} placeholder="FR 69.123.001 CE" disabled={!modifCuisine} /></label>
+          <label className="champ">GLN (identifiant EDI des commandes fournisseurs)<input name="gln" defaultValue={cc.gln ?? ""} inputMode="numeric" disabled={!modifCuisine} /></label>
+          <label className="champ">Conditions de conservation<input name="conservation" defaultValue={cc.conservation} disabled={!modifCuisine} /></label>
+          <label className="champ">Mention libre en bas d&apos;étiquette<input name="mentionEtiquette" defaultValue={cc.mentionEtiquette ?? ""} disabled={!modifCuisine} /></label>
+          {modifCuisine ? <button>Enregistrer la cuisine</button> : <p className="muted">Réglages réservés au droit Production.</p>}
+        </form>
+      )}
     </>
   );
 }

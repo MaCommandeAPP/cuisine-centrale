@@ -1,5 +1,5 @@
 import { exigerDroit } from "@/lib/auth";
-import { filtreClients, filtreCommandesClients } from "@/lib/contexte";
+import { filtreCommandesClients } from "@/lib/contexte";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { changerStatut } from "@/lib/actions";
@@ -19,7 +19,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   await verrouillerCommandesEchues();
   const { date: q } = await searchParams;
   const date = versDate(q ?? versISO(ajouterJours(versDate(aujourdhuiISO()), 1)));
-  const etabs = await db.etablissement.findMany({ where: { ...(await filtreClients(u)), actif: true, services: { some: { jour: jourSemaine(date) } } }, include: { services: true, tournee: true }, orderBy: [{ tournee: { nom: "asc" } }, { ordreTournee: "asc" }, { nom: "asc" }] });
+  // Clients que livre la cuisine de travail (ou rattachés aux codes de la personne)
+  const fCmd = await filtreCommandesClients(u);
+  const etabs = await db.etablissement.findMany({ where: { ...((fCmd.etablissement as object) ?? {}), actif: true, services: { some: { jour: jourSemaine(date) } } }, include: { services: true, tournee: true }, orderBy: [{ tournee: { nom: "asc" } }, { ordreTournee: "asc" }, { nom: "asc" }] });
   const commandes = await db.commande.findMany({ where: { ...(await filtreCommandesClients(u)), date }, include: { lignes: { include: { recette: true } } } });
   return (
     <>

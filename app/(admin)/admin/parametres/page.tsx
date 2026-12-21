@@ -13,7 +13,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
   return (
     <>
       <h2>Paramètres de la cuisine</h2>
-      <p className="sous">Ces informations apparaissent sur les étiquettes et les documents imprimés.</p>
+      <p className="sous">Ces informations apparaissent sur les étiquettes et les documents imprimés. Chaque code de gestion « cuisine centrale » peut avoir sa propre identité (agrément, adresse, mentions, GLN) dans ses <em>Réglages du site</em> ; à défaut, ce sont celles-ci qui s&apos;appliquent.</p>
       {ok && <div className="ok">Paramètres enregistrés.</div>}
       <form action={enregistrerParametres} className="carte" style={{ maxWidth: 760, display: "grid", gap: 14 }}>
         <label className="champ plein">Nom de la cuisine centrale<input name="nomCuisine" defaultValue={p.nomCuisine} required /></label>

@@ -1,3 +1,5 @@
+import { stocksDe, espaceCuisine } from "@/lib/stock";
+import { cuisineCourante } from "@/lib/contexte";
 import { exigerDroit } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -5,8 +7,10 @@ import { db } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  await exigerDroit("referentiels");
+  const u = await exigerDroit("referentiels");
   const { q } = await searchParams;
+  // Stock affiché : celui de la cuisine centrale de travail
+  const stocks = await stocksDe(espaceCuisine(await cuisineCourante(u)));
   const produits = await db.produit.findMany({
     where: q ? { OR: [{ nom: { contains: q, mode: "insensitive" } }, { famille: { contains: q, mode: "insensitive" } }] } : {},
     orderBy: [{ famille: "asc" }, { nom: "asc" }], include: { fournisseur: true },
@@ -31,7 +35,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
               <td>{p.conditionnement} <span className="muted">({p.qteParCond} {p.uniteBase})</span></td>
               <td className="n">{eur.format(p.prixCond)}</td>
               <td className="n">{p.uniteBase === "pièce" ? eur.format(p.prixCond / p.qteParCond) + " /pc" : eur.format((p.prixCond / p.qteParCond) * 1000)}</td>
-              <td className="n">{p.stock.toLocaleString("fr-FR")} {p.uniteBase}</td>
+              <td className="n">{(stocks.get(p.id) ?? 0).toLocaleString("fr-FR")} {p.uniteBase}</td>
               <td>{p.allergenes.map((a) => <span key={a} className="badge rouge">{a}</span>)}</td>
               <td>{p.labels.map((a) => <span key={a} className="badge vert">{a}</span>)}</td>
             </tr>

@@ -17,7 +17,7 @@ export default async function Layout({ children, params }: { children: React.Rea
   const nc = await db.haccpNonConformite.count({ where: { espace: ctx.espace, statut: "OUVERTE" } });
   const ouverte = await gestionActive(ctx.u);
   // Gestion ouverte dont c'est le HACCP (celui de la cuisine pour un site cuisine centrale)
-  const site = ouverte && (ouverte.accesCuisineCentrale ? ctx.espace === "cuisine" : ctx.espace === String(ouverte.id)) ? ouverte : null;
+  const site = ouverte && ctx.espace === String(ouverte.id) ? ouverte : null;
   // Code de gestion : le HACCP s'affiche dans le menu de son espace
   if (site) return <div className="app gs-app"><MenuGestion u={ctx.u} site={site} /><main>{children}</main></div>;
   // HACCP de la cuisine centrale : intégré au menu de la cuisine (ou du profil), sans changer d'écran

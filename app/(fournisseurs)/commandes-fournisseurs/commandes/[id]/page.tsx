@@ -51,7 +51,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
       {sp.ok && <div className="ok">Brouillon enregistré.</div>}
       {sp.envoye && <div className="ok">{MESSAGES[sp.envoye]}</div>}
-      {sp.recu && <div className="ok">Réception enregistrée : stock{!c.siteId ? " de la cuisine" : ""} et prix du catalogue mis à jour{haccp ? ", lots créés dans le HACCP (traçabilité)" : ""}{achats ? ", facture d'achat ajoutée à la gestion du site" : ""}.</div>}
+      {sp.recu && <div className="ok">Réception enregistrée{!c.siteId ? " : stock de la cuisine et prix du catalogue mis à jour" : ""}{haccp ? ", lots créés dans le HACCP (traçabilité)" : ""}{achats ? ", facture d'achat ajoutée à la gestion du site" : ""}.</div>}
 
       <ol className="etapes-bc">
         {["Brouillon", "Envoyée", "Confirmée", "Reçue"].map((e, i) => <li key={e} className={c.statut === "ANNULEE" ? "" : i < etape ? "faite" : i === etape ? "en-cours" : ""}>{e}</li>)}
@@ -203,10 +203,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <label className="champ">N° de bon de livraison<input name="bonLivraison" defaultValue={c.bonLivraison ?? ""} /></label>
             <label className="champ">N° de facture<input name="numeroFacture" defaultValue={c.numeroFacture ?? ""} /></label>
             {haccp && <label className="champ">T °C du camion<input name="tCamion" inputMode="decimal" style={{ width: 80 }} /></label>}
-            <label className="coche"><input type="checkbox" name="majPrix" defaultChecked /> Mettre à jour les prix du catalogue</label>
+            {!c.siteId && <label className="coche"><input type="checkbox" name="majPrix" defaultChecked /> Mettre à jour les prix du catalogue</label>}
             <button>Valider la réception</button>
           </div>
-          <p className="muted" style={{ margin: 0 }}>La réception met à jour {!c.siteId ? "le stock de la cuisine et " : ""}les prix du catalogue (mercuriale){haccp ? ", crée la réception et les lots dans le HACCP (traçabilité vers la production) et une non-conformité pour chaque produit refusé" : ""}{achats ? ", et ajoute la facture d'achat de denrées dans la gestion du site" : ""}.</p>
+          <p className="muted" style={{ margin: 0 }}>La réception met à jour {!c.siteId ? "le stock de la cuisine et les prix du catalogue (mercuriale)" : "la commande (le catalogue et ses prix restent ceux de la cuisine centrale)"}{haccp ? ", crée la réception et les lots dans le HACCP (traçabilité vers la production) et une non-conformité pour chaque produit refusé" : ""}{achats ? ", et ajoute la facture d'achat de denrées dans la gestion du site" : ""}.</p>
         </form>
       )}
 

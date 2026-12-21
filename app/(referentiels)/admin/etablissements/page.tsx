@@ -11,7 +11,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
   const sp = await searchParams;
   const u = await exigerDroit("clients");
   const codes = await codesClients(u);
-  const etabs = await db.etablissement.findMany({ where: await filtreClients(u), orderBy: [{ tournee: { nom: "asc" } }, { ordreTournee: "asc" }, { nom: "asc" }], include: { tournee: true, site: true, services: true, convives: { include: { typeConvive: true } } } });
+  const etabs = await db.etablissement.findMany({ where: await filtreClients(u), orderBy: [{ tournee: { nom: "asc" } }, { ordreTournee: "asc" }, { nom: "asc" }], include: { tournee: true, site: true, cuisine: { select: { code: true, nom: true } }, services: true, convives: { include: { typeConvive: true } } } });
   // Administrateur : rattachement en masse à un code de gestion
   const admin = codes === null;
   const tousCodes = admin ? await db.siteGestion.findMany({ where: { actif: true }, orderBy: { code: "asc" }, select: { id: true, code: true, nom: true } }) : [];
@@ -44,7 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
               <tr key={e.id} style={{ opacity: e.actif ? 1 : 0.5 }}>
                 {admin && <td><input type="checkbox" name="ids" value={e.id} form="rattacher" aria-label={`Sélectionner ${e.nom}`} /></td>}
                 <td><Link href={`/admin/etablissements/${e.id}`}>{e.nom}</Link></td>
-                <td>{e.site ? e.site.code : <span className="badge">Sans code</span>}</td><td>{e.type}</td><td>{e.tournee?.nom}</td>
+                <td>{e.site ? e.site.code : <span className="badge">Sans code</span>}{e.cuisine && e.cuisine.code !== e.site?.code && <div className="muted" title="Cuisine qui livre">livré par {e.cuisine.code}</div>}</td><td>{e.type}</td><td>{e.tournee?.nom}</td>
                 <td className="muted">Midi : {midi.join(" ") || "—"}<br />Soir : {soir.join(" ") || "—"}</td>
                 <td>J-{e.joursAvance} à {e.heureLimite}</td>
                 <td>{e.convives.map((c) => <span key={c.typeConviveId} className="badge bleu">{c.typeConvive.nom}</span>)}</td>

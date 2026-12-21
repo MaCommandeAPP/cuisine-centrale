@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { idsClientsVisibles } from "./contexte";
-import { exigerRole, hacherMotDePasse, motDePasseValide, type UtilisateurConnecte, exigerDroit } from "./auth";
+import { idsClientsVisibles, filtreCuisine, cuisinePourCreation, perimetreLivraisons } from "./contexte";
+import { exigerRole, peut, hacherMotDePasse, motDePasseValide, type UtilisateurConnecte, exigerDroit } from "./auth";
 import { versDate } from "./dates";
 import { randomBytes } from "node:crypto";
 import { geocoder } from "./geo";
@@ -12,6 +12,8 @@ import { proposerTournees, COULEURS_TOURNEES } from "./assistant-tournees";
 import { estimerRetard, mesurerImpactReel, TYPES_INCIDENT } from "./incidents";
 import { solutionsTournees, appliquerSolutionTournees } from "./solutions-tournees";
 import { parametresHaccp, ouvrirNonConformite } from "./haccp";
+import { joursConsommesTournee } from "./livraisons";
+import { espaceCuisine } from "./stock";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string) => txt(f, k) || null;
@@ -27,9 +29,19 @@ function rafraichir() {
 }
 
 // ---------- Référentiels ----------
+/** Vérifie qu'un véhicule, un chauffeur ou une tournée existant appartient à une cuisine visible par la personne. */
+async function exigerDeMaCuisine(u: UtilisateurConnecte, modele: "vehicule" | "chauffeur" | "tournee", id: number, retour: string) {
+  const where = { id, ...(await filtreCuisine(u)) };
+  const ok = modele === "vehicule" ? await db.vehicule.findFirst({ where, select: { id: true } })
+    : modele === "chauffeur" ? await db.chauffeur.findFirst({ where, select: { id: true } })
+    : await db.tournee.findFirst({ where, select: { id: true } });
+  if (!ok) err(retour, "Élément d'une autre cuisine centrale.");
+}
+
 export async function enregistrerVehicule(f: FormData) {
-  await exigerDroit("livraisons");
+  const u = await exigerDroit("livraisons");
   const id = ent(f, "id");
+  if (id) await exigerDeMaCuisine(u, "vehicule", id, "/admin/vehicules");
   const m = (k: string, max: number) => { const n = dec(f, k); return n !== null && Number.isFinite(n) && n > 0 && n <= max ? n : null; };
   const data = {
     nom: txt(f, "nom"), immatriculation: txt(f, "immatriculation").toUpperCase(), type: txt(f, "type") || "Frigorifique", capacite: ent(f, "capacite"), actif: !id || f.get("actif") === "on",
@@ -40,7 +52,7 @@ export async function enregistrerVehicule(f: FormData) {
   };
   if (!data.nom || !data.immatriculation) err("/admin/vehicules", "Nom et immatriculation obligatoires.");
   try {
-    if (id) await db.vehicule.update({ where: { id }, data }); else await db.vehicule.create({ data });
+    if (id) await db.vehicule.update({ where: { id }, data }); else await db.vehicule.create({ data: { ...data, cuisineId: await cuisinePourCreation(u, ent(f, "cuisineId")) } });
   } catch (e) {
     if ((e as { code?: string }).code === "P2002") err("/admin/vehicules", "Cette immatriculation existe déjà.");
     throw e;
@@ -51,9 +63,10 @@ export async function enregistrerVehicule(f: FormData) {
 
 // Un chauffeur peut avoir un compte (rôle Chauffeur) pour son espace sur téléphone
 export async function enregistrerChauffeur(f: FormData) {
-  await exigerDroit("livraisons");
+  const u = await exigerDroit("livraisons");
   const id = ent(f, "id");
   const retour = "/admin/chauffeurs";
+  if (id) await exigerDeMaCuisine(u, "chauffeur", id, retour);
   const email = txt(f, "email").toLowerCase();
   const mdp = txt(f, "motDePasse");
   const data = { nom: txt(f, "nom"), telephone: opt(f, "telephone"), permis: opt(f, "permis"), vehiculeId: ent(f, "vehiculeId"), actif: !id || f.get("actif") === "on" };
@@ -76,7 +89,7 @@ export async function enregistrerChauffeur(f: FormData) {
       await db.session.deleteMany({ where: { utilisateurId } });
     }
     if (id) await db.chauffeur.update({ where: { id }, data: { ...data, utilisateurId: email ? utilisateurId : existant?.utilisateurId ?? null } });
-    else await db.chauffeur.create({ data: { ...data, utilisateurId } });
+    else await db.chauffeur.create({ data: { ...data, utilisateurId, cuisineId: await cuisinePourCreation(u, ent(f, "cuisineId")) } });
   } catch (e) {
     if ((e as { code?: string }).code === "P2002") err(retour, "Cette adresse e-mail est déjà utilisée par un autre compte.");
     throw e;
@@ -86,8 +99,9 @@ export async function enregistrerChauffeur(f: FormData) {
 }
 
 export async function enregistrerTournee(f: FormData) {
-  await exigerDroit("livraisons");
+  const u = await exigerDroit("livraisons");
   const id = ent(f, "id");
+  if (id) await exigerDeMaCuisine(u, "tournee", id, "/admin/tournees");
   const data = {
     nom: txt(f, "nom"), couleur: /^#[0-9a-f]{6}$/i.test(txt(f, "couleur")) ? txt(f, "couleur") : "#0f766e",
     heureDepart: heure(txt(f, "heureDepart"), "07:00"), dureeArret: ent(f, "dureeArret") ?? 10, dureeTrajet: ent(f, "dureeTrajet") ?? 15, sansPeage: f.get("sansPeage") === "on",
@@ -97,9 +111,9 @@ export async function enregistrerTournee(f: FormData) {
   let tid = id;
   try {
     if (id) await db.tournee.update({ where: { id }, data });
-    else tid = (await db.tournee.create({ data })).id;
+    else tid = (await db.tournee.create({ data: { ...data, cuisineId: await cuisinePourCreation(u, ent(f, "cuisineId")) } })).id;
   } catch (e) {
-    if ((e as { code?: string }).code === "P2002") err("/admin/tournees", "Une tournée porte déjà ce nom.");
+    if ((e as { code?: string }).code === "P2002") err("/admin/tournees", "Une tournée de cette cuisine porte déjà ce nom.");
     throw e;
   }
   revalidatePath("/admin/tournees");
@@ -177,9 +191,13 @@ export async function reinitialiserTourneeJour(f: FormData) {
 
 // ---------- Espace chauffeur ----------
 async function tourneeAutorisee(u: UtilisateurConnecte, tourneeJourId: number) {
-  const tj = await db.tourneeJour.findUnique({ where: { id: tourneeJourId }, include: { chauffeur: true, arrets: true } });
+  const tj = await db.tourneeJour.findUnique({ where: { id: tourneeJourId }, include: { chauffeur: true, arrets: true, tournee: { select: { cuisineId: true } } } });
   if (!tj) redirect("/chauffeur");
   if (u.role === "CHAUFFEUR" && tj.chauffeur?.utilisateurId !== u.id) redirect("/chauffeur");
+  // Équipe : seuls les comptes qui ont le droit Livraisons peuvent agir à la place d'un chauffeur
+  if (u.role !== "CHAUFFEUR" && !peut(u, "livraisons")) redirect("/");
+  // Équipe : seulement les tournées de sa cuisine centrale
+  if (u.role !== "CHAUFFEUR") { const f = (await perimetreLivraisons(u)).filtre; if ("cuisineId" in f && tj.tournee.cuisineId !== f.cuisineId) redirect("/"); }
   return tj;
 }
 
@@ -193,12 +211,14 @@ export async function demarrerTournee(f: FormData) {
   if (tj.statut !== "PREVUE") redirect(retour);
   await db.tourneeJour.update({ where: { id }, data: { statut: "EN_COURS", departLe: new Date(), tempDepart: t } });
   if (t !== null && !Number.isNaN(t)) {
-    const ph = await parametresHaccp("cuisine");
-    if (t > ph.tLivraisonMax) await ouvrirNonConformite("cuisine", "LIVRAISON", `Caisson à ${t} °C au départ de la tournée (seuil ${ph.tLivraisonMax} °C)`, null, u.nom, `tournee:${id}`);
+    // HACCP de la cuisine centrale d'où part la tournée
+    const espace = espaceCuisine(tj.tournee.cuisineId);
+    const ph = await parametresHaccp(espace);
+    if (t > ph.tLivraisonMax) await ouvrirNonConformite(espace, "LIVRAISON", `Caisson à ${t} °C au départ de la tournée (seuil ${ph.tLivraisonMax} °C)`, null, u.nom, `tournee:${id}`);
   }
-  // Les commandes des établissements de la tournée partent en livraison
+  // Les commandes des établissements de la tournée partent en livraison (repas consommés le lendemain, ou jusqu'à la livraison suivante)
   await db.commande.updateMany({
-    where: { date: tj.date, etablissementId: { in: tj.arrets.map((a) => a.etablissementId) }, statut: { in: ["ENVOYEE", "VERROUILLEE", "EN_PRODUCTION", "PREPAREE"] } },
+    where: { date: { in: await joursConsommesTournee(tj.date) }, etablissementId: { in: tj.arrets.map((a) => a.etablissementId) }, statut: { in: ["ENVOYEE", "VERROUILLEE", "EN_PRODUCTION", "PREPAREE"] } },
     data: { statut: "EN_LIVRAISON" },
   });
   rafraichir();
@@ -233,13 +253,14 @@ export async function validerLivraison(f: FormData) {
     data: { temperature: t, receptionnaire, reserves: opt(f, "reserves"), livreLe: arret.livreLe ?? maintenant, arriveeLe: arret.arriveeLe ?? maintenant },
   });
   // HACCP : livraison au-dessus du seuil de la liaison froide → non-conformité
-  const ph = await parametresHaccp("cuisine");
+  const espace = espaceCuisine(tj.tournee.cuisineId);
+  const ph = await parametresHaccp(espace);
   if (t! > ph.tLivraisonMax) {
     const etab = await db.etablissement.findUnique({ where: { id: arret.etablissementId } });
-    await ouvrirNonConformite("cuisine", "LIVRAISON", `Livraison à ${t} °C chez ${etab?.nom ?? "un établissement"} (seuil ${ph.tLivraisonMax} °C)`, opt(f, "reserves"), u.nom, `arret:${arret.id}`);
+    await ouvrirNonConformite(espace, "LIVRAISON", `Livraison à ${t} °C chez ${etab?.nom ?? "un établissement"} (seuil ${ph.tLivraisonMax} °C)`, opt(f, "reserves"), u.nom, `arret:${arret.id}`);
   }
   await db.commande.updateMany({
-    where: { date: tj.date, etablissementId: arret.etablissementId, statut: { in: ["ENVOYEE", "VERROUILLEE", "EN_PRODUCTION", "PREPAREE", "EN_LIVRAISON"] } },
+    where: { date: { in: await joursConsommesTournee(tj.date) }, etablissementId: arret.etablissementId, statut: { in: ["ENVOYEE", "VERROUILLEE", "EN_PRODUCTION", "PREPAREE", "EN_LIVRAISON"] } },
     data: { statut: "LIVREE" },
   });
   rafraichir();
@@ -263,10 +284,11 @@ export async function appliquerSolution(f: FormData) {
   const dateISO = txt(f, "date");
   const demande = txt(f, "retour");
   const retour = demande.startsWith("/livraisons") ? demande : `/livraisons?date=${dateISO}`;
-  // Les réorganisations touchent les tournées de tous les clients : réservées à la vue complète
-  if (await idsClientsVisibles(u)) err(retour, "Réorganisation réservée à l'administrateur de la cuisine centrale.");
+  // Les réorganisations touchent toutes les tournées d'une cuisine : réservées à qui gère toute la cuisine
+  const per = await perimetreLivraisons(u);
+  if (per.visibles) err(retour, "Réorganisation réservée à la cuisine centrale (ouvrez son code de gestion).");
   const date = versDate(dateISO);
-  const { solutions } = await solutionsTournees(date);
+  const { solutions } = await solutionsTournees(date, undefined, per.filtre);
   const s = solutions[ent(f, "index") ?? -1];
   if (!s || s.titre !== txt(f, "titre")) err(retour, "Le plan a changé entre-temps : vérifiez les nouvelles solutions proposées.");
   try { await appliquerSolutionTournees(date, s!); } catch { err(retour, "Une tournée concernée est déjà partie : solution non appliquée."); }
@@ -308,13 +330,16 @@ export async function resoudreIncident(f: FormData) {
 // ---------- Assistant de tournées ----------
 // Géolocalise la cuisine et les établissements qui ont une adresse mais pas encore de position
 export async function geolocaliserAdresses(f: FormData) {
-  await exigerDroit("livraisons");
+  const u = await exigerDroit("livraisons");
   const retour = txt(f, "retour") || "/livraisons/assistant";
-  const prm = await db.parametres.findUnique({ where: { id: 1 } });
+  // Position de la cuisine de travail (ses propres réglages s'ils existent, sinon les réglages communs)
+  const { cuisine } = await perimetreLivraisons(u);
+  const propres = cuisine ? await db.parametres.findUnique({ where: { siteId: cuisine } }) : null;
+  const prm = propres ?? await db.parametres.findUnique({ where: { id: 1 } });
   let ok = 0, echecs: string[] = [];
   if (prm?.adresse && prm.latitude === null) {
     const g = await geocoder(prm.adresse);
-    if (g) { await db.parametres.update({ where: { id: 1 }, data: { latitude: g.lat, longitude: g.lon } }); ok++; } else echecs.push("la cuisine");
+    if (g) { await db.parametres.update({ where: { id: prm.id }, data: { latitude: g.lat, longitude: g.lon } }); ok++; } else echecs.push("la cuisine");
   }
   const etabs = await db.etablissement.findMany({ where: { actif: true, adresse: { not: null }, OR: [{ latitude: null }, { longitude: null }] } });
   for (const e of etabs) {
@@ -329,7 +354,7 @@ export async function geolocaliserAdresses(f: FormData) {
 // Applique la proposition de l'assistant : au plan du jour (mode jour) ou aux tournées types (mode types)
 export async function appliquerProposition(f: FormData) {
   const u = await exigerDroit("livraisons");
-  const visibles = await idsClientsVisibles(u);
+  const { visibles, cuisine } = await perimetreLivraisons(u);
   const mode = txt(f, "mode") === "types" ? "types" : "jour";
   const dateISO = txt(f, "date");
   const date = versDate(dateISO);
@@ -338,7 +363,7 @@ export async function appliquerProposition(f: FormData) {
   const tourneeId = ent(f, "tournee");
   const retour = `/livraisons/assistant?mode=${mode}&date=${dateISO}&depart=${depart}&peage=${sansPeage ? "sans" : "avec"}${tourneeId ? `&tournee=${tourneeId}` : ""}`;
   if (mode === "types") await exigerDroit("livraisons");
-  const p = await proposerTournees(mode, date, depart, sansPeage, tourneeId, visibles);
+  const p = await proposerTournees(mode, date, depart, sansPeage, tourneeId, visibles, cuisine);
   if (!p.propositions.length) err(retour, "Aucune proposition à appliquer.");
   let couleur = p.tournees.length;
   const utilisees = new Set<number>();
@@ -346,8 +371,9 @@ export async function appliquerProposition(f: FormData) {
     for (const prop of p.propositions) {
       let tourneeId = prop.tourneeId;
       if (!tourneeId) {
-        const nom = (await tx.tournee.findUnique({ where: { nom: prop.nom } })) ? `${prop.nom} (${randomBytes(2).toString("hex")})` : prop.nom;
-        tourneeId = (await tx.tournee.create({ data: { nom, couleur: COULEURS_TOURNEES[couleur++ % COULEURS_TOURNEES.length], heureDepart: depart, sansPeage } })).id;
+        const cuisineId = cuisine ?? null;
+        const nom = (await tx.tournee.findFirst({ where: { nom: prop.nom, cuisineId } })) ? `${prop.nom} (${randomBytes(2).toString("hex")})` : prop.nom;
+        tourneeId = (await tx.tournee.create({ data: { nom, cuisineId, couleur: COULEURS_TOURNEES[couleur++ % COULEURS_TOURNEES.length], heureDepart: depart, sansPeage } })).id;
       } else await tx.tournee.update({ where: { id: tourneeId }, data: { sansPeage } });
       utilisees.add(tourneeId);
       const ids = prop.etapes.map((e) => e.etablissementId);

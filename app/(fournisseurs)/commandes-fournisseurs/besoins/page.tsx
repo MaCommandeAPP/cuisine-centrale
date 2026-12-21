@@ -10,12 +10,12 @@ const qte = (n: number, u: string) => u === "g" || u === "ml" ? `${(n / 1000).to
 
 // Besoins de la cuisine centrale → propositions de commande par fournisseur
 export default async function Page({ searchParams }: { searchParams: Promise<{ debut?: string; jours?: string }> }) {
-  const { cuisine } = await contexteCommandes();
+  const { cuisine, cuisineId } = await contexteCommandes();
   if (!cuisine) redirect("/commandes-fournisseurs");
   const sp = await searchParams;
   const debut = sp.debut ?? versISO(ajouterJours(versDate(aujourdhuiISO()), 2));
   const jours = Math.min(14, Math.max(1, Number(sp.jours) || 3));
-  const props = await propositionsCommande(debut, jours);
+  const props = await propositionsCommande(debut, jours, cuisineId);
   const total = props.reduce((s, p) => s + p.total, 0);
   return (
     <>

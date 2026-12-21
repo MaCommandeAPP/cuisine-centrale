@@ -67,8 +67,14 @@ export async function utilisateurConnecte(): Promise<UtilisateurConnecte | null>
  */
 async function droitsAvecCodes(id: number, droits: string[]) {
   // Des droits cuisine cochés limitent l'accès à ces seules parties (ex. chargé de clientèle : clients et production)
-  if (aDroitCuisine(droits)) return droits;
   const sites = await db.siteGestion.findMany({ where: { actif: true, equipe: { some: { id } } }, select: { accesCuisineCentrale: true, modules: true } });
+  if (aDroitCuisine(droits)) {
+    // Le droit HACCP coché vise le HACCP de la cuisine centrale. Un compte dont aucun code n'est « cuisine centrale »
+    // (ex. chef gérant d'un site) n'a que le HACCP de ses sites, pas celui de la cuisine.
+    if (droits.includes("haccp") && sites.length && !sites.some((s) => s.accesCuisineCentrale))
+      return [...droits.filter((d) => d !== "haccp"), ...(sites.some((s) => s.modules.includes("haccp")) ? ["haccp_site"] : [])];
+    return droits;
+  }
   const r = new Set(droits);
   for (const s of sites) {
     if (s.accesCuisineCentrale) { for (const d of ["production", "livraisons", "clients", "referentiels", "fournisseurs"]) r.add(d); if (s.modules.includes("haccp")) r.add("haccp"); if (s.modules.includes("allotissement")) r.add("allotissement"); }

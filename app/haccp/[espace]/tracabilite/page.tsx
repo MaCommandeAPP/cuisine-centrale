@@ -20,14 +20,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const dateProd = versDate(jour);
   const conso = ctx.cuisine ? ajouterJours(dateProd, 1) : dateProd;
   const [besoins, utilisations, lotsDispo, recettesJour, recettes] = await Promise.all([
-    ctx.cuisine ? besoinsParRecette(conso, repas) : Promise.resolve([]),
+    ctx.cuisine ? besoinsParRecette(conso, repas, ctx.siteId) : Promise.resolve([]),
     db.haccpUtilisation.findMany({ where: { date: dateProd, repas, lot: { espace: ctx.espace } }, include: { lot: true }, orderBy: { id: "asc" } }),
     db.haccpLot.findMany({ where: { espace: ctx.espace, restant: { gt: 0 } }, orderBy: [{ produitNom: "asc" }, { dlc: { sort: "asc", nulls: "last" } }] }),
     recettesDuJour(ctx, jour),
     db.recette.findMany({ where: { actif: true }, orderBy: { nom: "asc" }, select: { id: true, nom: true } }),
   ]);
-  const trace = sp.lot ? await tracerLot(ctx.espace, sp.lot) : null;
-  const etabs = ctx.cuisine ? await db.etablissement.findMany({ where: { actif: true }, orderBy: { nom: "asc" }, select: { id: true, nom: true } }) : [];
+  const trace = sp.lot ? await tracerLot(ctx.espace, sp.lot, ctx.cuisine) : null;
+  const etabs = ctx.cuisine ? await db.etablissement.findMany({ where: { actif: true, ...(ctx.siteId ? { cuisineId: ctx.siteId } : {}) }, orderBy: { nom: "asc" }, select: { id: true, nom: true } }) : [];
   // Traçabilité ascendante : établissement → plats commandés → lots utilisés
   let ascendante: { plat: string; portions: number; lots: { produit: string; lot: string; dlc: Date | null; fournisseur: string | null }[] }[] | null = null;
   if (ctx.cuisine && sp.etab && sp.conso) {
@@ -35,7 +35,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const commande = await db.commande.findFirst({ where: { etablissementId: Number(sp.etab), date: dConso, repas: sp.repas === "SOIR" ? "SOIR" : "MIDI" }, include: { lignes: { include: { recette: { include: { liees: true } } } } } });
     const parPlat = new Map<number, { plat: string; portions: number; ids: number[] }>();
     for (const l of commande?.lignes ?? []) { const v = parPlat.get(l.recetteId) ?? { plat: l.recette.nom, portions: 0, ids: [l.recetteId, ...l.recette.liees.map((x) => x.enfantId)] }; v.portions += l.quantite; parPlat.set(l.recetteId, v); }
-    const us = await db.haccpUtilisation.findMany({ where: { date: ajouterJours(dConso, -1), repas: sp.repas === "SOIR" ? "SOIR" : "MIDI", lot: { espace: "cuisine" } }, include: { lot: { include: { reception: true } } } });
+    const us = await db.haccpUtilisation.findMany({ where: { date: ajouterJours(dConso, -1), repas: sp.repas === "SOIR" ? "SOIR" : "MIDI", lot: { espace: ctx.espace } }, include: { lot: { include: { reception: true } } } });
     ascendante = [...parPlat.values()].map((v) => ({
       plat: v.plat, portions: v.portions,
       lots: [...new Map(us.filter((u) => u.recetteId !== null && v.ids.includes(u.recetteId)).map((u) => [u.lotId, { produit: u.lot.produitNom, lot: u.lot.numeroLot, dlc: u.lot.dlc, fournisseur: u.lot.reception?.fournisseur ?? null }])).values()],

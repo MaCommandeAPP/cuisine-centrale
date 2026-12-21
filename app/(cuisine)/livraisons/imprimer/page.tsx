@@ -1,6 +1,6 @@
 import { exigerDroit } from "@/lib/auth";
-import { idsClientsVisibles } from "@/lib/contexte";
-import { planLivraisons, lignesBonLivraison, TEMPERATURE_MAX } from "@/lib/livraisons";
+import { idsClientsVisibles, perimetreLivraisons } from "@/lib/contexte";
+import { planLivraisons, lignesBonLivraison, TEMPERATURE_MAX, depotCuisine } from "@/lib/livraisons";
 import { lireParametres } from "@/lib/parametres";
 import { versDate, aujourdhuiISO, formatDate, dateDansPhrase } from "@/lib/dates";
 import BoutonImprimer from "@/components/BoutonImprimer";
@@ -15,7 +15,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   const sp = await searchParams;
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : aujourdhuiISO();
   const date = versDate(dateISO);
-  const [plan, prm] = await Promise.all([planLivraisons(date, await idsClientsVisibles(u)), lireParametres()]);
+  const per = await perimetreLivraisons(u);
+  const [plan, { prm }] = await Promise.all([planLivraisons(date, per.visibles, per.filtre), depotCuisine(per.cuisine)]);
   const tournees = plan.tournees.filter((t) => t.arrets.length && (!sp.tournee || t.id === Number(sp.tournee)));
   const avecBons = sp.bons !== "0";
   const bons = new Map<number, Awaited<ReturnType<typeof lignesBonLivraison>>>();

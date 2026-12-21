@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 import { db } from "./db";
 import { exigerRole, exigerAccesEtablissement, exigerDroit } from "./auth";
 import { nouveauJeton } from "./acces";
-import { codesClients, exigerClient, filtreCommandesClients } from "./contexte";
+import { codesClients, exigerClient, filtreCommandesClients, cuisineCourante } from "./contexte";
+import { fixerStock, espaceCuisine } from "./stock";
 import { geocoder } from "./geo";
 import { versDate, heureLimiteCommande } from "./dates";
 import { exigerCarte, droitsMenus, carteIdEtablissement } from "./menus";
@@ -59,12 +60,12 @@ export async function enregistrerFournisseur(f: FormData) {
 
 // ---------- Produits ----------
 export async function enregistrerProduit(f: FormData) {
-  await exigerDroit("referentiels");
+  const u = await exigerDroit("referentiels");
   const id = num(f, "id");
   const data = {
     nom: txt(f, "nom"), famille: opt(f, "famille"), fournisseurId: num(f, "fournisseurId") || null,
     uniteBase: txt(f, "uniteBase") || "g", conditionnement: opt(f, "conditionnement"),
-    qteParCond: num(f, "qteParCond", 1000), prixCond: num(f, "prixCond"), stock: num(f, "stock"),
+    qteParCond: num(f, "qteParCond", 1000), prixCond: num(f, "prixCond"),
     origine: opt(f, "origine"), allergenes: liste(f, "allergenes"), labels: liste(f, "labels"),
     actif: f.get("actif") === "on" || !id,
     reference: opt(f, "reference"), ean: opt(f, "ean"), tauxTva: f.has("tauxTva") ? num(f, "tauxTva", 5.5) : undefined, stockMini: num(f, "stockMini"),
@@ -74,6 +75,8 @@ export async function enregistrerProduit(f: FormData) {
   const avant = id ? await db.produit.findUnique({ where: { id } }) : null;
   const pr = id ? await db.produit.update({ where: { id }, data }) : await db.produit.create({ data });
   if (!avant || avant.prixCond !== pr.prixCond) await db.prixProduit.create({ data: { produitId: pr.id, prixCond: pr.prixCond, source: "CATALOGUE" } });
+  // Stock saisi sur la fiche : celui de la cuisine centrale de travail
+  if (f.has("stock")) await fixerStock(espaceCuisine(await cuisineCourante(u)), pr.id, num(f, "stock"));
   revalidatePath("/admin/produits");
   redirect("/admin/produits");
 }
@@ -139,6 +142,10 @@ export async function enregistrerGrammages(f: FormData) {
 }
 
 // ---------- Établissements ----------
+async function cuisineValide(id: number | null) {
+  if (!id) return null;
+  return (await db.siteGestion.findFirst({ where: { id, accesCuisineCentrale: true }, select: { id: true } }))?.id ?? null;
+}
 const hhmm = (f: FormData, k: string) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(txt(f, k)) ? txt(f, k) : null);
 
 export async function enregistrerEtablissement(f: FormData) {
@@ -158,6 +165,8 @@ export async function enregistrerEtablissement(f: FormData) {
     fermeDebut: hhmm(f, "fermeDebut") && hhmm(f, "fermeFin") ? hhmm(f, "fermeDebut") : null, fermeFin: hhmm(f, "fermeDebut") && hhmm(f, "fermeFin") ? hhmm(f, "fermeFin") : null, dureeArret: Math.min(120, Math.max(1, num(f, "dureeArret", 10) || 10)),
     latitude: coord(f, "latitude", 90), longitude: coord(f, "longitude", 180), carteId: num(f, "carteId") || null,
     siteId,
+    // Cuisine centrale qui livre : un code de gestion « cuisine centrale » actif
+    cuisineId: await cuisineValide(num(f, "cuisineId") || null),
   };
   // Position GPS : saisie à la main, sinon calculée depuis l'adresse (nouvelle adresse ou position inconnue)
   const ancien = id ? await db.etablissement.findUnique({ where: { id }, select: { adresse: true, latitude: true, longitude: true } }) : null;
@@ -349,7 +358,7 @@ export async function enregistrerPlan(f: FormData) {
   const date = versDate(dateISO);
   const repas = txt(f, "repas") as Repas;
   const codes = await codesClients(u);
-  const p = await instantaneProduction(date, repas, await filtreCommandesClients(u));
+  const p = await instantaneProduction(date, repas, await filtreCommandesClients(u), await cuisineCourante(u));
   const der = await db.planProduction.aggregate({ where: { date, repas }, _max: { version: true } });
   const plan = await db.planProduction.create({
     data: {

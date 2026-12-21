@@ -1,3 +1,4 @@
+import { stocksDe } from "@/lib/stock";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { contexteCommandes, euros } from "@/lib/commandes-fournisseurs";
@@ -9,7 +10,8 @@ const sansAccent = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{D
 
 // Mercuriale : prix du catalogue, évolution (catalogue et réceptions) et dernier achat de chaque produit
 export default async function Page() {
-  await contexteCommandes();
+  const { espace } = await contexteCommandes();
+  const stocks = await stocksDe(espace);
   const produits = await db.produit.findMany({
     where: { actif: true }, orderBy: [{ fournisseur: { nom: "asc" } }, { nom: "asc" }],
     include: { fournisseur: true, historiquePrix: { orderBy: { le: "desc" }, take: 2 }, lignesCommande: { where: { commande: { statut: { in: ["RECUE", "PARTIELLE"] } } }, orderBy: { id: "desc" }, take: 1, include: { commande: true } } },
@@ -42,7 +44,7 @@ export default async function Page() {
                   <td style={{ textAlign: "right" }}>{euros(p.prixCond)}</td>
                   <td style={{ textAlign: "right" }}>{v === null || Math.abs(v) < 0.05 ? "—" : <span className={`badge ${v > 0 ? "rouge" : "vert"}`}>{v > 0 ? "+" : ""}{v.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %</span>}</td>
                   <td>{dernier ? <Link href={`/commandes-fournisseurs/commandes/${dernier.commandeId}`}>{dernier.commande.numero}</Link> : "—"}{dernier?.commande.recueLe ? ` · ${formatDate(dernier.commande.recueLe).toLowerCase()}` : ""}</td>
-                  <td style={{ textAlign: "right" }} className={p.stockMini > 0 && p.stock < p.stockMini ? "texte-rouge" : ""}>{p.uniteBase === "piece" || p.uniteBase === "pièce" ? p.stock : `${(p.stock / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${p.uniteBase === "ml" ? "L" : "kg"}`}</td>
+                  <td style={{ textAlign: "right" }} className={p.stockMini > 0 && (stocks.get(p.id) ?? 0) < p.stockMini ? "texte-rouge" : ""}>{p.uniteBase === "piece" || p.uniteBase === "pièce" ? (stocks.get(p.id) ?? 0) : `${((stocks.get(p.id) ?? 0) / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${p.uniteBase === "ml" ? "L" : "kg"}`}</td>
                 </tr>
               );
             })}

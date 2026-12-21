@@ -45,7 +45,7 @@ export default function PlanProduction({ p }: { p: Instantane }) {
   ));
   const etiquettes = (
     <>
-      {!c?.agrement && <div className="alerte no-print">Aucun numéro d'agrément renseigné : ajoutez-le dans Administration &gt; Paramètres.</div>}
+      {!c?.agrement && <div className="alerte no-print">Aucun numéro d'agrément renseigné : ajoutez-le dans les Réglages du site du code cuisine centrale (ou dans Administration &gt; Paramètres).</div>}
       <div className="planche-etiquettes">
         {p.etiquettes.map((e, i) => (
           <div key={i} className="etiquette">

@@ -9,7 +9,7 @@
 import { db } from "./db";
 import { matriceTrajets, type Matrice, type Point } from "./geo";
 import { evaluer, optimiserOrdre, type ClientTournee, type Evaluation } from "./optimisation";
-import { planLivraisons, heureAjoutee, dureeLisible } from "./livraisons";
+import { planLivraisons, heureAjoutee, dureeLisible, depotCuisine, type FiltreCuisine } from "./livraisons";
 
 type Plan = Awaited<ReturnType<typeof planLivraisons>>;
 export type Solution = {
@@ -25,9 +25,10 @@ export type Solution = {
 
 const minutesDe = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
 
-export async function solutionsTournees(date: Date, plan?: Plan) {
-  plan ??= await planLivraisons(date);
-  const prm = await db.parametres.findUnique({ where: { id: 1 } });
+export async function solutionsTournees(date: Date, plan?: Plan, filtre: FiltreCuisine = {}) {
+  plan ??= await planLivraisons(date, null, filtre);
+  // Départ des tournées : la cuisine centrale du périmètre (sans cuisine précisée : celle des tournées du plan)
+  const { prm } = await depotCuisine("cuisineId" in filtre ? filtre.cuisineId : plan.tournees[0]?.tournee.cuisineId);
   // Tournées en difficulté que l'assistant ne peut pas réorganiser, avec la raison
   const bloquees: string[] = [];
   for (const t of plan.tournees) {
@@ -162,7 +163,7 @@ export async function solutionsTournees(date: Date, plan?: Plan) {
   // Camion trop petit : un véhicule libre ce jour-là et assez grand
   const ppc = prm.portionsParConteneur ?? 50;
   const occupes = new Set(plan.tournees.filter((x) => x.arrets.length && x.vehiculeId).map((x) => x.vehiculeId!));
-  const flotte = await db.vehicule.findMany({ where: { actif: true, capacite: { not: null } }, orderBy: { capacite: "asc" } });
+  const flotte = await db.vehicule.findMany({ where: { actif: true, capacite: { not: null }, ...filtre }, orderBy: { capacite: "asc" } });
   for (const t of enDifficulte) {
     const e = evals.get(t.id)!.ev(seqDe(t));
     if (!t.capacitePortions || e.charge <= t.capacitePortions) continue;

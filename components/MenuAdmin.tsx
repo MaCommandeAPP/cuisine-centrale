@@ -1,4 +1,5 @@
 import Link from "next/link";
+import LogoSociete from "@/components/LogoSociete";
 import MemoEspace from "./MemoEspace";
 import OublierGestion from "./OublierGestion";
 import LienMenu from "@/components/LienMenu";
@@ -16,7 +17,7 @@ export default function MenuAdmin({ u }: { u: UtilisateurConnecte }) {
     <nav className="menu menu-admin" data-contexte={`${u.nom} · Administration`}>
       <MemoEspace espace="admin" />
       <OublierGestion />
-      <div className="marque"><div className="logo logo-admin">A</div><div><strong>Administration</strong></div></div>
+      <div className="marque"><LogoSociete repli="A" className="logo logo-admin" /><div><strong>Administration</strong></div></div>
       <LienMenu href="/admin" icone="accueil" exact>Tableau de bord</LienMenu>
       {v("cuisine") && <GroupeMenu id="a-clients" titre="Clients" ouvertParDefaut chemins={["/admin/etablissements"]}>
         <LienMenu href="/admin/etablissements" icone="etablissements">Établissements</LienMenu>

@@ -1,4 +1,5 @@
 import { lireParametres } from "@/lib/parametres";
+import LogoSociete from "@/components/LogoSociete";
 
 // Mise en page des écrans d'accès client (lien dédié), distincte de la connexion cuisine
 export default async function PageAcces({ titre, sousTitre, children }: { titre: string; sousTitre?: string; children: React.ReactNode }) {
@@ -6,7 +7,7 @@ export default async function PageAcces({ titre, sousTitre, children }: { titre:
   return (
     <div className="acces">
       <div className="acces-carte">
-        <div className="acces-marque"><div className="logo">CC</div><span>{p.nomCuisine}</span></div>
+        <div className="acces-marque"><LogoSociete repli="CC" /><span>{p.nomCuisine}</span></div>
         <h1>{titre}</h1>
         {sousTitre && <p className="acces-sous">{sousTitre}</p>}
         {children}

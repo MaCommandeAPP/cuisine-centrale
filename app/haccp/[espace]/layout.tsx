@@ -1,4 +1,5 @@
 import { exigerModuleVendu } from "@/lib/modules-vendus";
+import LogoSociete from "@/components/LogoSociete";
 import Link from "next/link";
 import LienMenu from "@/components/LienMenu";
 import { exigerEspaceHaccp } from "@/lib/haccp";
@@ -27,7 +28,7 @@ export default async function Layout({ children, params }: { children: React.Rea
   return (
     <div className="app">
       <nav className="menu menu-haccp" data-contexte={`${ctx.u.nom} · HACCP ${ctx.nom}`}>
-        <div className="marque"><div className="logo logo-haccp">H</div><div><strong>HACCP</strong><span>{ctx.nom}</span></div></div>
+        <div className="marque"><LogoSociete repli="H" className="logo logo-haccp" /><div><strong>HACCP</strong><span>{ctx.nom}</span></div></div>
         <a href="/profil" className="retour-admin">⌂ Mon profil</a>
         {ctx.cuisine && <Link href="/" className="retour-admin">← Cuisine centrale</Link>}
         {!ctx.cuisine && <Link href={`/gestion/${ctx.siteId}`} className="retour-admin">← Gestion du site</Link>}

@@ -469,6 +469,9 @@ model Parametres {
   mailFrom             String? // expéditeur des e-mails, ex. Cuisine Dupont <commandes@dupont.fr>
   cleIa                String? // clé de l'API Claude de la société (fiches recettes et allotissement par IA)
   premiersPasLe        DateTime? // assistant de premier paramétrage terminé
+  logo                 Bytes? // logo de la société (PNG, JPEG ou WebP)
+  logoType             String?
+  logoMajLe            DateTime?
 }
 
 // Adresses e-mail autorisées à utiliser le lien d'accès d'un établissement (une adresse peut avoir plusieurs sites)

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import LogoSociete from "@/components/LogoSociete";
 import LienMenu from "@/components/LienMenu";
 import OublierGestion from "@/components/OublierGestion";
 import GroupeMenu from "@/components/GroupeMenu";
@@ -17,7 +18,7 @@ export default async function MenuDirection({ u }: { u: UtilisateurConnecte }) {
   return (
     <nav className="menu menu-direction" data-contexte={`${u.nom} · Direction`}>
       <OublierGestion />
-      <div className="marque"><div className="logo logo-direction">D</div><div><strong>Direction</strong><span>{moi?.secteur ?? "Mon secteur"}</span></div></div>
+      <div className="marque"><LogoSociete repli="D" className="logo logo-direction" /><div><strong>Direction</strong><span>{moi?.secteur ?? "Mon secteur"}</span></div></div>
       <LienMenu href="/direction" icone="analyse" exact>Tableau de bord du secteur</LienMenu>
       <LienMenu href="/gestion/donnees" icone="budget">Données de mes gestions</LienMenu>
       <GroupeMenu id="d-codes" titre="Codes de gestion" ouvertParDefaut chemins={["/direction/codes", "/direction/envois"]}>

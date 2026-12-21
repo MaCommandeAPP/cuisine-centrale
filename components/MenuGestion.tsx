@@ -1,4 +1,5 @@
 import { estVendu, droitVendu } from "@/lib/modules-vendus";
+import LogoSociete from "@/components/LogoSociete";
 import Link from "next/link";
 import LienMenu from "@/components/LienMenu";
 import GroupeMenu from "@/components/GroupeMenu";
@@ -35,6 +36,7 @@ export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte;
   return (
     <nav className="menu gs-menu" data-contexte={`${site.code} · ${site.nom}`}>
       <div className="gs-code-bloc">
+        <LogoSociete className="gs-logo-societe" />
         <span className="gs-code-titre">Code de gestion</span>
         <strong className="gs-code">{site.code}</strong>
         <span className="gs-code-nom">{site.nom}</span>

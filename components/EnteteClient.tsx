@@ -1,4 +1,5 @@
 import Link from "next/link";
+import LogoSociete from "@/components/LogoSociete";
 import { deconnexion } from "@/lib/actions-auth";
 import type { UtilisateurConnecte } from "@/lib/auth";
 
@@ -10,7 +11,7 @@ export default function EnteteClient({ u, sites, actif, cuisine, onglet }: { u: 
   return (
     <header className="ec-entete no-print">
       <div className="ec-barre">
-        <Link href="/client" className="ec-marque"><div className="logo">CC</div><div><strong>{cuisine}</strong><span>Espace commandes</span></div></Link>
+        <Link href="/client" className="ec-marque"><LogoSociete repli="CC" /><div><strong>{cuisine}</strong><span>Espace commandes</span></div></Link>
         {actif && (
           sites.length > 1 ? (
             <details className="ec-sites">

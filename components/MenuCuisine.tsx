@@ -1,4 +1,5 @@
 import Link from "next/link";
+import LogoSociete from "@/components/LogoSociete";
 import MemoEspace from "./MemoEspace";
 import LienMenu from "@/components/LienMenu";
 import GroupeMenu from "@/components/GroupeMenu";
@@ -24,7 +25,7 @@ export default async function MenuCuisine({ u, profil }: { u: UtilisateurConnect
       <MemoEspace espace="cuisine" />
       {mesCodes.length > 0
         ? <div className="marque"><div className="logo">{u.nom.split(/\s+/).map((m) => m[0]).join("").slice(0, 2).toUpperCase()}</div><div><strong>Mon profil</strong><span>{u.nom} · {libelleFonction(u.fonction) ?? LIBELLE_ROLE[u.role]}</span></div></div>
-        : <div className="marque"><div className="logo">CC</div><div><strong>{param?.nomCuisine ?? "Cuisine centrale"}</strong><span>{u.nom} · {libelleFonction(u.fonction) ?? LIBELLE_ROLE[u.role]}</span></div></div>}
+        : <div className="marque"><LogoSociete repli="CC" /><div><strong>{param?.nomCuisine ?? "Cuisine centrale"}</strong><span>{u.nom} · {libelleFonction(u.fonction) ?? LIBELLE_ROLE[u.role]}</span></div></div>}
       {u.role === "ADMIN" && <a href="/profil" className="retour-admin">← Administration</a>}
       {u.role === "DIRECTEUR" && <Link href="/direction" className="retour-admin">← Direction</Link>}
       {mesCodes.length > 0 && <LienMenu href="/gestion" icone="analyse" exact>Mon profil · synthèse</LienMenu>}

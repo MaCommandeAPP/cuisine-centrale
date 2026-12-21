@@ -1,4 +1,5 @@
 import { exigerRole, sitesAttribues } from "@/lib/auth";
+import LogoSociete from "@/components/LogoSociete";
 import { db } from "@/lib/db";
 import { ouvrirGestion } from "@/lib/actions-gestion";
 
@@ -13,7 +14,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   return (
     <div className="page-connexion">
       <div className="visuel">
-        <div className="marque" style={{ padding: 0 }}><div className="logo" style={{ background: "#2563d9" }}>€</div><strong style={{ color: "#fff" }}>Ouverture d&apos;une gestion</strong></div>
+        <div className="marque" style={{ padding: 0 }}><LogoSociete repli="€" /><strong style={{ color: "#fff" }}>Ouverture d&apos;une gestion</strong></div>
         <div>
           <h1>{site ? site.nom : "Choisissez la gestion à ouvrir"}</h1>
           <p>Une fois la gestion ouverte, tous les modules (effectifs, achats, HACCP, commandes fournisseurs, cuisine centrale…) concernent uniquement ce code de gestion. Revenez à votre profil à tout moment avec « Mon profil », en haut de l&apos;écran.</p>

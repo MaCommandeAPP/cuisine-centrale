@@ -1,4 +1,5 @@
 import { exigerDroit } from "@/lib/auth";
+import { adresseLogo } from "@/lib/logo";
 import { idsClientsVisibles, perimetreLivraisons } from "@/lib/contexte";
 import { planLivraisons, lignesBonLivraison, TEMPERATURE_MAX, depotCuisine } from "@/lib/livraisons";
 import { lireParametres } from "@/lib/parametres";
@@ -16,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : aujourdhuiISO();
   const date = versDate(dateISO);
   const per = await perimetreLivraisons(u);
-  const [plan, { prm }] = await Promise.all([planLivraisons(date, per.visibles, per.filtre), depotCuisine(per.cuisine)]);
+  const [plan, { prm }, logo] = await Promise.all([planLivraisons(date, per.visibles, per.filtre), depotCuisine(per.cuisine), adresseLogo()]);
   const tournees = plan.tournees.filter((t) => t.arrets.length && (!sp.tournee || t.id === Number(sp.tournee)));
   const avecBons = sp.bons !== "0";
   const bons = new Map<number, Awaited<ReturnType<typeof lignesBonLivraison>>>();
@@ -69,6 +70,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
               <section key={a.id} className="bon-livraison">
                 <header className="bl-tete">
                   <div>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {logo && <img src={logo} alt="" className="facture-logo" />}
                     <div className="fr-cuisine">{prm.nomCuisine}</div>
                     <div className="muted">{prm.adresse}{prm.telephone && ` · ${prm.telephone}`}</div>
                     {prm.numeroAgrement && <div className="muted">Agrément sanitaire {prm.numeroAgrement}</div>}

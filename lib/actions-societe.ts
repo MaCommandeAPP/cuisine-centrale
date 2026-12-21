@@ -1,6 +1,7 @@
 "use server";
 // Réglages de la société (e-mails, IA) et assistant de premier paramétrage (Administration)
 import { redirect } from "next/navigation";
+import { lireFichierLogo } from "./logo";
 import { revalidatePath } from "next/cache";
 import { db } from "./db";
 import { exigerRole } from "./auth";
@@ -27,9 +28,14 @@ export async function enregistrerReglagesSociete(f: FormData) {
 export async function enregistrerEntreprise(f: FormData) {
   await exigerRole("ADMIN");
   await lireParametres();
+  const logo = await lireFichierLogo(f);
+  if (typeof logo === "string") redirect(`/admin/parametres?erreur=${encodeURIComponent(logo)}`);
+  const changementLogo = f.get("retirerLogo") === "on"
+    ? { logo: null, logoType: null, logoMajLe: null }
+    : logo ? { ...logo, logoMajLe: new Date() } : {};
   await db.parametres.update({
     where: { id: 1 },
-    data: { nomSociete: opt(f, "nomSociete"), adresse: opt(f, "adresse"), telephone: opt(f, "telephone"), adressePublique: opt(f, "adressePublique") },
+    data: { nomSociete: opt(f, "nomSociete"), adresse: opt(f, "adresse"), telephone: opt(f, "telephone"), adressePublique: opt(f, "adressePublique"), ...changementLogo },
   });
   redirect("/admin/parametres?ok=1");
 }

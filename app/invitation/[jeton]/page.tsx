@@ -1,4 +1,5 @@
 import Link from "next/link";
+import LogoSociete from "@/components/LogoSociete";
 import { activerInvitation } from "@/lib/actions-auth";
 import { invitationValide } from "@/lib/invitations";
 import { libelleFonction } from "@/lib/droits";
@@ -14,7 +15,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <div className="page-connexion">
       <div className="visuel">
-        <div className="marque" style={{ padding: 0 }}><div className="logo" style={{ background: "#2563d9" }}>CC</div><strong style={{ color: "#fff" }}>Cuisine centrale</strong></div>
+        <div className="marque" style={{ padding: 0 }}><LogoSociete repli="CC" /><strong style={{ color: "#fff" }}>Cuisine centrale</strong></div>
         <div>
           <h1>Bienvenue dans l&apos;équipe.</h1>
           <p>Votre compte a été préparé par l&apos;administrateur. Choisissez votre mot de passe : vous entrerez directement dans votre espace.</p>

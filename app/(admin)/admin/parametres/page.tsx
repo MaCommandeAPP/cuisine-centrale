@@ -5,6 +5,7 @@ import Link from "next/link";
 import { enregistrerReglagesSociete, enregistrerEntreprise } from "@/lib/actions-societe";
 import { reglagesEmail, masquer } from "@/lib/reglages-societe";
 import { multiSocietes } from "@/lib/hote";
+import { adresseLogo } from "@/lib/logo";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
   await exigerRole("ADMIN");
   const { ok, erreur } = await searchParams;
   const p = await lireParametres();
-  const [ia, email] = await Promise.all([iaConfiguree(), reglagesEmail()]);
+  const [ia, email, logo] = await Promise.all([iaConfiguree(), reglagesEmail(), adresseLogo()]);
   const multi = multiSocietes();
   return (
     <>
@@ -25,6 +26,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
         <label className="champ plein">Adresse<input name="adresse" defaultValue={p.adresse ?? ""} /></label>
         <label className="champ plein">Téléphone<input name="telephone" defaultValue={p.telephone ?? ""} /></label>
         <label className="champ plein">Adresse de l&apos;application pour les téléphones<input name="adressePublique" defaultValue={p.adressePublique ?? ""} placeholder="ex. https://cuisine.mondomaine.fr (QR codes des chauffeurs)" /></label>
+        <div className="formulaire-logo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {logo && <img src={logo} alt="Logo actuel" />}
+          <label className="champ plein">{logo ? "Changer le logo" : "Logo"} (PNG, JPEG ou WebP, 1 Mo maximum)<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+        </div>
+        {logo && <label className="coche"><input type="checkbox" name="retirerLogo" /> Retirer le logo</label>}
         <div><button>Enregistrer</button></div>
       </form>
       <p className="muted" style={{ maxWidth: 760 }}>Le nom, l&apos;agrément, les étiquettes et les livraisons de chaque cuisine centrale se règlent dans la gestion de cette cuisine (<Link href="/admin/gestion">Codes de gestion</Link> › Réglages du site).</p>

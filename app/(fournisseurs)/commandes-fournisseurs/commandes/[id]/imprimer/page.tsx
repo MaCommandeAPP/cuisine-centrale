@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { contexteCommandes, totalLignes, euros } from "@/lib/commandes-fournisseurs";
 import { formatDate, formatDateHeure } from "@/lib/dates";
 import BoutonImprimer from "@/components/BoutonImprimer";
+import { adresseLogo } from "@/lib/logo";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const c = await db.commandeFournisseur.findFirst({ where: { id: Number((await params).id) || 0, ...where }, include: { fournisseur: true, site: true, lignes: { include: { produit: true }, orderBy: { id: "asc" } } } });
   if (!c) redirect("/commandes-fournisseurs/commandes");
   const acheteur = c.site ?? site;
+  const logo = await adresseLogo();
   const total = totalLignes(c.lignes);
   const tva = c.lignes.reduce((s, l) => s + l.quantite * l.prixCond * (l.produit.tauxTva / 100), 0);
   return (
@@ -19,6 +21,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <div className="no-print ligne"><BoutonImprimer /></div>
       <header className="ligne-entre">
         <div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {logo && <img src={logo} alt="" className="facture-logo" />}
           <strong style={{ fontSize: 18 }}>{acheteur?.nom ?? prm?.nomCuisine ?? "Cuisine centrale"}</strong>
           <div className="muted">{acheteur?.adresse ?? prm?.adresse}{prm?.telephone ? ` · ${prm.telephone}` : ""}</div>
           {prm?.numeroAgrement && !acheteur && <div className="muted">Agrément sanitaire {prm.numeroAgrement}</div>}

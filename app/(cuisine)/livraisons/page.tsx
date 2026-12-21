@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { exigerDroit } from "@/lib/auth";
-import { idsClientsVisibles } from "@/lib/contexte";
+import { perimetreLivraisons } from "@/lib/contexte";
 import { verrouillerCommandesEchues } from "@/lib/production";
-import { planLivraisons, dureeLisible } from "@/lib/livraisons";
+import { planLivraisons, dureeLisible, depotCuisine } from "@/lib/livraisons";
 import { aujourdhuiISO, versDate, versISO, ajouterJours, formatDate, dateDansPhrase, FUSEAU } from "@/lib/dates";
 import PlanLivraison, { type ColonneTournee, type CarteArret } from "@/components/PlanLivraison";
 import Actualisation from "@/components/Actualisation";
@@ -10,7 +10,6 @@ import CarteRoutiere from "@/components/CarteRoutiere";
 import AlertesIncidents from "@/components/AlertesIncidents";
 import { db } from "@/lib/db";
 import BlocSolutions from "@/components/BlocSolutions";
-import { lireParametres } from "@/lib/parametres";
 import { fenetreLisible } from "@/lib/assistant-tournees";
 
 export const dynamic = "force-dynamic";
@@ -23,8 +22,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   const { date: q, optimise, solution, erreur } = await searchParams;
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(q ?? "") ? q! : aujourdhuiISO();
   const date = versDate(dateISO);
-  const visibles = await idsClientsVisibles(u);
-  const [plan, prm] = await Promise.all([planLivraisons(date, visibles), lireParametres()]);
+  // Tournées de la cuisine centrale de travail, au départ de son adresse
+  const per = await perimetreLivraisons(u);
+  const visibles = per.visibles;
+  const [plan, { prm }] = await Promise.all([planLivraisons(date, visibles, per.filtre), depotCuisine(per.cuisine)]);
   const cuisine = prm.latitude !== null && prm.longitude !== null ? { lat: prm.latitude, lon: prm.longitude } : null;
   const surCarte = plan.tournees.filter((t) => t.arrets.length).map((t) => ({
     nom: t.tournee.nom, couleur: t.tournee.couleur, sansPeage: t.tournee.sansPeage, energie: t.vehicule?.energie ?? null,
@@ -32,7 +33,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       .map((a) => ({ lat: a.etablissement.latitude!, lon: a.etablissement.longitude!, nom: a.etablissement.nom, livre: !!a.livreLe, info: `Prévu vers ${a.heurePrevue} · ${a.portions.total} portions${a.livreLe ? " · livré" : ""}` })),
   })).filter((t) => t.etapes.length);
   const enDifficulte = plan.tournees.some((t) => t.arrets.length && (t.depasse || t.arrets.some((a) => a.enRetard) || (t.capacitePortions !== null && t.portions > t.capacitePortions)));
-  const avecIncident = new Set((await db.incidentTournee.findMany({ where: { resoluLe: null, tourneeJour: { date } }, select: { tourneeJourId: true } })).map((i) => i.tourneeJourId));
+  const avecIncident = new Set((await db.incidentTournee.findMany({ where: { resoluLe: null, tourneeJour: { date, tournee: per.filtre } }, select: { tourneeJourId: true } })).map((i) => i.tourneeJourId));
   const camions = plan.tournees.filter((t) => t.statut === "EN_COURS" && t.positionLat !== null && t.positionLon !== null && t.positionLe)
     .map((t) => ({ nom: t.tournee.nom, couleur: t.tournee.couleur, lat: t.positionLat!, lon: t.positionLon!, depuis: hm(t.positionLe)!, alerte: avecIncident.has(t.id) }));
 

@@ -17,6 +17,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { convives } = await referentielsGestion();
   const listeConvives = [...new Set([...site.convives, ...convives])];
   const cc = site.accesCuisineCentrale ? await parametresCuisine(site.id) : null;
+  const propres = cc ? await db.parametres.findUnique({ where: { siteId: site.id }, select: { latitude: true, longitude: true } }) : null;
   const modifCuisine = u.role !== "CUISINE" || u.droits.includes("production");
   return (
     <>
@@ -57,9 +58,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <form action={enregistrerReglagesCuisine} id="cuisine" className="carte formulaire" style={{ maxWidth: 640, marginTop: 18 }}>
           <input type="hidden" name="siteId" value={site.id} />
           <h3 style={{ marginTop: 0 }}>Cuisine centrale de ce code</h3>
-          <p className="muted">Propres à cette cuisine : ils figurent sur les étiquettes, les plans de production et les bons de commande fournisseurs établis depuis ce code. Les jours de livraison et le calcul des tournées restent dans les réglages communs de l&apos;administration.</p>
+          <p className="muted">Propres à cette cuisine : ils figurent sur les étiquettes, les plans de production et les bons de commande fournisseurs établis depuis ce code. Ses tournées, véhicules et chauffeurs partent de son adresse. Les jours de livraison et le mode de calcul des trajets restent dans les réglages communs de l&apos;administration.</p>
           <label className="champ">Nom de la cuisine (étiquettes)<input name="nomCuisine" defaultValue={cc.nomCuisine} disabled={!modifCuisine} /></label>
           <label className="champ">Adresse de la cuisine<input name="adresseCuisine" defaultValue={cc.adresse ?? ""} disabled={!modifCuisine} /></label>
+          <div className="ligne">
+            <label className="champ">Latitude<input name="latitude" inputMode="decimal" defaultValue={propres?.latitude?.toString() ?? ""} placeholder="calculée depuis l'adresse" className="moyen" disabled={!modifCuisine} /></label>
+            <label className="champ">Longitude<input name="longitude" inputMode="decimal" defaultValue={propres?.longitude?.toString() ?? ""} placeholder="calculée" className="moyen" disabled={!modifCuisine} /></label>
+          </div>
+          <span className="muted">Point de départ et de retour des tournées de cette cuisine.</span>
           <label className="champ">Téléphone<input name="telephone" defaultValue={cc.telephone ?? ""} disabled={!modifCuisine} /></label>
           <label className="champ">Numéro d&apos;agrément sanitaire (estampille)<input name="numeroAgrement" defaultValue={cc.numeroAgrement ?? ""} placeholder="FR 69.123.001 CE" disabled={!modifCuisine} /></label>
           <label className="champ">GLN (identifiant EDI des commandes fournisseurs)<input name="gln" defaultValue={cc.gln ?? ""} inputMode="numeric" disabled={!modifCuisine} /></label>

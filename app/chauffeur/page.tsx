@@ -1,3 +1,4 @@
+import { perimetreLivraisons } from "@/lib/contexte";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { exigerRole, peut } from "@/lib/auth";
@@ -18,7 +19,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   await preparerLivraisons(date);
   const chauffeur = u.role === "CHAUFFEUR" ? await db.chauffeur.findUnique({ where: { utilisateurId: u.id } }) : null;
   const jours = await db.tourneeJour.findMany({
-    where: { date, arrets: { some: {} }, ...(u.role === "CHAUFFEUR" ? { chauffeurId: chauffeur?.id ?? -1 } : {}) },
+    where: { date, arrets: { some: {} }, ...(u.role === "CHAUFFEUR" ? { chauffeurId: chauffeur?.id ?? -1 } : { tournee: (await perimetreLivraisons(u)).filtre }) },
     include: { tournee: true, vehicule: true, chauffeur: true, arrets: true },
     orderBy: { heureDepart: "asc" },
   });

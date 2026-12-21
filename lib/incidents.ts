@@ -5,7 +5,7 @@
 import { db } from "./db";
 import { FUSEAU } from "./dates";
 import { matriceTrajets, type Point } from "./geo";
-import { horairesTournee, heureAjoutee, attenteReception } from "./livraisons";
+import { horairesTournee, heureAjoutee, attenteReception, depotCuisine } from "./livraisons";
 
 export const TYPES_INCIDENT: Record<string, { libelle: string; impact: number; conseil: string }> = {
   BOUCHON: { libelle: "Bouchon, ralentissement", impact: 20, conseil: "" },
@@ -36,12 +36,12 @@ async function impactAppris(type: string) {
 
 export async function estimerRetard(tourneeJourId: number, type: string, retardDeclare: number | null, position: Point | null, maintenant = new Date()) {
   const tj = await db.tourneeJour.findUniqueOrThrow({ where: { id: tourneeJourId }, include: { tournee: true, arrets: { include: { etablissement: true }, orderBy: [{ ordre: "asc" }, { id: "asc" }] } } });
-  const prm = await db.parametres.findUnique({ where: { id: 1 } });
+  // Départ et retour : la cuisine centrale de la tournée
+  const { prm, point: cuisine } = await depotCuisine(tj.tournee.cuisineId);
   const h = await horairesTournee(tj.heureDepart, tj.arrets.map((a) => a.etablissement), tj.tournee);
   const now = minutesMaintenant(maintenant);
   const idx = tj.arrets.findIndex((a) => !a.livreLe);
   const prochain = idx >= 0 ? tj.arrets[idx] : null;
-  const cuisine: Point | null = prm?.latitude != null && prm?.longitude != null ? { lat: prm.latitude, lon: prm.longitude } : null;
   const cible: Point | null = prochain ? (prochain.etablissement.latitude !== null && prochain.etablissement.longitude !== null ? { lat: prochain.etablissement.latitude, lon: prochain.etablissement.longitude! } : null) : cuisine;
   const heurePrevue = prochain ? h.heures[idx] : h.retour;
   const explications: string[] = [];

@@ -1,6 +1,17 @@
 import { db } from "./db";
 import { versDate, ajouterJours } from "./dates";
 import { matriceTrajets, type Point } from "./geo";
+import { parametresCuisine } from "./parametres";
+
+/** Filtre des tournées, véhicules et chauffeurs d'une cuisine (vide : toutes). */
+export type FiltreCuisine = { cuisineId?: number | null };
+
+/** Paramètres et point de départ (position) d'une cuisine centrale. */
+export async function depotCuisine(cuisineId: number | null | undefined) {
+  const prm = await parametresCuisine(cuisineId ?? null);
+  const point: Point | null = prm.latitude != null && prm.longitude != null ? { lat: prm.latitude, lon: prm.longitude } : null;
+  return { prm, point };
+}
 
 // Statuts de commande qui donnent lieu à une livraison
 export const STATUTS_A_LIVRER = ["ENVOYEE", "VERROUILLEE", "EN_PRODUCTION", "PREPAREE", "EN_LIVRAISON", "LIVREE", "FACTUREE"] as const;
@@ -95,9 +106,9 @@ export function attenteReception(minuteDuJour: number, e: ArretHoraire) {
   return t - minuteDuJour;
 }
 
-export async function horairesTournee(depart: string, arrets: ArretHoraire[], repli: { dureeTrajet: number; dureeArret: number; sansPeage?: boolean }) {
-  const prm = await db.parametres.findUnique({ where: { id: 1 } });
-  const cuisine: Point | null = prm?.latitude != null && prm?.longitude != null ? { lat: prm.latitude, lon: prm.longitude } : null;
+export async function horairesTournee(depart: string, arrets: ArretHoraire[], repli: { dureeTrajet: number; dureeArret: number; sansPeage?: boolean; cuisineId?: number | null }) {
+  // Départ et retour : la cuisine centrale de la tournée
+  const { prm, point: cuisine } = await depotCuisine(repli.cuisineId);
   const geo = cuisine && arrets.every((a) => a.latitude !== null && a.longitude !== null);
   if (!arrets.length) return { heures: [] as string[], attentes: [] as number[], retour: depart, duree: 0, km: null as number | null, calcule: !!geo };
   const m = geo ? await matriceTrajets([cuisine!, ...arrets.map((a) => ({ lat: a.latitude!, lon: a.longitude! }))], prm!.routage, prm!.vitesseMoyenne, !!repli.sansPeage) : null;
@@ -119,18 +130,18 @@ export type PortionsArret = { midi: number; soir: number; total: number };
 // Plan complet d'une date : tournées du jour, arrêts ordonnés avec portions et horaires, établissements à affecter.
 // visibles : clients de la personne (codes de gestion) ; les horaires restent calculés sur la tournée entière,
 // mais seuls ses arrêts, ses tournées et ses clients à affecter sont renvoyés.
-export async function planLivraisons(date: Date, visibles: Set<number> | null = null) {
+export async function planLivraisons(date: Date, visibles: Set<number> | null = null, filtre: FiltreCuisine = {}) {
   await preparerLivraisons(date);
   const consommation = await joursConsommes(date);
   const [jours, commandes, chauffeurs, vehicules] = await Promise.all([
     db.tourneeJour.findMany({
-      where: { date, tournee: { actif: true } },
+      where: { date, tournee: { actif: true, ...filtre } },
       include: { tournee: true, chauffeur: true, vehicule: true, arrets: { include: { etablissement: true }, orderBy: [{ ordre: "asc" }, { id: "asc" }] } },
       orderBy: { tournee: { nom: "asc" } },
     }),
-    db.commande.findMany({ where: { date: { in: consommation }, statut: { in: [...STATUTS_A_LIVRER] } }, include: { lignes: true, etablissement: true } }),
-    db.chauffeur.findMany({ where: { actif: true }, orderBy: { nom: "asc" } }),
-    db.vehicule.findMany({ where: { actif: true }, orderBy: { nom: "asc" } }),
+    db.commande.findMany({ where: { date: { in: consommation }, statut: { in: [...STATUTS_A_LIVRER] }, ...("cuisineId" in filtre ? { etablissement: { cuisineId: filtre.cuisineId } } : {}) }, include: { lignes: true, etablissement: true } }),
+    db.chauffeur.findMany({ where: { actif: true, ...filtre }, orderBy: { nom: "asc" } }),
+    db.vehicule.findMany({ where: { actif: true, ...filtre }, orderBy: { nom: "asc" } }),
   ]);
   const portions = new Map<number, PortionsArret>();
   for (const c of commandes) {

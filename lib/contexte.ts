@@ -43,10 +43,18 @@ export async function filtreClients(u: UtilisateurConnecte): Promise<Prisma.Etab
   return cuisines.length ? { OR: [{ siteId: { in: ids } }, { cuisineId: { in: cuisines } }] } : { siteId: { in: ids } };
 }
 
-/** Filtre Prisma des commandes visibles : celles des clients de ses codes. */
+/**
+ * Filtre Prisma des commandes visibles (commandes reçues, production, conditionnement) :
+ * pour un code « cuisine centrale », les clients qu'il livre (« Cuisine qui livre ») ;
+ * pour un autre code, les clients qui lui sont rattachés.
+ */
 export async function filtreCommandesClients(u: UtilisateurConnecte): Promise<Prisma.CommandeWhereInput> {
-  const f = await filtreClients(u);
-  return Object.keys(f).length ? { etablissement: f } : {};
+  const codes = await codesClients(u);
+  if (codes === null) return {};
+  const ids = codes.map((c) => c.id);
+  const cuisines = (await db.siteGestion.findMany({ where: { id: { in: ids }, accesCuisineCentrale: true }, select: { id: true } })).map((c) => c.id);
+  const autres = ids.filter((id) => !cuisines.includes(id));
+  return { etablissement: { OR: [...(cuisines.length ? [{ cuisineId: { in: cuisines } }] : []), { siteId: { in: autres } }] } };
 }
 
 /** Vérifie que le client appartient à l'un des codes de la personne (sinon retour à la liste). */
@@ -78,4 +86,50 @@ export async function cuisineCourante(u: UtilisateurConnecte): Promise<number | 
   const ids = (await sitesAttribues(u)).map((s) => s.id);
   const cc = await db.siteGestion.findMany({ where: { id: { in: ids }, accesCuisineCentrale: true }, select: { id: true } });
   return cc.length === 1 ? cc[0].id : null;
+}
+
+/**
+ * Cuisines centrales visibles (tournées, véhicules, chauffeurs, allotissement…) :
+ * null : toutes (administrateur hors gestion). Sinon la liste des codes « cuisine centrale » de la personne
+ * (le code ouvert s'il en est un) ; liste vide : la cuisine par défaut (éléments sans cuisine).
+ */
+export async function cuisinesVisibles(u: UtilisateurConnecte): Promise<number[] | null> {
+  const active = await gestionActive(u);
+  if (active) return active.accesCuisineCentrale ? [active.id] : [];
+  if (u.role === "ADMIN") return null;
+  if (u.role !== "CUISINE" && u.role !== "DIRECTEUR") return [];
+  const ids = (await sitesAttribues(u)).map((s) => s.id);
+  return (await db.siteGestion.findMany({ where: { id: { in: ids }, accesCuisineCentrale: true }, select: { id: true } })).map((c) => c.id);
+}
+
+/** Filtre Prisma { cuisineId } des éléments d'une cuisine (tournée, véhicule, chauffeur) visibles par la personne. */
+export async function filtreCuisine(u: UtilisateurConnecte): Promise<{ cuisineId?: number | null | { in: number[] } }> {
+  const ids = await cuisinesVisibles(u);
+  if (ids === null) return {};
+  return ids.length === 0 ? { cuisineId: null } : ids.length === 1 ? { cuisineId: ids[0] } : { cuisineId: { in: ids } };
+}
+
+/** Cuisine à donner à un nouvel élément : celle choisie dans le formulaire si elle est visible, sinon la cuisine de travail. */
+export async function cuisinePourCreation(u: UtilisateurConnecte, demandee: number | null): Promise<number | null> {
+  const ids = await cuisinesVisibles(u);
+  if (demandee && (ids === null || ids.includes(demandee))) {
+    const ok = await db.siteGestion.findFirst({ where: { id: demandee, accesCuisineCentrale: true }, select: { id: true } });
+    if (ok) return ok.id;
+  }
+  if (ids && ids.length) return ids[0];
+  return cuisineCourante(u);
+}
+
+/**
+ * Périmètre des livraisons de la personne.
+ * cuisine : undefined = toutes les tournées (administrateur hors gestion) ; un id = les tournées de cette cuisine centrale ;
+ * null = la cuisine par défaut (tournées sans cuisine).
+ * visibles : clients à montrer quand la personne ne gère pas toute la cuisine (codes de gestion sans cuisine centrale), sinon null.
+ */
+export async function perimetreLivraisons(u: UtilisateurConnecte): Promise<{ cuisine: number | null | undefined; visibles: Set<number> | null; filtre: { cuisineId?: number | null } }> {
+  const ids = await cuisinesVisibles(u);
+  if (ids === null) return { cuisine: undefined, visibles: null, filtre: {} };
+  // Une cuisine centrale gère toutes ses tournées ; avec plusieurs codes cuisine centrale, la première (ouvrir le code pour changer)
+  if (ids.length) return { cuisine: ids[0], visibles: null, filtre: { cuisineId: ids[0] } };
+  return { cuisine: null, visibles: await idsClientsVisibles(u), filtre: { cuisineId: null } };
 }

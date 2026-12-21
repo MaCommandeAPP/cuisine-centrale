@@ -1,3 +1,4 @@
+import { filtreCuisine } from "@/lib/contexte";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
@@ -11,9 +12,9 @@ import BoutonImprimer from "@/components/BoutonImprimer";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  await exigerDroit("livraisons");
+  const u = await exigerDroit("livraisons");
   const { id } = await params;
-  const c = await db.chauffeur.findUnique({ where: { id: Number(id) || 0 }, include: { vehicule: true } });
+  const c = await db.chauffeur.findFirst({ where: { id: Number(id) || 0, ...(await filtreCuisine(u)) }, include: { vehicule: true } });
   if (!c) notFound();
   const [prm, app] = await Promise.all([lireParametres(), adresseApplication()]);
   const lien = c.jetonAcces ? `${app.url}/chauffeur/acces/${c.jetonAcces}` : null;

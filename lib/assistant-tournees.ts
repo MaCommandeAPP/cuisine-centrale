@@ -1,7 +1,7 @@
 import { db } from "./db";
 import { matriceTrajets, type Point } from "./geo";
 import { optimiserTournees, optimiserOrdre, evaluer } from "./optimisation";
-import { etablissementsALivrer, preparerLivraisons, heureAjoutee, joursConsommes, STATUTS_A_LIVRER } from "./livraisons";
+import { etablissementsALivrer, preparerLivraisons, heureAjoutee, joursConsommes, STATUTS_A_LIVRER, depotCuisine } from "./livraisons";
 
 export const COULEURS_TOURNEES = ["#0f766e", "#2563eb", "#c2410c", "#7c3aed", "#be185d", "#4d7c0f", "#0369a1", "#b45309", "#475569", "#15803d"];
 const minutesDe = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
@@ -20,16 +20,17 @@ export type TourneeProposee = { tourneeId: number | null; nom: string; couleur: 
 // mode "jour" : établissements à livrer à cette date (tournées pas encore parties) ; mode "types" : tous les établissements actifs.
 // tourneeId : optimise seulement l'ordre de passage de cette tournée (mêmes arrêts) ; sinon répartit tous les arrêts entre les tournées.
 // visibles : limite aux clients de la personne (codes de gestion) ; null = tous
-export async function proposerTournees(mode: "jour" | "types", date: Date, heureDepart: string, sansPeage = false, tourneeId: number | null = null, visibles: Set<number> | null = null) {
-  const prm = await db.parametres.findUnique({ where: { id: 1 } });
-  const cuisine: Point | null = prm?.latitude != null && prm?.longitude != null ? { lat: prm.latitude, lon: prm.longitude } : null;
+// cuisineId : tournées, véhicules et clients de cette cuisine centrale, au départ de son adresse (undefined : toutes)
+export async function proposerTournees(mode: "jour" | "types", date: Date, heureDepart: string, sansPeage = false, tourneeId: number | null = null, visibles: Set<number> | null = null, cuisineId?: number | null) {
+  const { prm, point: cuisine } = await depotCuisine(cuisineId);
+  const parCuisine = cuisineId === undefined ? {} : { cuisineId };
   const dureeMax = prm?.dureeMaxTournee ?? 420;
-  const tournees = await db.tournee.findMany({ where: { actif: true }, orderBy: { nom: "asc" } });
+  const tournees = await db.tournee.findMany({ where: { actif: true, ...parCuisine }, orderBy: { nom: "asc" } });
   let etabs: { id: number; nom: string; adresse: string | null; latitude: number | null; longitude: number | null; dureeArret: number; livrerAvant: string | null; livrerApres: string | null; fermeDebut: string | null; fermeFin: string | null; tourneeId: number | null }[] = [];
   let actuel = new Map<number, number>(); // établissement → tournée actuelle
   let bloques: string[] = [];
   if (mode === "types") {
-    etabs = await db.etablissement.findMany({ where: { actif: true }, orderBy: { nom: "asc" } });
+    etabs = await db.etablissement.findMany({ where: { actif: true, ...parCuisine }, orderBy: { nom: "asc" } });
     actuel = new Map(etabs.filter((e) => e.tourneeId).map((e) => [e.id, e.tourneeId!]));
   } else {
     await preparerLivraisons(date);
@@ -38,7 +39,7 @@ export async function proposerTournees(mode: "jour" | "types", date: Date, heure
     const partis = new Set(jours.filter((j) => j.statut !== "PREVUE").flatMap((j) => j.arrets.map((a) => a.etablissementId)));
     bloques = jours.filter((j) => j.statut !== "PREVUE" && j.arrets.length).map((j) => j.tournee.nom);
     for (const j of jours) for (const a of j.arrets) actuel.set(a.etablissementId, j.tourneeId);
-    etabs = await db.etablissement.findMany({ where: { id: { in: [...ids].filter((i) => !partis.has(i)) } }, orderBy: { nom: "asc" } });
+    etabs = await db.etablissement.findMany({ where: { id: { in: [...ids].filter((i) => !partis.has(i)) }, ...parCuisine }, orderBy: { nom: "asc" } });
   }
   if (visibles) etabs = etabs.filter((e) => visibles.has(e.id));
   if (tourneeId) etabs = etabs.filter((e) => actuel.get(e.id) === tourneeId);
@@ -56,7 +57,7 @@ export async function proposerTournees(mode: "jour" | "types", date: Date, heure
     const cmds = await db.commande.findMany({ where: { date: { in: await joursConsommes(date) }, etablissementId: { in: clientsEtab.map((e) => e.id) }, statut: { in: [...STATUTS_A_LIVRER] } }, include: { lignes: { select: { quantite: true } } } });
     demandes = new Map();
     for (const c of cmds) demandes.set(c.etablissementId, (demandes.get(c.etablissementId) ?? 0) + c.lignes.reduce((s2, l) => s2 + l.quantite, 0));
-    const v = await db.vehicule.aggregate({ where: { actif: true }, _max: { capacite: true } });
+    const v = await db.vehicule.aggregate({ where: { actif: true, ...parCuisine }, _max: { capacite: true } });
     capacite = v._max.capacite ? v._max.capacite * (prm!.portionsParConteneur ?? 50) : null;
   }
   const rel = (h: string | null) => (h ? minutesDe(h) - depart : null);

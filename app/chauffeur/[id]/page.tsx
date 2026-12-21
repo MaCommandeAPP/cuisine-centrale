@@ -1,3 +1,4 @@
+import { perimetreLivraisons } from "@/lib/contexte";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { exigerRole, peut } from "@/lib/auth";
@@ -28,6 +29,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     include: { tournee: true, vehicule: true, chauffeur: true, arrets: { include: { etablissement: true }, orderBy: [{ ordre: "asc" }, { id: "asc" }] } },
   });
   if (!tj || (u.role === "CHAUFFEUR" && tj.chauffeur?.utilisateurId !== u.id)) redirect("/chauffeur");
+  if (u.role !== "CHAUFFEUR") { const f = (await perimetreLivraisons(u)).filtre; if ("cuisineId" in f && tj.tournee.cuisineId !== f.cuisineId) redirect("/chauffeur"); }
 
   const enCours = tj.arrets.find((a) => !a.livreLe);
   const ouvert = sp.arret ? Number(sp.arret) : enCours?.id;

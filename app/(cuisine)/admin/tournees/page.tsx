@@ -1,6 +1,7 @@
+import ChoixCuisine from "@/components/ChoixCuisine";
 import Link from "next/link";
 import { exigerDroit } from "@/lib/auth";
-import { filtreClients } from "@/lib/contexte";
+import { filtreClients, filtreCuisine } from "@/lib/contexte";
 import { db } from "@/lib/db";
 import { enregistrerTournee } from "@/lib/actions-livraisons";
 import { heurePrevue, heureAjoutee } from "@/lib/livraisons";
@@ -12,7 +13,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const sp = await searchParams;
   const fClients = await filtreClients(u); // seulement les clients de ses codes de gestion
   const [tournees, sansTournee] = await Promise.all([
-    db.tournee.findMany({ orderBy: [{ actif: "desc" }, { nom: "asc" }], include: { chauffeur: true, vehicule: true, etablissements: { where: { ...fClients, actif: true }, orderBy: { ordreTournee: "asc" } } } }),
+    db.tournee.findMany({ where: await filtreCuisine(u), orderBy: [{ actif: "desc" }, { nom: "asc" }], include: { chauffeur: true, vehicule: true, etablissements: { where: { ...fClients, actif: true }, orderBy: { ordreTournee: "asc" } } } }),
     db.etablissement.findMany({ where: { ...fClients, actif: true, tourneeId: null }, orderBy: { nom: "asc" } }),
   ]);
   return (
@@ -43,6 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       </div>
       <h3>Nouvelle tournée</h3>
       <form action={enregistrerTournee} className="carte ligne">
+        <ChoixCuisine u={u} />
         <label className="champ">Nom<input name="nom" required placeholder="Tournée Nord" /></label>
         <label className="champ">Couleur<input name="couleur" type="color" defaultValue="#2563eb" /></label>
         <label className="champ">Départ<input name="heureDepart" type="time" defaultValue="07:00" /></label>

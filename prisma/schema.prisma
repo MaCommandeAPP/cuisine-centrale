@@ -482,6 +482,8 @@ model Vehicule {
   chargeUtile     Int? // kg
   energie         String        @default("GAZOLE") // GAZOLE, ESSENCE, GNV, ELECTRIQUE
   autonomieKm     Int? // véhicules électriques : autonomie réelle en livraison (groupe froid compris)
+  cuisineId       Int? // cuisine centrale du véhicule (code de gestion « cuisine centrale ») ; vide : cuisine par défaut
+  cuisine         SiteGestion?  @relation("CuisineVehicules", fields: [cuisineId], references: [id], onDelete: SetNull)
   actif           Boolean       @default(true)
   tournees        Tournee[]
   jours           TourneeJour[]
@@ -493,6 +495,8 @@ model Chauffeur {
   nom           String
   telephone     String?
   permis        String?
+  cuisineId     Int? // cuisine centrale du chauffeur ; vide : cuisine par défaut
+  cuisine       SiteGestion?         @relation("CuisineChauffeurs", fields: [cuisineId], references: [id], onDelete: SetNull)
   actif         Boolean              @default(true)
   vehiculeId    Int?
   vehicule      Vehicule?            @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
@@ -507,7 +511,9 @@ model Chauffeur {
 // Tournée type : ordre de passage et affectations par défaut
 model Tournee {
   id              Int             @id @default(autoincrement())
-  nom             String          @unique
+  nom             String
+  cuisineId       Int? // cuisine centrale d'où part la tournée ; vide : cuisine par défaut
+  cuisine         SiteGestion?    @relation("CuisineTournees", fields: [cuisineId], references: [id], onDelete: SetNull)
   couleur         String          @default("#0f766e")
   heureDepart     String          @default("07:00") // HH:MM
   dureeArret      Int             @default(10) // minutes par arrêt
@@ -522,6 +528,8 @@ model Tournee {
   etablissements  Etablissement[]
   jours           TourneeJour[]
   allotEtageres   AllotEtagere[]
+
+  @@unique([cuisineId, nom])
 }
 
 enum StatutTournee {
@@ -615,6 +623,9 @@ model SiteGestion {
   clients               Etablissement[]
   parametresCuisine     Parametres?
   clientsLivres         Etablissement[]       @relation("CuisineClients")
+  tournees              Tournee[]             @relation("CuisineTournees")
+  vehicules             Vehicule[]            @relation("CuisineVehicules")
+  chauffeurs            Chauffeur[]           @relation("CuisineChauffeurs")
 }
 
 // Profil de taux de charges (non-cadre, cadre, contrat aidé...) détaillé par cotisation

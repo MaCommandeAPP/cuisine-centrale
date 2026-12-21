@@ -1,5 +1,5 @@
 import { exigerDroit, peut, accueilUtilisateur } from "@/lib/auth";
-import { filtreClients, filtreCommandesClients, idsClientsVisibles } from "@/lib/contexte";
+import { filtreCommandesClients, perimetreLivraisons } from "@/lib/contexte";
 import { redirect } from "next/navigation";
 import { aDroitCuisine, DROITS } from "@/lib/droits";
 import Link from "next/link";
@@ -26,16 +26,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
   await verrouillerCommandesEchues();
   const demain = ajouterJours(versDate(aujourdhuiISO()), 1);
   // Seuls les clients rattachés aux codes de gestion de la personne
-  const fClients = await filtreClients(u), fCommandes = await filtreCommandesClients(u);
+  const fCommandes = await filtreCommandesClients(u);
   const [etabs, cmdDemain, sansIngredient, attendus] = await Promise.all([
-    db.etablissement.count({ where: { ...fClients, actif: true } }),
+    db.etablissement.count({ where: { ...((fCommandes.etablissement as object) ?? {}), actif: true } }),
     db.commande.findMany({ where: { ...fCommandes, date: demain }, include: { lignes: true, etablissement: true } }),
     db.recette.count({ where: { actif: true, ingredients: { none: {} } } }),
-    db.serviceEtablissement.findMany({ where: { jour: jourSemaine(demain), etablissement: { ...fClients, actif: true } }, include: { etablissement: true } }),
+    db.serviceEtablissement.findMany({ where: { jour: jourSemaine(demain), etablissement: { ...((fCommandes.etablissement as object) ?? {}), actif: true } }, include: { etablissement: true } }),
   ]);
   const aujourdhui = versDate(aujourdhuiISO());
   const [livraisons, activite] = await Promise.all([
-    planLivraisons(aujourdhui, await idsClientsVisibles(u)),
+    (async () => { const per = await perimetreLivraisons(u); return planLivraisons(aujourdhui, per.visibles, per.filtre); })(),
     db.commande.findMany({ where: { ...fCommandes, statut: { not: "BROUILLON" } }, orderBy: { majLe: "desc" }, take: 8, include: { etablissement: true, lignes: true } }),
   ]);
   const [ncHaccp, lotsDlc] = await Promise.all([

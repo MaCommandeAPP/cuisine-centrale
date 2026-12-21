@@ -5,7 +5,7 @@ import { lienAcces, urlBase, smtpConfigure } from "@/lib/acces";
 import BoutonCopier from "@/components/BoutonCopier";
 import { JOURS, TYPES_ETABLISSEMENT } from "@/lib/constantes";
 import { redirect } from "next/navigation";
-import { codesClients, exigerClient } from "@/lib/contexte";
+import { codesClients, exigerClient, filtreCuisine } from "@/lib/contexte";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const cuisines = await db.siteGestion.findMany({ where: { accesCuisineCentrale: true, actif: true }, orderBy: { code: "asc" }, select: { id: true, code: true, nom: true } });
   const choixCodesCuisine = new Set(choixCodes.map((c) => c.id));
   const cuisineDefaut = e ? e.cuisineId : (choixCodes.find((c) => cuisines.some((k) => k.id === c.id) && (codes === null || choixCodesCuisine.has(c.id)))?.id ?? (cuisines.length === 1 ? cuisines[0].id : null));
-  const tournees = await db.tournee.findMany({ where: { actif: true }, orderBy: { nom: "asc" } });
+  // Tournées proposées : celles de la cuisine qui livre ce client (toutes si elle n'est pas encore choisie)
+  const tournees = await db.tournee.findMany({ where: { actif: true, ...(e?.cuisineId ? { cuisineId: e.cuisineId } : await filtreCuisine(u)) }, include: { cuisine: { select: { code: true } } }, orderBy: { nom: "asc" } });
   const cartes = await db.carteMenu.findMany({ where: { actif: true }, orderBy: [{ ordre: "asc" }, { id: "asc" }] });
   const a = (jour: number, repas: string) => e ? e.services.some((s) => s.jour === jour && s.repas === repas) : jour <= 5 && repas === "MIDI";
   return (

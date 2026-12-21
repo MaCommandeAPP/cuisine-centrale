@@ -1,3 +1,5 @@
+import ChoixCuisine from "@/components/ChoixCuisine";
+import { filtreCuisine } from "@/lib/contexte";
 import { exigerDroit } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { enregistrerChauffeur } from "@/lib/actions-livraisons";
@@ -7,11 +9,12 @@ import { formatDateHeure } from "@/lib/dates";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string; ok?: string }> }) {
-  await exigerDroit("livraisons");
+  const u = await exigerDroit("livraisons");
   const sp = await searchParams;
+  const fCuisine = await filtreCuisine(u);
   const [chauffeurs, vehicules] = await Promise.all([
-    db.chauffeur.findMany({ orderBy: [{ actif: "desc" }, { nom: "asc" }], include: { utilisateur: true, vehicule: true, _count: { select: { tournees: true } } } }),
-    db.vehicule.findMany({ where: { actif: true }, orderBy: { nom: "asc" } }),
+    db.chauffeur.findMany({ where: fCuisine, orderBy: [{ actif: "desc" }, { nom: "asc" }], include: { utilisateur: true, vehicule: true, _count: { select: { tournees: true } } } }),
+    db.vehicule.findMany({ where: { actif: true, ...fCuisine }, orderBy: { nom: "asc" } }),
   ]);
   const champs = (c?: (typeof chauffeurs)[number]) => (
     <>
@@ -31,7 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       <p className="sous">Le plus simple : donnez à chaque chauffeur son QR code. Il le scanne avec l&apos;appareil photo de son téléphone et arrive directement sur ses tournées, sans mot de passe. Il peut aussi se connecter avec une adresse e-mail et un mot de passe.</p>
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
       {sp.ok && <div className="ok">Enregistré.</div>}
-      <form action={enregistrerChauffeur} className="carte ligne">{champs()}<button>Ajouter</button></form>
+      <form action={enregistrerChauffeur} className="carte ligne">{champs()}<ChoixCuisine u={u} /><button>Ajouter</button></form>
       {chauffeurs.map((c) => (
         <form key={c.id} action={enregistrerChauffeur} className={`carte ligne${c.actif ? "" : " inactif"}`}>
           {champs(c)}

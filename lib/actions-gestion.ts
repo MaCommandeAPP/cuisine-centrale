@@ -9,6 +9,7 @@ import { exigerRole, hacherMotDePasse, verifierMotDePasse, ouvrirSession, motDeP
 import { cookies } from "next/headers";
 import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, libelleMois, moisSuivant, envoiBloquant, bornesDecade, decadeTerminee, decadeDuJour, produitsAInventorier } from "./gestion";
 import { versDate } from "./dates";
+import { geocoder } from "./geo";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string) => txt(f, k) || null;
@@ -153,7 +154,17 @@ export async function enregistrerReglagesCuisine(f: FormData) {
     numeroAgrement: opt(f, "numeroAgrement"), conservation: txt(f, "conservation") || "À conserver entre 0 et 3 °C",
     mentionEtiquette: opt(f, "mentionEtiquette"), gln: opt(f, "gln"),
   };
-  await db.parametres.upsert({ where: { siteId }, create: { siteId, ...data }, update: data });
+  // Position de la cuisine (départ des tournées) : saisie, sinon calculée depuis l'adresse
+  const avant = await db.parametres.findUnique({ where: { siteId } });
+  let latitude = decf(f, "latitude"), longitude = decf(f, "longitude");
+  if (latitude !== null && (Math.abs(latitude) > 90)) latitude = null;
+  if (longitude !== null && (Math.abs(longitude) > 180)) longitude = null;
+  const saisie = latitude !== null && longitude !== null && (latitude !== avant?.latitude || longitude !== avant?.longitude);
+  if (data.adresse && !saisie && (avant?.adresse !== data.adresse || latitude === null || longitude === null)) {
+    const g = await geocoder(data.adresse);
+    if (g) { latitude = g.lat; longitude = g.lon; }
+  }
+  await db.parametres.upsert({ where: { siteId }, create: { siteId, ...data, latitude, longitude }, update: { ...data, latitude, longitude } });
   revalidatePath(`/gestion/${siteId}`, "layout");
   redirect(`${retour}?ok=1#cuisine`);
 }

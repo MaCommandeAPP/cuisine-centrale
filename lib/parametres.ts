@@ -22,5 +22,7 @@ export async function parametresCuisine(siteId: number | null | undefined) {
   }
   const r = { ...communs };
   for (const k of CHAMPS_CUISINE) (r as Record<string, unknown>)[k] = propres[k];
+  // Position de la cuisine (départ et retour des tournées) : la sienne, sinon celle des réglages communs
+  if (propres.latitude !== null && propres.longitude !== null) { r.latitude = propres.latitude; r.longitude = propres.longitude; }
   return r;
 }

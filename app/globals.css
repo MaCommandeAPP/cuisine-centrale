@@ -588,6 +588,9 @@ fieldset.coches legend { font-size:13px; font-weight:600; padding:0 4px; }
 .facture-mensuelle .entete-page { margin:0; }
 .table-gestion tr.total td { font-weight:600; border-top:2px solid var(--bordure, #d0d7de); }
 .table-tarifs tr.debut-groupe td { border-top:2px solid var(--bordure, #d0d7de); }
+/* Prix par client : seule la grille du mode choisi est visible, l'autre reste enregistrée */
+.prix-client .ligne .champ { width:auto; }
+.prix-client:has(input[value=ELEMENT]:checked) .grille-repas, .prix-client:has(input[value=REPAS]:checked) .grille-element { display:none; }
 
 /* Envoi des factures au siège par décade, inventaire */
 .envois-decade { display:flex; flex-direction:column; gap:10px; margin-bottom:16px; }

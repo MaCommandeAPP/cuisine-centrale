@@ -1,9 +1,11 @@
+import type { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { db } from "./db";
 import { exigerRole, utilisateurConnecte, type UtilisateurConnecte, sitesAttribues } from "./auth";
 import { aujourdhuiISO, versDate } from "./dates";
-import { repasDeCommande, SERVICE_DU_REPAS } from "./repas";
+import { COMPOSANTES } from "./constantes";
+import { elementsDeCommande, prixClient, repasDeCommande, SERVICE_DU_REPAS } from "./repas";
 import { ecartATraiter, groupeValide, heuresMission, HEURES_TEMPS_PLEIN, montantMission, provisionActive, RUBRIQUE_INTERIM, RUBRIQUE_PERSONNEL_CEDE, montantCession, type GroupeFrais } from "./compte-calcul";
 export { repasDeCommande, SERVICE_DU_REPAS };
 
@@ -352,7 +354,7 @@ export function alertes(a: Analyse, site: { coutDenreeCible: number | null }) {
 }
 
 // ---------- Facture mensuelle des repas : effectifs du mois × tarifs du site ----------
-export type LigneRepasMois = { service: string; convive: string; nb: number; prixHT: number | null; tauxTva: number };
+export type LigneRepasMois = { service: string; convive: string; nb: number; prixHT: number | null; tauxTva: number; unite?: string };
 
 export async function repasAFacturer(site: { id: number; services: string[]; convives: string[] }, mois: string) {
   const [debut, fin] = [versDate(`${mois}-01`), versDate(`${moisSuivant(mois)}-01`)];
@@ -383,7 +385,7 @@ export const commandesAFacturer = (etablissementId: number, mois: string, jusqua
 
 export type ClientAFacturer = {
   etab: { id: number; nom: string; adresse: string | null; factureNom: string | null; factureAdresse: string | null; factureSiret: string | null; factureTva: string | null };
-  lignes: LigneRepasMois[]; manquants: LigneRepasMois[]; totalHT: number; nbCommandes: number;
+  lignes: LigneRepasMois[]; manquants: LigneRepasMois[]; totalHT: number; nbCommandes: number; nbRepas: number;
   facture: { id: number; numero: string | null; statut: string } | null; // brouillon en cours
   emises: { id: number; numero: string | null; statut: string }[]; // factures déjà émises ce mois-ci
 };
@@ -392,6 +394,7 @@ export type ClientAFacturer = {
  * Repas livrés en `mois` aux clients de la cuisine centrale `site`, par client, service et type de convive.
  * Une commande compte, pour chaque type de convive, le nombre de repas de sa composante la plus commandée
  * (une portion d'entrée + une de plat + une de dessert = un repas ; deux garnitures ensemble comptent une fois).
+ * Un client facturé à l'élément a une ligne par composante (`service` porte alors le nom de la composante).
  */
 export async function livraisonsAFacturer(site: { id: number }, mois: string): Promise<{ clients: ClientAFacturer[]; aDesTarifs: boolean }> {
   const debut = versDate(`${mois}-01`), finMois = versDate(`${moisSuivant(mois)}-01`);
@@ -400,34 +403,34 @@ export async function livraisonsAFacturer(site: { id: number }, mois: string): P
   const [commandes, tarifs, factures] = await Promise.all([
     db.commande.findMany({
       where: { date: { gte: debut, lt: fin }, statut: { in: [...STATUTS_FACTURABLES] }, factureId: null, etablissement: { cuisineId: site.id } },
-      include: { etablissement: true, lignes: { include: { recette: { select: { composante: true } }, typeConvive: { select: { nom: true } } } } },
+      include: { etablissement: { include: { tarifs: true } }, lignes: { include: { recette: { select: { composante: true } }, typeConvive: { select: { nom: true } } } } },
     }),
     db.tarifRepas.findMany({ where: { siteId: site.id } }),
     db.facture.findMany({ where: { siteId: site.id, type: "LIVRAISONS", mois, statut: { not: "ANNULEE" } }, orderBy: { id: "desc" } }),
   ]);
-  const parClient = new Map<number, { etab: ClientAFacturer["etab"]; nb: Map<string, number>; nbCommandes: number }>();
+  const parClient = new Map<number, { etab: ClientAFacturer["etab"] & { facturation: string; tarifs: Prisma.TarifClientGetPayload<object>[] }; nb: Map<string, number>; nbCommandes: number; nbRepas: number }>();
   // Clients déjà facturés ce mois-ci sans nouvelle commande : affichés avec leurs factures
-  const dejaFactures = await db.etablissement.findMany({ where: { id: { in: factures.map((f) => f.etablissementId!).filter(Boolean) } } });
-  for (const e of dejaFactures) parClient.set(e.id, { etab: e, nb: new Map(), nbCommandes: 0 });
+  const dejaFactures = await db.etablissement.findMany({ where: { id: { in: factures.map((f) => f.etablissementId!).filter(Boolean) } }, include: { tarifs: true } });
+  for (const e of dejaFactures) parClient.set(e.id, { etab: e, nb: new Map(), nbCommandes: 0, nbRepas: 0 });
   for (const c of commandes) {
-    const x = parClient.get(c.etablissementId) ?? { etab: c.etablissement, nb: new Map<string, number>(), nbCommandes: 0 };
+    const x = parClient.get(c.etablissementId) ?? { etab: c.etablissement, nb: new Map<string, number>(), nbCommandes: 0, nbRepas: 0 };
     x.nbCommandes += 1;
-    for (const [convive, n] of repasDeCommande(c.lignes)) {
-      const cle = `${SERVICE_DU_REPAS[c.repas]}|${convive}`;
-      x.nb.set(cle, (x.nb.get(cle) ?? 0) + n);
-    }
+    const repas = repasDeCommande(c.lignes);
+    for (const n of repas.values()) x.nbRepas += n;
+    const aFacturer = x.etab.facturation === "ELEMENT" ? elementsDeCommande(c.lignes) : new Map([...repas].map(([convive, n]) => [`${SERVICE_DU_REPAS[c.repas]}|${convive}`, n]));
+    for (const [cle, n] of aFacturer) x.nb.set(cle, (x.nb.get(cle) ?? 0) + n);
     parClient.set(c.etablissementId, x);
   }
-  const rangS = (s: string) => SERVICES_GESTION.indexOf(s);
-  const clients = [...parClient.values()].map(({ etab, nb, nbCommandes }) => {
+  const clients = [...parClient.values()].map(({ etab, nb, nbCommandes, nbRepas }) => {
+    const aLElement = etab.facturation === "ELEMENT";
+    const rangS = (s: string) => (aLElement ? COMPOSANTES : SERVICES_GESTION).indexOf(s);
     const lignes: LigneRepasMois[] = [...nb].filter(([, n]) => n > 0).map(([cle, n]) => {
       const [service, convive] = cle.split("|");
-      const t = tarifs.find((x) => x.service === service && x.convive === convive);
-      return { service, convive, nb: n, prixHT: t?.prixHT ?? null, tauxTva: t?.tauxTva ?? 10 };
+      return { service, convive, nb: n, unite: aLElement ? "portion" : "repas", ...prixClient(etab.facturation, service, convive, etab.tarifs, tarifs) };
     }).sort((a, b) => rangS(a.service) - rangS(b.service) || a.convive.localeCompare(b.convive));
     const f = factures.find((x) => x.etablissementId === etab.id && x.statut === "BROUILLON") ?? null;
     return {
-      etab, lignes, nbCommandes, manquants: lignes.filter((l) => l.prixHT === null),
+      etab, lignes, nbCommandes, nbRepas, manquants: lignes.filter((l) => l.prixHT === null),
       totalHT: lignes.reduce((s, l) => s + Math.round(l.nb * (l.prixHT ?? 0) * 100) / 100, 0),
       facture: f && { id: f.id, numero: f.numero, statut: f.statut },
       emises: factures.filter((x) => x.etablissementId === etab.id && x.statut !== "BROUILLON").map((x) => ({ id: x.id, numero: x.numero, statut: x.statut })),

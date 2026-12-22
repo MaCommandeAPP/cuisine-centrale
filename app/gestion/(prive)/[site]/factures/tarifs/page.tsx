@@ -25,7 +25,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <Link href={`/gestion/${site.id}/factures`}>← Factures</Link>
       <h2>Tarifs et client de la facture mensuelle</h2>
       <p className="sous">Chaque mois, la facture des repas reprend les effectifs saisis (un repas par convive et par service) et les multiplie par ces prix. Laissez vide un prix qui ne se facture pas.</p>
-      {site.accesCuisineCentrale && <p className="sous">Cuisine centrale : les mêmes prix servent aux factures des clients livrés (repas du midi = Déjeuner, du soir = Dîner, par type de convive des commandes). Le nom et l&apos;adresse de facturation de chaque client se règlent sur sa fiche client.</p>}
+      {site.accesCuisineCentrale && <p className="sous">Cuisine centrale : les mêmes prix servent aux factures des clients livrés (repas du midi = Déjeuner, du soir = Dîner, par type de convive des commandes), sauf pour un client qui a ses <Link href={`/gestion/${site.id}/clients`}>propres prix</Link>. Le nom et l&apos;adresse de facturation de chaque client se règlent sur sa fiche client.</p>}
       {sp.ok && <div className="ok">Tarifs enregistrés.</div>}
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
       <form action={enregistrerTarifsRepas} className="carte formulaire">

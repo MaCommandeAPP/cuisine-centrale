@@ -251,6 +251,8 @@ model Etablissement {
   factureAdresse     String? // adresse de facturation ; sinon l'adresse du client
   factureSiret       String?
   factureTva         String?
+  facturation        String                 @default("REPAS") // repas livrés facturés au repas (REPAS) ou à l'élément : entrée, plat, dessert… (ELEMENT)
+  tarifs             TarifClient[]
   factures           Facture[]
   latitude           Float? // position (géocodée depuis l'adresse ou saisie)
   longitude          Float?
@@ -1048,6 +1050,20 @@ model LigneFacture {
 }
 
 // Prix facturé au client par repas, pour un service et un type de convive
+// Prix de vente propres à un client livré par une cuisine centrale (Ma gestion › Clients)
+model TarifClient {
+  id              Int           @id @default(autoincrement())
+  etablissementId Int
+  etablissement   Etablissement @relation(fields: [etablissementId], references: [id], onDelete: Cascade)
+  mode            String // REPAS (element = service) ou ELEMENT (element = composante du repas)
+  element         String
+  convive         String
+  prixHT          Float? // vide en mode REPAS : prix général de la cuisine, avec la TVA de ce client
+  tauxTva         Float         @default(10)
+
+  @@unique([etablissementId, mode, element, convive])
+}
+
 model TarifRepas {
   id      Int         @id @default(autoincrement())
   siteId  Int

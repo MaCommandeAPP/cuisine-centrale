@@ -23,13 +23,33 @@ function convivesServis(lignes: LigneRepas[]): number {
   }, 0);
 }
 
-/** Repas d'une commande par type de convive : la composante la plus commandée (entrée + plat + dessert = 1 repas). */
-export function repasDeCommande(lignes: LigneRepas[]): Map<string, number> {
+function parConviveEtComposante(lignes: LigneRepas[]) {
   const parConvive = new Map<string, Map<string, LigneRepas[]>>();
   for (const l of lignes) {
     const m = parConvive.get(l.typeConvive.nom) ?? new Map<string, LigneRepas[]>();
     m.set(l.recette.composante, [...(m.get(l.recette.composante) ?? []), l]);
     parConvive.set(l.typeConvive.nom, m);
   }
-  return new Map([...parConvive].map(([c, comp]) => [c, Math.max(0, ...[...comp.values()].map(convivesServis))]));
+  return parConvive;
+}
+
+/** Repas d'une commande par type de convive : la composante la plus commandée (entrée + plat + dessert = 1 repas). */
+export function repasDeCommande(lignes: LigneRepas[]): Map<string, number> {
+  return new Map([...parConviveEtComposante(lignes)].map(([c, comp]) => [c, Math.max(0, ...[...comp.values()].map(convivesServis))]));
+}
+
+/** Éléments d'une commande (entrée, plat, garniture…) : portions par « composante|type de convive ». Deux garnitures servies ensemble comptent une fois. */
+export function elementsDeCommande(lignes: LigneRepas[]): Map<string, number> {
+  return new Map([...parConviveEtComposante(lignes)].flatMap(([c, comp]) => [...comp].map(([composante, l]) => [`${composante}|${c}`, convivesServis(l)] as [string, number])));
+}
+
+type PrixClient = { mode: string; element: string; convive: string; prixHT: number | null; tauxTva: number };
+/**
+ * Prix de vente d'un repas (element = service) ou d'un élément (composante) pour un client.
+ * Au repas, un prix laissé vide reprend le tarif général de la cuisine ; à l'élément il n'y a pas de tarif général.
+ */
+export function prixClient(mode: string, element: string, convive: string, propres: PrixClient[], generaux: { service: string; convive: string; prixHT: number; tauxTva: number }[]) {
+  const p = propres.find((x) => x.mode === mode && x.element === element && x.convive === convive);
+  const g = mode === "ELEMENT" ? undefined : generaux.find((x) => x.service === element && x.convive === convive);
+  return { prixHT: p?.prixHT ?? g?.prixHT ?? null, tauxTva: p?.tauxTva ?? g?.tauxTva ?? 10 };
 }

@@ -1,7 +1,7 @@
 // Comptage des repas facturés et des totaux de facture.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { repasDeCommande, SERVICE_DU_REPAS } from "../lib/repas";
+import { elementsDeCommande, prixClient, repasDeCommande, SERVICE_DU_REPAS } from "../lib/repas";
 import { totauxFacture } from "../lib/factures";
 
 let recetteId = 0; // chaque ligne : un plat différent
@@ -48,4 +48,21 @@ test("un avoir (quantités négatives) annule la facture", () => {
   const lignes = [{ quantite: 405, prixHT: 3.8, tauxTva: 10 }];
   const t = totauxFacture([...lignes, ...lignes.map((x) => ({ ...x, quantite: -x.quantite }))]);
   assert.equal(t.ttc, 0);
+});
+
+test("éléments d'une commande : portions par composante et type de convive", () => {
+  const e = elementsDeCommande([
+    l(50, "Entrée", "Adulte"), l(30, "Plat", "Adulte"), l(22, "Plat", "Adulte"), l(52, "Garniture", "Adulte"), l(52, "Garniture", "Adulte"), l(10, "Plat", "Enfant"),
+  ]);
+  assert.deepEqual([...e], [["Entrée|Adulte", 50], ["Plat|Adulte", 52], ["Garniture|Adulte", 52], ["Plat|Enfant", 10]]);
+});
+
+test("prix d'un client : le sien, sinon le tarif général (au repas seulement)", () => {
+  const generaux = [{ service: "Déjeuner", convive: "Adulte", prixHT: 5, tauxTva: 10 }];
+  const p = (mode: string, element: string, prixHT: number | null, tauxTva = 10) => ({ mode, element, convive: "Adulte", prixHT, tauxTva });
+  assert.deepEqual(prixClient("REPAS", "Déjeuner", "Adulte", [], generaux), { prixHT: 5, tauxTva: 10 });
+  assert.deepEqual(prixClient("REPAS", "Déjeuner", "Adulte", [p("REPAS", "Déjeuner", 4.2, 5.5)], generaux), { prixHT: 4.2, tauxTva: 5.5 });
+  assert.deepEqual(prixClient("REPAS", "Déjeuner", "Adulte", [p("REPAS", "Déjeuner", null, 5.5)], generaux), { prixHT: 5, tauxTva: 5.5 });
+  assert.deepEqual(prixClient("ELEMENT", "Pain", "Adulte", [p("ELEMENT", "Pain", 0)], generaux), { prixHT: 0, tauxTva: 10 });
+  assert.equal(prixClient("ELEMENT", "Plat", "Adulte", [p("REPAS", "Déjeuner", 4)], generaux).prixHT, null);
 });

@@ -3,7 +3,7 @@
 /** Nom du logiciel affiché sur le site : à changer ici seulement. */
 export const NOM_LOGICIEL = "Repasto";
 
-export const DESCRIPTION_SITE = "Le logiciel des cuisines centrales et de la restauration collective : commandes des établissements, production, allotissement, livraisons, HACCP et gestion des sites.";
+export const DESCRIPTION_SITE = "Le logiciel de la restauration collective, cuisine sur place ou cuisine centrale : menus, commandes, production, livraisons, HACCP et gestion des sites.";
 
 /** Présentation publique de chaque module vendu (clés de MODULES_VENDABLES). */
 export const PRESENTATION_MODULES: Record<string, string> = {

@@ -20,7 +20,7 @@
 
 .accueil { background: var(--bleu-site); color: #fff; display: flex; flex-direction: column; min-height: min(calc(100svh - 64px), 860px); }
 .accroche { width: 100%; max-width: calc(1240px + 2 * var(--marge)); margin: 0 auto; padding: clamp(28px, 5vh, 64px) var(--marge) 12px; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 24px 64px; align-items: end; }
-.accroche p { font-size: 18px; max-width: 46ch; }
+.accroche p { font-size: 18px; max-width: 48ch; }
 .bouton { display: inline-flex; align-items: center; min-height: 48px; margin-top: 20px; padding: 0 24px; border-radius: 6px; background: var(--orange-vif); color: #1a1d23; font-weight: 600; }
 .bouton:hover { background: #ffb066; color: #1a1d23; text-decoration: none; }
 .dessin { display: block; width: 100%; flex: 1 1 300px; min-height: 300px; }
@@ -32,14 +32,28 @@
 .etape > img { width: 100%; border: 1px solid var(--bord); border-radius: 8px; }
 .inverse { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .inverse > div { order: 2; }
-.grande { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
-.livraison { grid-template-columns: minmax(0, 5fr) minmax(0, 4.4fr) minmax(0, 2.6fr); column-gap: clamp(20px, 3vw, 40px); }
-.etape > .telephone { border: 7px solid var(--nuit); border-radius: 28px; }
-.note { font-size: 14px; color: var(--texte-3); margin-top: calc(-1 * clamp(24px, 4vw, 72px)) !important; }
+.scenes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--primaire-clair); }
+.scenes article { padding-bottom: clamp(28px, 4vw, 56px); }
+.scenes svg { display: block; width: 100%; aspect-ratio: 400 / 260; }
+.scenes h3 { margin: 28px clamp(20px, 2.5vw, 40px) 8px; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.scenes p { margin: 0 clamp(20px, 2.5vw, 40px); max-width: 46ch; color: var(--texte-2); }
+
+.centrale { background: var(--bleu-site); color: #fff; }
+.centraleTexte { padding: clamp(48px, 6vw, 88px) max(var(--marge), calc((100% - 1240px) / 2)) 20px; }
+.centraleTexte h2 { max-width: 22ch; }
+.centraleTexte ol { list-style: none; margin: 32px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 32px; }
+.centraleTexte li { border-top: 2px solid #7fb0ff; padding-top: 14px; font-size: 16px; }
+.centraleTexte strong { display: block; font-size: 19px; margin-bottom: 4px; }
+.camion { display: block; width: 100%; height: clamp(280px, 32vw, 460px); }
+.ecrans { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6.3fr) minmax(0, 2.2fr); gap: 24px clamp(20px, 2.5vw, 36px); align-items: end; }
+.ecrans figure { margin: 0; }
+.ecrans img { width: 100%; border: 1px solid var(--bord); border-radius: 8px; }
+.ecrans figcaption { margin-top: 14px; font-weight: 600; }
+.ecrans .telephone { border: 6px solid var(--nuit); border-radius: 24px; }
+.bande:has(.note) { padding-bottom: clamp(40px, 5vw, 64px); }
+.note { font-size: 14px; color: var(--texte-3); margin-top: calc(-1 * clamp(28px, 5vw, 88px)) !important; }
 
 .sombre { background: var(--nuit); color: #fff; }
-.sombre .etape > div p { color: #c9cfd9; }
-.sombre .etape > img { border: 0; }
 
 .claire { background: var(--primaire-clair); gap: 14px; }
 .chapeau { max-width: 60ch; color: var(--texte-2); }
@@ -48,7 +62,6 @@
 .modules dt { font-size: 18px; font-weight: 600; color: var(--primaire-fonce); }
 .modules dd { margin: 4px 0 0; font-size: 16px; color: var(--texte-2); }
 
-.bleue { background: var(--bleu-site); color: #fff; }
 .portes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px clamp(32px, 6vw, 96px); align-items: center; }
 .portes > div { display: grid; gap: 16px; max-width: 56ch; }
 .porteCreateur { padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .4); }
@@ -71,14 +84,16 @@
 
 @media (max-width: 860px) {
   .entete nav { display: none; }
-  .accroche, .etape, .inverse, .grande, .portes { grid-template-columns: minmax(0, 1fr); }
+  .accroche, .etape, .inverse, .portes { grid-template-columns: minmax(0, 1fr); }
   .inverse > div { order: 0; }
-  .livraison { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); column-gap: 14px; }
-  .livraison > div { grid-column: 1 / -1; }
-  .etape > .telephone { border-width: 4px; border-radius: 16px; }
+  .scenes { grid-template-columns: minmax(0, 1fr); }
+  .centraleTexte ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ecrans { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .ecrans figure:last-child { max-width: 300px; }
 }
 @media (max-width: 480px) {
   .entete { gap: 0; }
+  .centraleTexte ol { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .entete .logo { height: 36px; }
   .entete a { font-size: 14px; padding-inline: 8px; }
   .entete .connexion { padding-inline: 12px; }

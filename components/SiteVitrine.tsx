@@ -4,6 +4,7 @@ import { NOM_LOGICIEL, PRESENTATION_MODULES } from "@/lib/site-vitrine";
 import { adresseEditeur } from "@/lib/societes";
 import CamionEnCoupe from "./CamionEnCoupe";
 import FormEspaceClient from "./FormEspaceClient";
+import { LignePlateaux, SceneFournisseurs, SceneHaccp, SceneMenus } from "./IllustrationsSite";
 import s from "./SiteVitrine.module.css";
 
 // Site du logiciel : une seule page, servie sur le domaine principal (mode plusieurs sociétés).
@@ -26,7 +27,7 @@ export default async function SiteVitrine() {
     <div className={s.site}>
       <header className={s.entete}>
         <a href="#haut" className={s.nom}><Logo /></a>
-        <nav aria-label="Sections de la page"><a href="#journee">Le logiciel</a><a href="#modules">Modules</a></nav>
+        <nav aria-label="Sections de la page"><a href="#logiciel">Le logiciel</a><a href="#cuisine-centrale">Cuisine centrale</a><a href="#modules">Modules</a></nav>
         <a href={createur} className={s.createur}>Espace créateur</a>
         <a href="#connexion" className={s.connexion}>Espace client</a>
       </header>
@@ -34,54 +35,57 @@ export default async function SiteVitrine() {
       <div className={s.corps} id="haut">
         <section className={s.accueil}>
           <div className={s.accroche}>
-            <h1>Le logiciel des cuisines centrales, de la commande à la livraison</h1>
+            <h1>Toute votre restauration collective dans un seul logiciel</h1>
             <div>
-              <p>Vos établissements commandent en ligne. Vous obtenez le plan de production, les achats, la place de chaque caisse et les tournées du jour.</p>
+              <p>Écoles, EHPAD, entreprises, cuisine sur place ou cuisine centrale : menus, commandes, HACCP et gestion des sites au même endroit.</p>
               <a href="#connexion" className={s.bouton}>Se connecter</a>
             </div>
           </div>
-          <CamionEnCoupe className={s.dessin} />
+          <LignePlateaux className={s.dessin} />
         </section>
 
-        <section className={s.bande} id="journee">
+        <section className={s.bande} id="logiciel">
           <div className={s.etape}>
             <div>
-              <h2>Les établissements commandent eux-mêmes</h2>
-              <p>Écoles, crèches, EHPAD ou entreprises saisissent leurs quantités par plat, type de convive et texture. À l&apos;heure limite, la commande se verrouille toute seule.</p>
-              <p>Un lien reçu par e-mail suffit pour entrer, sans mot de passe à retenir.</p>
+              <h2>Un plat, la bonne quantité pour chacun</h2>
+              <p>Chaque fiche recette porte un grammage par type de convive, ses allergènes, ses textures et son coût par portion.</p>
+              <p>Changez un grammage : la production et les achats se recalculent.</p>
             </div>
-            <Capture nom="commandes" l={1600} h={1280} alt="Page de commande d'une école : repas à commander, commandes envoyées et heure limite" />
+            <Capture nom="recette" l={1600} h={898} alt="Fiche recette du bœuf bourguignon : grammages bruts et coût par portion pour chaque type de convive" />
           </div>
           <div className={`${s.etape} ${s.inverse}`}>
             <div>
-              <h2>La production se calcule toute seule</h2>
-              <p>Portions par recette, convive et texture, matières premières selon vos grammages, quantités à acheter une fois le stock déduit.</p>
-              <p>Les étiquettes sortent avec le lot, les allergènes, la DLC et votre numéro d&apos;agrément.</p>
+              <h2>Chaque site suit ses repas et ses dépenses</h2>
+              <p>Le responsable saisit ses effectifs, ses achats, son personnel et ses frais. Il voit son coût de revient par repas et sa part de produits EGalim.</p>
+              <p>Le siège compare tous les sites, au mois ou depuis janvier.</p>
             </div>
-            <Capture nom="production" l={1600} h={1122} alt="Plan de production : portions par recette, type de convive et texture" />
+            <Capture nom="gestion" l={1600} h={1012} alt="Achats d'un restaurant scolaire : total du mois, part de produits durables et bio, factures" />
           </div>
         </section>
 
-        <section className={`${s.bande} ${s.sombre}`}>
-          <div className={`${s.etape} ${s.grande}`}>
-            <div>
-              <h2>Chaque client a sa place sur les étagères</h2>
-              <p>Décrivez votre local : l&apos;application place les étagères et donne un numéro à chaque client, gros clients en bas, petits clients en haut.</p>
-              <p>Au chargement, le chauffeur lit le numéro sur son téléphone et signale ce qui manque.</p>
-            </div>
-            <Capture nom="allotissement" l={1676} h={1066} alt="Vue 3D du local d'allotissement : étagères et caisses numérotées par client" />
-          </div>
+        <section className={s.scenes}>
+          <article><SceneMenus /><h3>Les menus de la semaine</h3><p>Composez-les par type de convive, partagez-les avec les sites et imprimez-les avec les allergènes.</p></article>
+          <article><SceneFournisseurs /><h3>Les commandes fournisseurs</h3><p>Un bon de commande par fournisseur, envoyé par e-mail ou EDI. La réception met à jour les stocks et les prix.</p></article>
+          <article><SceneHaccp /><h3>Les contrôles HACCP</h3><p>Températures, cuissons, nettoyage et plats témoins. Un écart ouvre une non-conformité, et chaque lot se retrouve.</p></article>
         </section>
 
+        <section className={s.centrale} id="cuisine-centrale">
+          <div className={s.centraleTexte}>
+            <h2>Et pour les cuisines centrales, toute la chaîne jusqu&apos;au client</h2>
+            <ol>
+              <li><strong>Commandes</strong>Les établissements commandent en ligne, jusqu&apos;à l&apos;heure limite.</li>
+              <li><strong>Production</strong>Portions, matières premières et étiquettes se calculent seules.</li>
+              <li><strong>Allotissement</strong>Chaque client a son numéro et sa place sur les étagères.</li>
+              <li><strong>Livraison</strong>Le chauffeur suit sa tournée et ses températures sur son téléphone.</li>
+            </ol>
+          </div>
+          <CamionEnCoupe className={s.camion} />
+        </section>
         <section className={s.bande}>
-          <div className={`${s.etape} ${s.livraison}`}>
-            <div>
-              <h2>Des tournées qui tiennent dans la journée</h2>
-              <p>L&apos;assistant répartit les arrêts selon les horaires de réception, la capacité des camions et la durée maximale de la tournée.</p>
-              <p>Le chauffeur scanne son QR code, suit ses arrêts, relève les températures et valide chaque livraison. La cuisine le voit en direct.</p>
-            </div>
-            <Capture nom="livraisons" l={1232} h={1520} alt="Plan de livraison : deux tournées avec l'ordre et l'heure de chaque arrêt" />
-            <Capture nom="chauffeur" l={780} h={1560} alt="Téléphone du chauffeur : numéro d'allot, étagère, heure prévue et itinéraire de chaque arrêt" className={s.telephone} />
+          <div className={s.ecrans}>
+            <figure><Capture nom="commandes" l={1600} h={1280} alt="Page de commande d'une école : repas à commander, commandes envoyées et heure limite" /><figcaption>L&apos;école commande ses repas</figcaption></figure>
+            <figure><Capture nom="allotissement" l={1676} h={1066} alt="Vue 3D du local d'allotissement : étagères et caisses numérotées par client" /><figcaption>La cuisine range les caisses, en 3D</figcaption></figure>
+            <figure><Capture nom="chauffeur" l={780} h={1560} alt="Téléphone du chauffeur : numéro d'allot, étagère, heure prévue et itinéraire de chaque arrêt" className={s.telephone} /><figcaption>Le chauffeur livre</figcaption></figure>
           </div>
           <p className={s.note}>Écrans de l&apos;application avec des données d&apos;exemple.</p>
         </section>
@@ -94,7 +98,7 @@ export default async function SiteVitrine() {
           </dl>
         </section>
 
-        <section className={`${s.bande} ${s.bleue}`} id="connexion">
+        <section className={`${s.bande} ${s.sombre}`} id="connexion">
           <div className={s.portes}>
             <div>
               <h2>Votre espace, à votre adresse</h2>

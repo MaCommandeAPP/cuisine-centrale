@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { db } from "./db";
 import { exigerRole, utilisateurConnecte, type UtilisateurConnecte, sitesAttribues } from "./auth";
 import { aujourdhuiISO, versDate } from "./dates";
-import { elementsDuService, prixClient, quantitesAFacturer, repasDeCommande, SERVICE_DU_REPAS } from "./repas";
+import { lignesDuService, prixClient, quantitesAFacturer, repasDeCommande, SERVICE_DU_REPAS } from "./repas";
 import { ecartATraiter, groupeValide, heuresMission, HEURES_TEMPS_PLEIN, montantMission, provisionActive, RUBRIQUE_INTERIM, RUBRIQUE_PERSONNEL_CEDE, montantCession, type GroupeFrais } from "./compte-calcul";
 export { repasDeCommande, SERVICE_DU_REPAS };
 
@@ -421,13 +421,12 @@ export async function livraisonsAFacturer(site: { id: number }, mois: string): P
     for (const [cle, n] of quantitesAFacturer(c.repas, c.lignes, x.etab.facturation, gouterAPart)) x.nb.set(cle, (x.nb.get(cle) ?? 0) + n);
     parClient.set(c.etablissementId, x);
   }
-  const ordreElements = SERVICES_GESTION.flatMap(elementsDuService);
   const clients = [...parClient.values()].map(({ etab, nb, nbCommandes, nbRepas }) => {
-    const aLElement = etab.facturation === "ELEMENT";
-    const rangS = (s: string) => (aLElement ? ordreElements : SERVICES_GESTION).indexOf(s);
+    const ordre = SERVICES_GESTION.flatMap((s) => lignesDuService(etab.facturation, s));
+    const rangS = (s: string) => ordre.indexOf(s);
     const lignes: LigneRepasMois[] = [...nb].filter(([, n]) => n > 0).map(([cle, n]) => {
       const [service, convive] = cle.split("|");
-      return { service, convive, nb: n, unite: aLElement ? "portion" : "repas", ...prixClient(etab.facturation, service, convive, etab.tarifs, tarifs) };
+      return { service, convive, nb: n, unite: etab.facturation === "ELEMENT" ? "portion" : "repas", ...prixClient(etab.facturation, service, convive, etab.tarifs, tarifs) };
     }).sort((a, b) => rangS(a.service) - rangS(b.service) || a.convive.localeCompare(b.convive));
     const f = factures.find((x) => x.etablissementId === etab.id && x.statut === "BROUILLON") ?? null;
     return {

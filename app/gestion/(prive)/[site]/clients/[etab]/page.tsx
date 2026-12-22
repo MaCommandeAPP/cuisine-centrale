@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { exigerSiteGestion, SERVICES_GESTION, SERVICE_DU_REPAS } from "@/lib/gestion";
-import { elementsDuService } from "@/lib/repas";
+import { lignesDuService, MODES_FACTURATION } from "@/lib/repas";
 import { enregistrerTarifsClient } from "@/lib/actions-gestion";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const general = (s: string, c: string) => generaux.find((t) => t.service === s && t.convive === c);
   const tauxDe = (c: string) => (client.tarifs.find((t) => t.convive === c) ?? generaux.find((t) => t.convive === c))?.tauxTva ?? (/école|scolaire/i.test(client.type) ? 5.5 : 10);
   const taux = [...new Set([...tva.map((x) => x.taux), ...convives.map(tauxDe)])].sort((a, b) => a - b);
-  const grille = (mode: "REPAS" | "ELEMENT", titre: string, groupes: { titre: string | null; elements: string[] }[]) => (
+  const servis = [...services, ...(gouters && !services.includes("Goûter") ? ["Goûter"] : [])];
+  const groupes = (mode: string) => servis.map((service) => { const elements = lignesDuService(mode, service); return { titre: elements.length > 1 ? service : null, elements }; });
+  const grille = (mode: string, titre: string, groupes: { titre: string | null; elements: string[] }[]) => (
     <div className={`tableau grille-${mode.toLowerCase()}`}><table className="table-gestion">
       <thead><tr><th>{titre}</th>{convives.map((c) => <th key={c} className="n">{c}</th>)}</tr></thead>
       <tbody>{groupes.flatMap((g) => [
@@ -60,12 +62,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {convives.map((c) => <input key={c} type="hidden" name="convive" value={c} />)}
         <h3 style={{ margin: 0 }}>Comment facturer ce client ?</h3>
         <div className="ligne">
-          <label className="ligne"><input type="radio" name="facturation" value="REPAS" defaultChecked={client.facturation !== "ELEMENT"} /> Au repas</label>
-          <label className="ligne"><input type="radio" name="facturation" value="ELEMENT" defaultChecked={client.facturation === "ELEMENT"} /> À l&apos;élément (entrée, plat, dessert…)</label>
+          {MODES_FACTURATION.map((m) => <label key={m.code} className="ligne"><input type="radio" name="facturation" value={m.code} defaultChecked={client.facturation === m.code} /> <span><strong>{m.libelle}</strong> <span className="muted">({m.detail})</span></span></label>)}
         </div>
         {grille("REPAS", "Prix par repas", [{ titre: null, elements: services }])}
         <p className="muted grille-repas" style={{ margin: 0 }}>Une case vide reprend le tarif général, affiché en gris quand il existe.{services.includes("Goûter") && " Sans prix de goûter, le goûter reste compris dans le déjeuner."}</p>
-        {grille("ELEMENT", "Prix par élément", [...services, ...(gouters && !services.includes("Goûter") ? ["Goûter"] : [])].map((s) => { const elements = elementsDuService(s); return { titre: elements.length > 1 ? s : null, elements }; }))}
+        {grille("NOMBRE", "Prix selon le nombre d'éléments", groupes("NOMBRE"))}
+        <p className="muted grille-nombre" style={{ margin: 0 }}>Le nombre d&apos;éléments vient de la commande : 10 purées et 6 compotes font 6 repas à 2 éléments et 4 repas à 1 élément. Un légume et un féculent comptent pour deux ; le pain ne compte pas. Laissez vides les formules que ce client ne prend pas.</p>
+        {grille("ELEMENT", "Prix par élément", groupes("ELEMENT"))}
         <p className="muted grille-element" style={{ margin: 0 }}>Chaque portion commandée est facturée à ce prix. Mettez 0 pour un élément offert : une case vide bloque la facture si l&apos;élément est commandé. Deux garnitures servies ensemble comptent une fois.</p>
         <p className="muted" style={{ margin: 0 }}>Les services proposés sont ceux de la gestion ; ils se choisissent dans <Link href={`/gestion/${site.id}/reglages`}>Réglages du site</Link>.{sansCommande.length > 0 && ` ${sansCommande.join(" et ")} : le prix est enregistré, mais ce service ne se commande pas encore dans l'application ; ajoutez-le à la main sur la facture.`}</p>
         <div className="ligne">

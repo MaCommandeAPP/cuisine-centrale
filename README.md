@@ -44,7 +44,7 @@ Application web organisée en espaces :
 
 **Ma gestion** : dans un code de gestion, le compte du mois, le pilotage et les saisies sont réunis dans une seule app, avec un sous-onglet pour chacun en haut des pages. Le menu de gauche montre les pages du sous-onglet choisi. Une page rejoint un sous-onglet par son champ `onglet` dans `lib/espaces.ts`.
 
-**Prix de vente par client** (Ma gestion › Clients, pour une cuisine centrale) : chaque client livré se facture au repas ou à l'élément (entrée, plat, garniture… de chaque service), pour les services cochés dans les réglages du site, avec un prix HT par type de convive. Au repas, une case vide reprend le tarif général de Factures › Tarifs. Ces prix servent aux factures des clients livrés et au compte du mois.
+**Prix de vente par client** (Ma gestion › Clients, pour une cuisine centrale) : chaque client livré se facture au repas, au nombre d'éléments du repas (« Déjeuner · 2 éléments », pour la petite enfance et les goûters ; compté d'après la commande) ou à l'élément (entrée, plat, garniture… de chaque service), pour les services cochés dans les réglages du site, avec un prix HT par type de convive. Au repas, une case vide reprend le tarif général de Factures › Tarifs. Ces prix servent aux factures des clients livrés et au compte du mois.
 
 **Téléphone et tablette** : quand un tableau est plus large que l'écran, `components/TableauxMobiles.tsx` l'affiche en fiches (une par ligne) sur téléphone, ou le fait défiler de côté avec la première colonne figée. Sur tablette, seules les lignes à remplir passent en fiches. Pour garder un tableau en grille, ajoutez `data-tableau="defile"`. Les règles sont dans `lib/tableaux-mobiles.ts`.
 

@@ -13,7 +13,7 @@ import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFac
 import { pageDuGroupe, rubriquesFrais } from "./compte";
 import { groupeValide } from "./compte-calcul";
 import { moisVerrouille } from "./cloture";
-import { elementsDuService } from "./repas";
+import { lignesDuService, MODES_FACTURATION } from "./repas";
 import { versDate } from "./dates";
 import { geocoder } from "./geo";
 import { livraisonsParDefaut } from "./parametres";
@@ -632,19 +632,19 @@ export async function enregistrerTarifsRepas(f: FormData) {
   redirect(`${retour}?ok=1`);
 }
 
-// Prix de vente d'un client livré (Ma gestion › Clients) : au repas ou à l'élément, par type de convive
+// Prix de vente d'un client livré (Ma gestion › Clients) : au repas, au nombre d'éléments ou à l'élément, par type de convive
 export async function enregistrerTarifsClient(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
   await exigerSiteGestion(siteId, "factures");
   const etablissementId = ent(f, "etablissementId") ?? 0;
   const etab = await db.etablissement.findFirst({ where: { id: etablissementId, cuisineId: siteId } });
   if (!etab) return redirect(`/gestion/${siteId}/clients`);
-  const facturation = txt(f, "facturation") === "ELEMENT" ? "ELEMENT" : "REPAS";
+  const facturation = MODES_FACTURATION.find((m) => m.code === txt(f, "facturation"))?.code ?? "REPAS";
   const retour = `/gestion/${siteId}/clients/${etab.id}`;
   const convives = f.getAll("convive").map(String).filter(Boolean);
   const generaux = await db.tarifRepas.findMany({ where: { siteId } });
   const data: { etablissementId: number; mode: string; element: string; convive: string; prixHT: number | null; tauxTva: number }[] = [];
-  for (const [mode, elements] of [["REPAS", SERVICES_GESTION], ["ELEMENT", SERVICES_GESTION.flatMap(elementsDuService)]] as const) for (const convive of convives) {
+  for (const [mode, elements] of MODES_FACTURATION.map((m) => [m.code, SERVICES_GESTION.flatMap((s) => lignesDuService(m.code, s))] as const)) for (const convive of convives) {
     const tauxTva = decf(f, `tva|${convive}`) ?? 10;
     for (const element of elements) {
       const champ = `prix|${mode}|${element}|${convive}`;

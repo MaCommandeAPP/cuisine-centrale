@@ -591,7 +591,7 @@ fieldset.coches legend { font-size:13px; font-weight:600; padding:0 4px; }
 /* Prix par client : seule la grille du mode choisi est visible, l'autre reste enregistrée */
 .prix-client .ligne .champ { width:auto; }
 .prix-client .groupe-service td { background:var(--fond, #f3f5f8); }
-.prix-client:has(input[value=ELEMENT]:checked) .grille-repas, .prix-client:has(input[value=REPAS]:checked) .grille-element { display:none; }
+.prix-client:not(:has(input[value=REPAS]:checked)) .grille-repas, .prix-client:not(:has(input[value=NOMBRE]:checked)) .grille-nombre, .prix-client:not(:has(input[value=ELEMENT]:checked)) .grille-element { display:none; }
 
 /* Envoi des factures au siège par décade, inventaire */
 .envois-decade { display:flex; flex-direction:column; gap:10px; margin-bottom:16px; }

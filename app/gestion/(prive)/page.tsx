@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import OublierGestion from "@/components/OublierGestion";
 import { aDroitCuisine, libelleFonction } from "@/lib/droits";
-import GrilleApps from "@/components/GrilleApps";
+import Accueil from "@/components/Accueil";
 import MenuAdmin from "@/components/MenuAdmin";
 import MenuCuisine from "@/components/MenuCuisine";
 import { espaceEquipe } from "@/lib/espaces";
@@ -24,26 +24,31 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
     const sp = await searchParams;
     const details = await db.siteGestion.findMany({ where: { id: { in: mesSites.map((x) => x.id) } }, orderBy: { code: "asc" } });
     const espace = await espaceEquipe(u);
+    const tableau = (
+      <>
+        <VueConsolidee sites={details} mois={moisValide(sp.mois)} cumul={sp.cumul === "1"} base="/gestion" lienCodes="/gestion" code={Number(sp.code) || undefined} />
+        <h3>Mes codes de gestion</h3>
+        <div className="grille-sites">
+          {details.map((x) => (
+            <Link key={x.id} href={`/gestion/${x.id}`} className="carte carte-site">
+              <span className="code-gestion grand">{x.code}</span>
+              <strong>{x.nom}</strong>
+              <span className="muted">{x.type}{x.responsable ? ` · ${x.responsable}` : ""}</span>
+              <span className="lien-ouvrir">Ouvrir la gestion →</span>
+            </Link>
+          ))}
+        </div>
+      </>
+    );
     return (
       <div className="app">
         <OublierGestion />
         <MenuCuisine u={u} profil />
         <main>
           <div className="entete-page">
-            <div><h2>Mon profil · {u.nom}</h2><p className="sous">{libelleFonction(u.fonction) ?? "Équipe"} · choisissez un code de gestion pour l&apos;ouvrir, ou suivez-les ensemble ci-dessous.</p></div>
+            <div><h2>Mon profil · {u.nom}</h2><p className="sous">{libelleFonction(u.fonction) ?? "Équipe"} · vos codes de gestion, ensemble ou un par un.</p></div>
           </div>
-          {espace.accueil === "/gestion" && <GrilleApps espace={espace} />}
-          <div className="grille-sites">
-            {details.map((x) => (
-              <Link key={x.id} href={`/gestion/${x.id}`} className="carte carte-site">
-                <span className="code-gestion grand">{x.code}</span>
-                <strong>{x.nom}</strong>
-                <span className="muted">{x.type}{x.responsable ? ` · ${x.responsable}` : ""}</span>
-                <span className="lien-ouvrir">Ouvrir la gestion →</span>
-              </Link>
-            ))}
-          </div>
-          <VueConsolidee sites={details} mois={moisValide(sp.mois)} cumul={sp.cumul === "1"} base="/gestion" lienCodes="/gestion" code={Number(sp.code) || undefined} />
+          {espace.accueil === "/gestion" ? <Accueil espace={espace}>{tableau}</Accueil> : tableau}
         </main>
       </div>
     );

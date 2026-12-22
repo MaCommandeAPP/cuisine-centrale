@@ -1184,7 +1184,37 @@ nav.menu .logo-app svg { width: 19px; height: 19px; }
 }
 .entete-page + .apps, .choix-site + .apps { margin-top: 8px; }
 nav.menu .selecteur-site + .marque { padding-top: 8px; }
-@media (min-width: 701px) { body:not(:has(nav.menu)) .apps ~ .grille:has(.stat) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Accueil avec tableau de bord : les apps en petit à gauche, les chiffres à droite */
+.accueil { display: grid; grid-template-columns: 228px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 8px; }
+.accueil-corps > :first-child { margin-top: 0; }
+.accueil .apps { position: sticky; top: calc(var(--hauteur-barre) + var(--hauteur-onglets) + 16px); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.accueil .app-tuile { padding: 11px 3px 10px; }
+.accueil .app-icone { width: 36px; height: 36px; margin-bottom: 6px; border-radius: 9px; }
+.accueil .app-icone svg { width: 20px; height: 20px; }
+.accueil .app-tuile strong { max-width: 100%; font-size: 12px; overflow-wrap: break-word; }
+.accueil .app-tuile small { display: none; }
+.accueil .app-badge { position: static; margin-top: 5px; font-size: 10.5px; padding: 1px 6px; }
+.accueil .gs-kpi { margin: 0; }
+.accueil .deux-colonnes { grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); }
+.accueil .deux-colonnes > section, .accueil details.carte { min-width: 0; }
+.accueil .deux-colonnes > section:has(> table), .accueil details.carte { overflow-x: auto; }
+.accueil .grille-sites { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.accueil .table-consolidee code { white-space: nowrap; }
+main:has(> .accueil, > * > .accueil) { --largeur-page: 1480px; }
+main:has(> .accueil, > * > .accueil) > * { max-width: var(--largeur-page); }
+body.avec-barre:not(:has(nav.menu)) .app > main:has(> .accueil, > * > .accueil) { padding-left: max(36px, calc((100% - var(--largeur-page)) / 2)); padding-right: max(36px, calc((100% - var(--largeur-page)) / 2)); }
+@media (min-width: 701px) { .accueil .grille:has(.stat) { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }
+@media (min-width: 1200px) { .accueil .gs-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { .accueil { grid-template-columns: 112px minmax(0, 1fr); gap: 16px; } .accueil .apps { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 960px) { body.avec-barre:not(:has(nav.menu)) .app > main:has(> .accueil, > * > .accueil) { padding-left: 16px; padding-right: 16px; } }
+@media (max-width: 700px) {
+  .accueil { grid-template-columns: minmax(0, 1fr); }
+  .accueil .apps { position: static; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .accueil .app-tuile { padding: 8px 0; } .accueil .app-tuile strong { font-size: 10px; }
+  .accueil .gs-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+@media print { .accueil { display: block; } }
 
 /* Commandes reçues : prévisionnel */
 .previsionnel { display:flex; flex-direction:column; gap:16px; }

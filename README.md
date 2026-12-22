@@ -165,6 +165,15 @@ Pour servir des clients sur Internet, il faut un serveur et un nom de domaine do
 
 Votre installation actuelle peut devenir une société comme les autres : *Nouvelle société › Avancé : brancher une base qui existe déjà*, avec l'adresse `DATABASE_URL` actuelle. Ses données sont gardées.
 
+### Le site du logiciel
+
+Le domaine principal (`https://macommande.fr`, pour essayer : `http://localhost:3000`) affiche le site du logiciel, en une seule page : présentation, modules et deux accès.
+
+- **Espace client** : le client tape l'identifiant (ou l'adresse) de sa société et arrive sur sa page de connexion, ou sur celle des codes de gestion.
+- **Espace créateur** : lien vers votre espace éditeur, protégé par votre mot de passe.
+
+Le nom du logiciel et les textes des modules se changent dans `lib/site-vitrine.ts`, la page dans `components/SiteVitrine.tsx`, le logo et les images dans `public/site/`. Sans le mode plusieurs sociétés, le site n'apparaît pas.
+
 ### Donner l'accès à une nouvelle société
 
 Espace éditeur › **Nouvelle société** : nom, identifiant (début de son adresse), nom et e-mail de son administrateur, fin d'abonnement. L'application crée une base vierge (aucune donnée de démonstration) et le compte de l'administrateur, puis affiche son **lien d'accès** (valable 7 jours, une fois), à lui envoyer (ou envoyé par e-mail si `SMTP_URL` est dans votre `.env`). Il choisit son mot de passe et l'assistant **Premiers pas** le guide : entreprise et agrément, types de convives, clients, codes de gestion (autant qu'il veut, cuisine centrale ou non, chaque cuisine centrale avec son propre agrément), comptes de l'équipe, e-mails et IA.

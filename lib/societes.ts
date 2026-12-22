@@ -1,7 +1,7 @@
 // Registre des sociétés clientes (mode « plusieurs sociétés ») : une base de données par société, même application pour toutes.
 // Le registre vit dans une base à part (EDITEUR_DATABASE_URL), réservée à l'éditeur du logiciel.
 import { PrismaClient } from "@prisma/client";
-import { analyserHote, multiSocietes, type Hote } from "./hote";
+import { analyserHote, multiSocietes, SOUS_DOMAINE_EDITEUR, type Hote } from "./hote";
 
 export type StatutSociete = "ACTIVE" | "SUSPENDUE";
 
@@ -160,10 +160,22 @@ export function urlNouvelleBase(identifiant: string) {
   return { url: u.toString(), nomBase };
 }
 
-/** Adresse web d'une société, sur le modèle de l'adresse de l'espace éditeur (même protocole et même port). */
-export function adresseSociete(s: Pick<Societe, "identifiant" | "domaine">, hoteEditeur: string | null, proto = "https") {
-  const port = (hoteEditeur ?? "").match(/:\d+$/)?.[0] ?? "";
+/** Adresse web d'une société, sur le modèle de l'adresse ouverte, espace éditeur ou site (même protocole et même port). */
+export function adresseSociete(s: Pick<Societe, "identifiant" | "domaine">, hoteOuvert: string | null, proto = "https") {
+  const port = (hoteOuvert ?? "").match(/:\d+$/)?.[0] ?? "";
   if (s.domaine) return `${proto}://${s.domaine}${port}`;
-  const base = (hoteEditeur ?? "").replace(/:\d+$/, "").replace(/^editeur\./, "");
+  const base = (hoteOuvert ?? "").replace(/:\d+$/, "").replace(/^(editeur|www)\./, "");
   return `${proto}://${s.identifiant}.${base || process.env.DOMAINE_PRINCIPAL || "localhost"}${port}`;
 }
+
+/** Adresse web d'une société d'après la requête en cours (depuis l'espace éditeur ou le site). */
+export async function adresseWeb(s: Pick<Societe, "identifiant" | "domaine">) {
+  const { headers } = await import("next/headers");
+  const h = await headers();
+  const hote = await hoteRequete();
+  const proto = h.get("x-forwarded-proto") ?? (/(^|\.)localhost(:\d+)?$|^127\./.test(hote ?? "") ? "http" : "https");
+  return adresseSociete(s, hote, proto);
+}
+
+/** Adresse de l'espace éditeur (le créateur du logiciel) d'après la requête en cours. */
+export const adresseEditeur = () => adresseWeb({ identifiant: SOUS_DOMAINE_EDITEUR, domaine: null });

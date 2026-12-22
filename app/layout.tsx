@@ -2,21 +2,27 @@ import "@fontsource/ibm-plex-sans/400.css";
 import "@fontsource/ibm-plex-sans/500.css";
 import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/ibm-plex-sans/700.css";
+import type { Metadata } from "next";
 import "./globals.css";
 import Ergonomie from "@/components/Ergonomie";
 import PageSociete from "@/components/PageSociete";
+import SiteVitrine from "@/components/SiteVitrine";
+import { DESCRIPTION_SITE, NOM_LOGICIEL } from "@/lib/site-vitrine";
 import { etatAdresse } from "@/lib/societes";
 
-export const metadata = { title: "Restauration collective" };
+export async function generateMetadata(): Promise<Metadata> {
+  if ((await etatAdresse()).type !== "racine") return { title: "Restauration collective" };
+  return { title: `${NOM_LOGICIEL} · Logiciel de restauration collective`, description: DESCRIPTION_SITE };
+}
 export const viewport = { width: "device-width", initialScale: 1 };
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  // Plusieurs sociétés : l'adresse doit mener à une société active (ou à l'espace éditeur)
+  // Domaine principal : le site du logiciel. Plusieurs sociétés : l'adresse doit mener à une société active (ou à l'espace éditeur)
   const etat = await etatAdresse();
-  const bloque = etat.type === "racine" || etat.type === "inconnue" || etat.type === "suspendue";
+  const bloque = etat.type === "inconnue" || etat.type === "suspendue";
   return (
     <html lang="fr">
-      <body>{bloque ? <PageSociete etat={etat} /> : children}<Ergonomie /></body>
+      <body>{etat.type === "racine" ? <SiteVitrine /> : bloque ? <PageSociete etat={etat} /> : children}<Ergonomie /></body>
     </html>
   );
 }

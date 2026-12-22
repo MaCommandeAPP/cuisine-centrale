@@ -2,7 +2,7 @@ import type { EtatAdresse } from "@/lib/societes";
 import { domainePrincipal } from "@/lib/hote";
 
 // Page affichée quand l'adresse ne mène pas à une société active (mode plusieurs sociétés)
-export default function PageSociete({ etat }: { etat: Exclude<EtatAdresse, { type: "mono" | "editeur" | "societe" }> }) {
+export default function PageSociete({ etat }: { etat: Exclude<EtatAdresse, { type: "mono" | "editeur" | "racine" | "societe" }> }) {
   const domaine = domainePrincipal();
   return (
     <div className="page-connexion">
@@ -23,9 +23,9 @@ export default function PageSociete({ etat }: { etat: Exclude<EtatAdresse, { typ
         ) : (
           <div style={{ maxWidth: 420 }}>
             <div>
-              <h2>{etat.type === "inconnue" ? "Adresse inconnue" : "Accéder à mon espace"}</h2>
+              <h2>Adresse inconnue</h2>
               <p className="sous" style={{ margin: 0 }}>
-                {etat.type === "inconnue" ? <>Aucune société n&apos;utilise l&apos;adresse <strong>{etat.hote}</strong>. </> : null}
+                Aucune société n&apos;utilise l&apos;adresse <strong>{etat.hote}</strong>.{" "}
                 Votre espace s&apos;ouvre à l&apos;adresse <strong>votre-societe.{domaine}</strong>, indiquée dans le message d&apos;accueil reçu de votre éditeur.
               </p>
             </div>

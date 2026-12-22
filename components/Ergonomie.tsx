@@ -85,6 +85,13 @@ export default function Ergonomie() {
     return () => clearTimeout(t);
   }, [chemin, espace, surAccueil]);
   useEffect(() => { document.body.classList.remove("menu-ouvert"); }, [chemin]);
+  // Téléphone : les sous-menus défilent de côté, l'élément choisi doit être visible à l'ouverture
+  useEffect(() => {
+    document.querySelectorAll<HTMLElement>(":is(main .puces, main .onglets-menus, main .onglets, .onglets-travail) .actif").forEach((a) => {
+      const barre = a.parentElement!;
+      if (barre.scrollWidth > barre.clientWidth) barre.scrollLeft = a.offsetLeft - barre.offsetLeft - 24;
+    });
+  }, [chemin, actif]);
 
   useEffect(() => {
     if (localStorage.getItem("menu-replie") === "1") document.body.classList.add("menu-replie");

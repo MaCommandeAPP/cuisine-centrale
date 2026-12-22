@@ -41,7 +41,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <fieldset className="coches"><legend>Contrôles à réception</legend>
           {p.pointsReception.map((pt) => <label key={pt} className="coche"><input type="checkbox" name="points" value={pt} defaultChecked /> {pt}</label>)}
         </fieldset>
-        <div style={{ overflowX: "auto" }}><table className="table-haccp">
+        <div style={{ overflowX: "auto" }}><table className="table-haccp lignes-progressives">
           <thead><tr><th>Produit</th><th>N° de lot</th><th>DLC / DDM</th><th>Quantité</th><th>Unité</th><th>T° (°C)</th><th>Surgelé</th><th>Origine</th><th>Refusé</th></tr></thead>
           <tbody>{Array.from({ length: nbLignes }, (_, k) => (
             <tr key={k}>

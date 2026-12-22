@@ -48,7 +48,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {equipements.length === 0 && <p className="muted">Aucun équipement. <Link href={`${b}/parametres#equipements`}>Ajouter les enceintes</Link></p>}
 
       <h3>Sept derniers jours</h3>
-      <div className="tableau"><table className="table-haccp">
+      <div className="tableau"><table className="table-haccp" data-tableau="defile">
         <thead><tr><th>Enceinte</th>{jours.map((j) => <th key={j}>{formatDate(versDate(j)).split(" ").slice(0, 2).join(" ")}</th>)}</tr></thead>
         <tbody>{equipements.map((e) => (
           <tr key={e.id}><td>{e.nom}</td>{jours.map((j) => {

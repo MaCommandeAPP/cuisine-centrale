@@ -3,7 +3,7 @@ import { exigerRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import Icone from "@/components/Icone";
 import BadgesModules from "@/components/BadgesModules";
-import GrilleApps from "@/components/GrilleApps";
+import Accueil from "@/components/Accueil";
 import { espaceAdministration } from "@/lib/espaces";
 
 export const dynamic = "force-dynamic";
@@ -30,8 +30,7 @@ export default async function Page() {
       <h2>Bonjour {u.nom.split(" ")[0]}</h2>
       <p className="sous">Administration : clients, codes de gestion, fiches recettes et référentiels. Chaque site s&apos;ouvre ici en un clic, avec les modules prévus par son code de gestion.</p>
 
-      <GrilleApps espace={await espaceAdministration(u)} />
-
+      <Accueil espace={await espaceAdministration(u)}>
       <div className="cartes-kpi">
         {cartes.map((c) => (
           <Link key={c.t} href={c.l} className="carte kpi-lien"><Icone nom={c.i} /><div><div className="kpi-valeur">{c.v}</div><div className="muted">{c.t}</div></div></Link>
@@ -73,6 +72,7 @@ export default async function Page() {
         <Link className="bouton second" href="/admin/gestion">Nouveau code de gestion</Link>
         <Link className="bouton second" href="/gestion">Analyse consolidée</Link>
       </div>
+      </Accueil>
     </>
   );
 }

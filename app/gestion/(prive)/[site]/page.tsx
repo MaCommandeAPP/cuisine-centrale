@@ -5,6 +5,7 @@ import { versISO } from "@/lib/dates";
 import SelecteurMois from "@/components/gestion/SelecteurMois";
 import Kpi from "@/components/gestion/Kpi";
 import ChoixSite from "@/components/ChoixSite";
+import Accueil from "@/components/Accueil";
 import GrilleApps from "@/components/GrilleApps";
 import { espaceGestion } from "@/lib/espaces";
 import GraphiqueCout from "@/components/gestion/GraphiqueCout";
@@ -18,14 +19,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { u, site } = await exigerSiteGestion(Number(id) || 0);
   const sp = await searchParams;
   const mois = moisValide(sp.mois);
-  const apps = (
-    <>
-      {u.role !== "GESTION" && <div className="choix-site no-print"><ChoixSite u={u} site={site} />{u.role === "ADMIN" && <Link href="/gestion">Vue consolidée de tous les sites</Link>}</div>}
-      <GrilleApps espace={await espaceGestion(u, site)} />
-    </>
-  );
+  const espace = await espaceGestion(u, site);
+  const choix = u.role !== "GESTION" && <div className="choix-site no-print"><ChoixSite u={u} site={site} />{u.role === "ADMIN" && <Link href="/gestion">Vue consolidée de tous les sites</Link>}</div>;
   // Code sans module de gestion (cuisine centrale seule) : ses apps, sans indicateurs
-  if (site.modules.length === 0) return <><h2>{site.nom}</h2><p className="sous">{site.type}</p>{apps}</>;
+  if (site.modules.length === 0) return <><h2>{site.nom}</h2><p className="sous">{site.type}</p>{choix}<GrilleApps espace={espace} /></>;
   const [a, serie] = await Promise.all([analyseSite(site.id, mois, mois), serieMensuelle(site.id, mois)]);
   const al = alertes(a, site);
   const [rappel, aEnvoyer] = await Promise.all([rappelFactureRepas(site), decadesAEnvoyer(site.id)]);
@@ -47,13 +44,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <Link className="bouton second" href={`${b}/rapport?debut=${mois.slice(0, 4)}-01&fin=${mois}`}>Rapport depuis janvier</Link>
       </div>
       {sp.module === "ferme" && <div className="alerte">Ce module n&apos;est pas ouvert pour votre code de gestion. Adressez-vous à l&apos;administrateur.</div>}
-      {apps}
+      {choix}
+      <Accueil espace={espace}>
       <SelecteurMois mois={mois} base={b} />
-      {aEnvoyer.length > 0 && <div className="alerte"><strong>Factures fournisseurs à envoyer au siège</strong><ul>{aEnvoyer.map((x) => <li key={x.mois + x.decade}><Link href={`${b}/achats?mois=${x.mois}`}>{x.decade === 1 ? "1re" : `${x.decade}e`} décade de {libelleMois(x.mois).toLowerCase()}</Link>{x.aCorriger ? " : renvoyée par le siège pour correction" : ""}</li>)}</ul></div>}
-      {aTerminer.length > 0 && <div className="alerte"><strong>Mois à terminer</strong><ul>{aTerminer.map((l) => <li key={l.mois}><Link href={`${b}/compte?mois=${l.mois}`}>{libelleMois(l.mois)}</Link>, avant le {versISO(l.date).split("-").reverse().join("/")}</li>)}</ul></div>}
-      {rappel && <div className="alerte"><strong>Facture des repas de {libelleMois(rappel.mois).toLowerCase()} à faire</strong> ({euros(rappel.totalHT, 2)} HT d&apos;après les effectifs). <Link href={rappel.brouillon ? `${b}/factures/${rappel.brouillon}` : `${b}/factures?mois=${rappel.mois}`}>{rappel.brouillon ? "Ouvrir le brouillon" : "Préparer la facture"}</Link></div>}
-      {al.length > 0 && <div className="alerte"><strong>Points d'attention</strong><ul>{al.map((x) => <li key={x}>{x}</li>)}</ul></div>}
-
       <div className="gs-kpis">
         <Kpi titre="Repas servis" valeur={a.repas.toLocaleString("fr-FR")} detail={a.moyenneJour !== null ? `${Math.round(a.moyenneJour).toLocaleString("fr-FR")} par jour sur ${a.jours} jour(s)` : "aucune saisie"} />
         <Kpi titre="Coût de revient par repas" valeur={e2(a.coutRepas)} detail={a.prixMoyen !== null ? `prix moyen de vente ${euros(a.prixMoyen, 2)} HT` : undefined} ton={a.coutRepas !== null && a.prixMoyen !== null ? (a.coutRepas > a.prixMoyen ? "alerte" : "bon") : undefined} />
@@ -64,6 +57,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <Kpi titre="Seuil de rentabilité" valeur={a.seuil !== null ? `${a.seuil.toLocaleString("fr-FR")} repas` : "—"} detail={a.seuil !== null ? (a.repas >= a.seuil ? "atteint ce mois-ci" : `il manque ${(a.seuil - a.repas).toLocaleString("fr-FR")} repas`) : "prix moyen inférieur au coût denrées"} />
         <Kpi titre="EGalim (achats du mois)" valeur={pct(a.egalim.partDurable)} detail={`dont bio ${pct(a.egalim.partBio)} · objectifs ${OBJECTIFS_EGALIM.durable} % et ${OBJECTIFS_EGALIM.bio} %`} ton={a.egalim.partDurable === null ? undefined : a.egalim.partDurable >= OBJECTIFS_EGALIM.durable && (a.egalim.partBio ?? 0) >= OBJECTIFS_EGALIM.bio ? "bon" : "alerte"} />
       </div>
+      {aEnvoyer.length > 0 && <div className="alerte"><strong>Factures fournisseurs à envoyer au siège</strong><ul>{aEnvoyer.map((x) => <li key={x.mois + x.decade}><Link href={`${b}/achats?mois=${x.mois}`}>{x.decade === 1 ? "1re" : `${x.decade}e`} décade de {libelleMois(x.mois).toLowerCase()}</Link>{x.aCorriger ? " : renvoyée par le siège pour correction" : ""}</li>)}</ul></div>}
+      {aTerminer.length > 0 && <div className="alerte"><strong>Mois à terminer</strong><ul>{aTerminer.map((l) => <li key={l.mois}><Link href={`${b}/compte?mois=${l.mois}`}>{libelleMois(l.mois)}</Link>, avant le {versISO(l.date).split("-").reverse().join("/")}</li>)}</ul></div>}
+      {rappel && <div className="alerte"><strong>Facture des repas de {libelleMois(rappel.mois).toLowerCase()} à faire</strong> ({euros(rappel.totalHT, 2)} HT d&apos;après les effectifs). <Link href={rappel.brouillon ? `${b}/factures/${rappel.brouillon}` : `${b}/factures?mois=${rappel.mois}`}>{rappel.brouillon ? "Ouvrir le brouillon" : "Préparer la facture"}</Link></div>}
+      {al.length > 0 && <div className="alerte"><strong>Points d'attention</strong><ul>{al.map((x) => <li key={x}>{x}</li>)}</ul></div>}
 
       <div className="deux-colonnes">
         <section className="carte">
@@ -99,6 +96,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           ))}</tbody>
         </table>
       </details>
+      </Accueil>
     </>
   );
 }

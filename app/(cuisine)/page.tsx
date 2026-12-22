@@ -1,6 +1,7 @@
 import { estVendu, exigerModuleVendu } from "@/lib/modules-vendus";
 import { exigerDroit, peut } from "@/lib/auth";
 import { espaceCourant } from "@/lib/espaces";
+import Accueil from "@/components/Accueil";
 import GrilleApps from "@/components/GrilleApps";
 import { filtreCommandesClients, perimetreLivraisons, cuisineCourante } from "@/lib/contexte";
 import { espaceCuisine } from "@/lib/stock";
@@ -67,23 +68,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
     { t: "Établissements actifs", v: etabs, l: "/admin/etablissements", i: "etablissements" },
     { t: "Livrés aujourd'hui", v: `${livraisons.tournees.reduce((n, t) => n + t.livres, 0)} / ${livraisons.tournees.reduce((n, t) => n + t.arrets.length, 0)}`, l: "/livraisons", i: "livraison" },
   ];
-  return (
+  // Les chiffres d'abord, puis les alertes et le détail
+  const tableau = (
     <>
-      <div className="entete-page">
-        <div>
-          <h2>Bonjour {u.nom.split(" ")[0]}</h2>
-          <p className="sous">Livraisons du {formatDate(aujourdhui).toLowerCase()} et préparation du {formatDate(demain).toLowerCase()}.</p>
-        </div>
-        <Actualisation />
-      </div>
-      {refuseLib && <div className="erreur">Votre compte n&apos;a pas le droit « {refuseLib} ». Demandez à l&apos;administrateur de l&apos;ajouter si besoin.</div>}
-      {accueil && <GrilleApps espace={espace} />}
-      <AlertesIncidents retour="/" />
-      {peut(u, "haccp") && (ncHaccp > 0 || lotsDlc > 0) && (
-        <div className="alerte">HACCP : {ncHaccp > 0 && <>{ncHaccp} non-conformité(s) à traiter. </>}{lotsDlc > 0 && <>{lotsDlc} lot(s) en stock à DLC dépassée ou du jour. </>}
-          <Link href="/haccp/cuisine">Ouvrir le tableau de bord HACCP</Link></div>
-      )}
-      {sansIngredient > 0 && u.role === "ADMIN" && <div className="alerte">{sansIngredient} fiche(s) recette sans ingrédient. <Link href="/admin/recettes">Les compléter</Link></div>}
       <div className="grille">
         {tuiles.map((x) => (
           <Link key={x.t} href={x.l} className="carte">
@@ -92,6 +79,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
           </Link>
         ))}
       </div>
+      <AlertesIncidents retour="/" />
+      {peut(u, "haccp") && (ncHaccp > 0 || lotsDlc > 0) && (
+        <div className="alerte">HACCP : {ncHaccp > 0 && <>{ncHaccp} non-conformité(s) à traiter. </>}{lotsDlc > 0 && <>{lotsDlc} lot(s) en stock à DLC dépassée ou du jour. </>}
+          <Link href="/haccp/cuisine">Ouvrir le tableau de bord HACCP</Link></div>
+      )}
+      {sansIngredient > 0 && u.role === "ADMIN" && <div className="alerte">{sansIngredient} fiche(s) recette sans ingrédient. <Link href="/admin/recettes">Les compléter</Link></div>}
       <div className="deux-colonnes">
         <section>
           <h3>Livraisons d'aujourd'hui <Link href="/livraisons" className="lien-titre">Ouvrir le plan</Link></h3>
@@ -131,6 +124,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
           ))}</tbody>
         </table></div>
       )}
+    </>
+  );
+  return (
+    <>
+      <div className="entete-page">
+        <div>
+          <h2>Bonjour {u.nom.split(" ")[0]}</h2>
+          <p className="sous">Livraisons du {formatDate(aujourdhui).toLowerCase()} et préparation du {formatDate(demain).toLowerCase()}.</p>
+        </div>
+        <Actualisation />
+      </div>
+      {refuseLib && <div className="erreur">Votre compte n&apos;a pas le droit « {refuseLib} ». Demandez à l&apos;administrateur de l&apos;ajouter si besoin.</div>}
+      {accueil ? <Accueil espace={espace}>{tableau}</Accueil> : tableau}
     </>
   );
 }

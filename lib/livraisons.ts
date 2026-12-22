@@ -78,15 +78,13 @@ export async function etablissementsALivrer(date: Date) {
 
 // Prépare (ou met à jour) le plan de livraison d'une date à partir des tournées types.
 // Idempotent : n'écrase ni les déplacements faits à la main ni les arrêts déjà livrés.
+// Plusieurs personnes peuvent ouvrir la journée au même instant : ce qu'une autre vient de créer est gardé tel quel (skipDuplicates).
 export async function preparerLivraisons(date: Date) {
   const tournees = await db.tournee.findMany({ where: { actif: true } });
-  for (const t of tournees) {
-    await db.tourneeJour.upsert({
-      where: { date_tourneeId: { date, tourneeId: t.id } },
-      update: {},
-      create: { date, tourneeId: t.id, chauffeurId: t.chauffeurId, vehiculeId: t.vehiculeId, heureDepart: t.heureDepart },
-    });
-  }
+  await db.tourneeJour.createMany({
+    data: tournees.map((t) => ({ date, tourneeId: t.id, chauffeurId: t.chauffeurId, vehiculeId: t.vehiculeId, heureDepart: t.heureDepart })),
+    skipDuplicates: true,
+  });
   const aLivrer = await etablissementsALivrer(date);
   const jours = await db.tourneeJour.findMany({ where: { date }, include: { arrets: true } });
   const dejaPlaces = new Set(jours.flatMap((j) => j.arrets.map((a) => a.etablissementId)));
@@ -95,11 +93,11 @@ export async function preparerLivraisons(date: Date) {
   if (obsoletes.length) await db.arretLivraison.deleteMany({ where: { id: { in: obsoletes } } });
   // Nouveaux établissements : dans leur tournée type, à leur rang habituel
   const nouveaux = await db.etablissement.findMany({ where: { id: { in: [...aLivrer].filter((id) => !dejaPlaces.has(id)) }, tourneeId: { not: null } } });
-  for (const e of nouveaux) {
+  const arrets = nouveaux.flatMap((e) => {
     const jour = jours.find((j) => j.tourneeId === e.tourneeId);
-    if (!jour || jour.statut === "TERMINEE") continue;
-    await db.arretLivraison.create({ data: { tourneeJourId: jour.id, etablissementId: e.id, ordre: e.ordreTournee * 10 } });
-  }
+    return jour && jour.statut !== "TERMINEE" ? [{ tourneeJourId: jour.id, etablissementId: e.id, ordre: e.ordreTournee * 10 }] : [];
+  });
+  if (arrets.length) await db.arretLivraison.createMany({ data: arrets, skipDuplicates: true });
 }
 
 const minutesDe = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };

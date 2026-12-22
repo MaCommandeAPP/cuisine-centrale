@@ -115,7 +115,7 @@ Les comptes de l'équipe se créent ensuite dans **Administration > Utilisateurs
 
 **Organisation de l'application**
 
-- **Page de connexion principale** (http://localhost:3000/connexion) : l'administrateur arrive dans l'**Administration** : établissements clients, codes de gestion et leurs modules, fiches recettes, catalogue produits, fournisseurs, types de convives, utilisateurs, paramètres et mise à jour. Le tableau de bord ouvre en un clic la cuisine centrale ou la gestion de n'importe quel site.
+- **Page de connexion principale** (http://localhost:3000/connexion) : l'administrateur arrive dans l'**Administration**, où chaque partie est une app à ouvrir d'un clic : établissements clients, codes de gestion et leurs modules, fiches recettes, catalogue produits, fournisseurs, types de convives, utilisateurs, paramètres et mise à jour. Le tableau de bord ouvre en un clic la cuisine centrale ou la gestion de n'importe quel site.
 - **Codes de gestion** (http://localhost:3000/gestion/connexion) : à la création d'un code (Administration › Codes et modules), cochez les modules qu'il ouvre : *Cuisine centrale* (commandes, menus, production, livraisons, tournées, chauffeurs, véhicules) et les modules de gestion (effectifs, achats et stocks, frais généraux, personnel et paie, ventes, facturation, budget et rapport). Un code qui n'ouvre que la cuisine centrale arrive directement dedans. Les modules se modifient à tout moment dans les réglages du site.
 - **Comptes cuisine centrale** (Directeur de cuisine centrale, Chef de cuisine, Chef gérant, Chargé de clientèle) : accès aux seules parties du module cuisine centrale cochées par l'administrateur (Production, Livraisons, Clients, Fiches et référentiels, HACCP).
 
@@ -125,7 +125,7 @@ Les comptes de l'équipe se créent ensuite dans **Administration > Utilisateurs
 
 **Menus multiples** : dans **Cuisine centrale › Menus**, chaque menu a son onglet. « + Nouveau menu » crée un menu (par exemple « Menu EHPAD ») et permet de l'attribuer à un code de gestion : le responsable de ce code le retrouve dans « Menus du site » et peut le modifier. Sur la fiche de chaque établissement, « Menu proposé » choisit le menu qu'il commande. « Réglages du menu » permet de le renommer, de changer de code, de le désactiver ou de le supprimer.
 
-**HACCP** : menu **Hygiène › HACCP et traçabilité** dans la cuisine centrale (et lien HACCP pour chaque site dont le code a le module HACCP coché). Commencez par **Paramétrage** : vérifiez les seuils (valeurs réglementaires préremplies), la liste de vos chambres froides et équipements, et le plan de nettoyage. Ensuite, chaque jour : réception des marchandises (les lots et DLC saisis alimentent la traçabilité), relevés de températures, cuissons et refroidissements, plats témoins, nettoyage. Dans **Traçabilité**, « Affecter les lots automatiquement » rattache les lots en stock (DLC la plus courte d'abord) à la production du jour ; la recherche d'un numéro de lot retrouve les établissements livrés. **Registre imprimable** produit le classeur HACCP d'une période en PDF.
+**HACCP** : app **HACCP** de la cuisine centrale (et lien HACCP pour chaque site dont le code a le module HACCP coché). Commencez par **Paramétrage** : vérifiez les seuils (valeurs réglementaires préremplies), la liste de vos chambres froides et équipements, et le plan de nettoyage. Ensuite, chaque jour : réception des marchandises (les lots et DLC saisis alimentent la traçabilité), relevés de températures, cuissons et refroidissements, plats témoins, nettoyage. Dans **Traçabilité**, « Affecter les lots automatiquement » rattache les lots en stock (DLC la plus courte d'abord) à la production du jour ; la recherche d'un numéro de lot retrouve les établissements livrés. **Registre imprimable** produit le classeur HACCP d'une période en PDF.
 
 Deux espaces sont disponibles :
 
@@ -193,7 +193,7 @@ npm run demarrer
 
 ## 6. Mettre à jour l'application
 
-**Avec le bouton (recommandé)** : menu **Réglages › Mise à jour**. La page indique les nouveautés disponibles sur GitHub ; cliquez sur **Mettre à jour maintenant**. L'application récupère la nouvelle version, met la base à jour et redémarre seule (1 à 3 minutes), puis la page se recharge. Il faut que l'application ait été lancée avec `npm run demarrer` ; si elle a été lancée avec `npm run dev`, la mise à jour s'installe mais il faut ensuite la relancer une fois à la main.
+**Avec le bouton (recommandé)** : app **Réglages › Mise à jour**. La page indique les nouveautés disponibles sur GitHub ; cliquez sur **Mettre à jour maintenant**. L'application récupère la nouvelle version, met la base à jour et redémarre seule (1 à 3 minutes), puis la page se recharge. Il faut que l'application ait été lancée avec `npm run demarrer` ; si elle a été lancée avec `npm run dev`, la mise à jour s'installe mais il faut ensuite la relancer une fois à la main.
 
 **À la main** (ou si le bouton n'existe pas encore chez vous) : arrêtez l'application (`Ctrl + C`), puis :
 

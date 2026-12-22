@@ -4,12 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Icone from "./Icone";
 
-export default function LienMenu({ href, icone, children, nouvelOnglet, exact }: { href: string; icone: string; children: React.ReactNode; nouvelOnglet?: boolean; exact?: boolean }) {
+/** Lien du menu de gauche. « actif » : décidé par le menu quand il connaît toutes ses pages, sinon d'après l'adresse. */
+export default function LienMenu({ href, icone, children, nouvelOnglet, exact, actif }: { href: string; icone: string; children: React.ReactNode; nouvelOnglet?: boolean; exact?: boolean; actif?: boolean }) {
   const chemin = usePathname();
-  // Le lien le plus précis gagne (« Plans enregistrés » plutôt que « Plan de production »)
-  const actif = href === "/" || exact ? chemin === href : chemin === href || (chemin.startsWith(href + "/") && !(href === "/production" && chemin.startsWith("/production/historique")) && !(href === "/admin/gestion" && chemin.startsWith("/admin/gestion/parametres")));
+  const estActif = actif ?? (chemin === href || (!exact && chemin.startsWith(`${href}/`)));
   return (
-    <Link href={href} className={`lien${actif ? " actif" : ""}`} target={nouvelOnglet ? "_blank" : undefined}>
+    <Link href={href} className={`lien${estActif ? " actif" : ""}`} target={nouvelOnglet ? "_blank" : undefined} data-icone={icone}>
       <Icone nom={icone} />{children}
     </Link>
   );

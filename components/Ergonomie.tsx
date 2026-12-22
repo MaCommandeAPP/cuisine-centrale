@@ -2,75 +2,48 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { deconnexion } from "@/lib/actions-auth";
+import { appsTelephone, trouverPage, type EspaceApps } from "@/lib/apps";
+import { useEspaceOuvert } from "./espaceOuvert";
+import Icone from "./Icone";
 import OngletsTravail from "./OngletsTravail";
 
-// Barre du haut commune à tous les espaces qui ont un menu latéral :
-// fil d'Ariane, recherche rapide de n'importe quelle page (Ctrl/⌘ + K),
+// Barre du haut commune à tous les espaces : identité sur l'accueil des apps, fil d'Ariane dans une app,
+// recherche rapide de n'importe quelle page de toutes les apps (Ctrl/⌘ + K),
 // menu repliable sur ordinateur et menu tiroir sur tablette ou téléphone.
-type Page = { href: string; titre: string; groupe: string; espace: string };
+// Les espaces à apps publient leur contenu (components/espaceOuvert.ts) ; un menu simple (éditeur) est lu dans la page.
+type Page = { href: string; titre: string; groupe: string; icone: string };
 type Onglet = { href: string; titre: string; icone: string; actif: boolean };
 
-// Téléphone : barre d'onglets en bas, tirée du menu latéral (accueil + première page de chaque section)
-function lireOnglets(): Onglet[] {
-  const nav = document.querySelector("nav.menu");
-  if (!nav) return [];
-  const utile = (a: HTMLAnchorElement | null) => !!a && !!a.getAttribute("href") && a.target !== "_blank";
-  const onglets: Onglet[] = [];
-  const directs = Array.from(nav.querySelectorAll<HTMLAnchorElement>(":scope > a.lien")).filter(utile);
-  const accueil = directs.find((a) => /tableau de bord/i.test(a.textContent ?? "")) ?? directs[0];
-  if (accueil) onglets.push({ href: accueil.getAttribute("href")!, titre: "Accueil", icone: accueil.querySelector("svg")?.outerHTML ?? "", actif: accueil.classList.contains("actif") });
-  // Sections ouvertes d'abord ; on laisse de côté les listes (« Mes codes de gestion (3) »)
-  const groupes = Array.from(nav.querySelectorAll<HTMLElement>(".groupe-menu"))
-    .filter((g) => !/\(\d+\)/.test(g.querySelector(".groupe-nom")?.textContent ?? ""))
-    .sort((a, b) => Number(b.classList.contains("ouvert") || b.classList.contains("contient-actif")) - Number(a.classList.contains("ouvert") || a.classList.contains("contient-actif")));
-  groupes.forEach((g) => {
-    if (onglets.length >= 4) return;
-    const a = Array.from(g.querySelectorAll<HTMLAnchorElement>("a.lien")).find(utile);
-    if (!a || onglets.some((o) => o.href === a.getAttribute("href"))) return;
-    const titre = (g.querySelector(".groupe-nom")?.textContent ?? a.textContent ?? "").replace(/\s*\(.*\)$/, "").trim();
-    onglets.push({ href: a.getAttribute("href")!, titre, icone: a.querySelector("svg")?.outerHTML ?? "", actif: g.classList.contains("contient-actif") });
-  });
-  return onglets;
+// Téléphone : barre d'onglets en bas (accueil et apps principales, ou premières pages d'un menu simple)
+function lireOnglets(espace: EspaceApps | null, chemin: string): Onglet[] {
+  if (espace) {
+    const ici = chemin === espace.accueil ? null : trouverPage(espace.apps, chemin)?.app;
+    return [
+      { href: espace.accueil, titre: "Accueil", icone: "accueil", actif: chemin === espace.accueil },
+      ...appsTelephone(espace).map((a) => ({ href: a.pages[0].href, titre: a.titre, icone: a.icone, actif: a === ici })),
+    ];
+  }
+  return lirePages(null).slice(0, 4).map((p) => ({ href: p.href, titre: p.titre, icone: p.icone, actif: p.href === chemin }));
 }
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-function lirePages(): Page[] {
-  const nav = document.querySelector("nav.menu");
-  if (!nav) return [];
-  const espace = nav.querySelector(".marque strong")?.textContent?.trim() ?? "";
-  const vus = new Set<string>();
-  const pages: Page[] = [];
-  nav.querySelectorAll<HTMLAnchorElement>("a.lien").forEach((a) => {
-    const href = a.getAttribute("href") ?? "";
-    if (!href || vus.has(href) || a.target === "_blank") return;
-    vus.add(href);
-    const groupe = a.closest(".groupe-menu")?.querySelector(".groupe-nom")?.textContent?.trim()
-      ?? (() => { let e = a.previousElementSibling; while (e && !e.classList.contains("groupe")) e = e.previousElementSibling; return e?.textContent?.trim() ?? ""; })();
-    pages.push({ href, titre: (a.textContent ?? "").trim(), groupe: groupe.replace(/\s*\(.*\)$/, ""), espace });
-  });
-  // Le module HACCP a ses propres pages : on les propose aussi dans la recherche
-  for (const p of [...pages]) {
-    const m = p.href.match(/^\/haccp\/[^/]+$/);
-    if (!m) continue;
-    for (const [suffixe, titre] of SOUS_HACCP) {
-      const href = `${p.href}/${suffixe}`;
-      if (!vus.has(href)) { vus.add(href); pages.push({ href, titre, groupe: "HACCP", espace }); }
-    }
-  }
-  return pages;
+function lirePages(espace: EspaceApps | null): Page[] {
+  if (espace) return [
+    { href: espace.accueil, titre: "Accueil", groupe: "Toutes les apps", icone: "accueil" },
+    ...espace.apps.flatMap((a) => a.pages.filter((p) => !p.nouvelOnglet).map((p) => ({ href: p.href, titre: p.titre, groupe: a.titre, icone: p.icone }))),
+  ];
+  return Array.from(document.querySelectorAll<HTMLAnchorElement>("nav.menu a.lien"))
+    .filter((a) => a.target !== "_blank" && a.getAttribute("href"))
+    .map((a) => ({ href: a.getAttribute("href")!, titre: (a.textContent ?? "").trim(), groupe: "", icone: a.dataset.icone ?? "" }));
 }
-
-const SOUS_HACCP: [string, string][] = [
-  ["receptions", "Réception et lots"], ["temperatures", "Températures des enceintes"], ["cuissons", "Cuissons et refroidissement"],
-  ["plats-temoins", "Plats témoins"], ["nettoyage", "Nettoyage et désinfection"], ["tracabilite", "Traçabilité des lots"],
-  ["non-conformites", "Non-conformités"], ["controles", "Contrôles périodiques"], ["livraisons", "Températures de livraison"],
-  ["registre", "Registre HACCP imprimable"], ["parametres", "Paramétrage HACCP"],
-];
 
 export default function Ergonomie() {
   const chemin = usePathname();
   const router = useRouter();
+  const espace = useEspaceOuvert();
+  const surAccueil = !!espace && chemin === espace.accueil;
   const [actif, setActif] = useState(false);
   const [pages, setPages] = useState<Page[]>([]);
   const [onglets, setOnglets] = useState<Onglet[]>([]);
@@ -91,38 +64,38 @@ export default function Ergonomie() {
   useEffect(() => {
     const t = setTimeout(() => {
       // Titre de l'onglet : la page, puis le profil ou la gestion ouverte
-      const contexte = document.querySelector("[data-contexte]")?.getAttribute("data-contexte");
+      const contexte = espace?.contexte ?? document.querySelector("[data-contexte]")?.getAttribute("data-contexte");
       if (contexte) {
-        const page = document.querySelector("nav.menu a.lien.actif")?.textContent?.trim() || document.querySelector("main h1, main h2")?.textContent?.trim();
+        const page = surAccueil ? "Accueil" : document.querySelector("nav.menu a.lien.actif")?.textContent?.trim() || document.querySelector("main h1, main h2")?.textContent?.trim();
         voulu.current = page ? `${page} · ${contexte}` : contexte;
         document.title = voulu.current;
       } else voulu.current = "";
       const nav = document.querySelector("nav.menu");
-      setActif(!!nav);
-      document.body.classList.toggle("avec-barre", !!nav);
-      if (!nav) return;
-      setPages(lirePages());
-      setOnglets(lireOnglets());
+      setActif(!!espace || !!nav);
+      document.body.classList.toggle("avec-barre", !!espace || !!nav);
+      if (!espace && !nav) return;
+      setOnglets(lireOnglets(espace, chemin));
       // Infobulle sur chaque lien, utile quand le menu est replié en icônes
-      nav.querySelectorAll<HTMLAnchorElement>("a.lien").forEach((l) => { if (!l.title) l.title = (l.textContent ?? "").trim(); });
-      const a = nav.querySelector<HTMLAnchorElement>("a.lien.actif");
-      const g = a?.closest(".groupe-menu")?.querySelector(".groupe-nom")?.textContent?.trim();
-      setAriane(a ? { groupe: (g ?? "").replace(/\s*\(.*\)$/, ""), titre: (a.textContent ?? "").trim() } : null);
+      nav?.querySelectorAll<HTMLAnchorElement>("a.lien").forEach((l) => { if (!l.title) l.title = (l.textContent ?? "").trim(); });
+      const ici = espace ? trouverPage(espace.apps, chemin) : null;
+      const a = nav?.querySelector<HTMLAnchorElement>("a.lien.actif");
+      setAriane(ici ? { groupe: ici.app.titre, titre: ici.page.titre } : a ? { groupe: "", titre: (a.textContent ?? "").trim() } : null);
     }, 30);
-    document.body.classList.remove("menu-ouvert");
     return () => clearTimeout(t);
-  }, [chemin]);
+  }, [chemin, espace, surAccueil]);
+  useEffect(() => { document.body.classList.remove("menu-ouvert"); }, [chemin]);
 
   useEffect(() => {
     if (localStorage.getItem("menu-replie") === "1") document.body.classList.add("menu-replie");
     const clavier = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPages(lirePages()); setOuvert((o) => !o); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setOuvert((o) => !o); }
       else if (e.key === "Escape") { setOuvert(false); document.body.classList.remove("menu-ouvert"); }
     };
     window.addEventListener("keydown", clavier);
     return () => window.removeEventListener("keydown", clavier);
   }, []);
 
+  useEffect(() => { if (ouvert) setPages(lirePages(espace)); }, [ouvert, espace]);
   useEffect(() => { if (ouvert) { setQ(""); setSel(0); setTimeout(() => champ.current?.focus(), 10); } }, [ouvert]);
 
   const resultats = useMemo(() => {
@@ -136,40 +109,51 @@ export default function Ergonomie() {
   return (
     <>
       <header className="barre-haut no-print">
-        <button type="button" className="barre-bouton bouton-tiroir" aria-label="Ouvrir le menu" onClick={() => document.body.classList.toggle("menu-ouvert")}>
+        {!surAccueil && <><button type="button" className="barre-bouton bouton-tiroir" aria-label="Ouvrir le menu" onClick={() => document.body.classList.toggle("menu-ouvert")}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
         </button>
         <button type="button" className="barre-bouton bouton-replier" aria-label="Replier ou déplier le menu" title="Replier / déplier le menu"
           onClick={() => { const r = document.body.classList.toggle("menu-replie"); localStorage.setItem("menu-replie", r ? "1" : "0"); }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 4h16v16H4zM9 4v16M15 10l-2 2 2 2" /></svg>
-        </button>
-        <nav className="ariane" aria-label="Fil d'Ariane">
+        </button></>}
+        {surAccueil ? (
+          <div className="identite">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {espace.logo ? <img src={espace.logo} alt="" className="logo logo-image" /> : <div className="logo">{espace.sigle}</div>}
+            <div><strong>{espace.nom}</strong><span>{espace.sousTitre}</span></div>
+          </div>
+        ) : <nav className="ariane" aria-label="Fil d'Ariane">
           {ariane ? <>{ariane.groupe && <><span>{ariane.groupe}</span><span className="sep">›</span></>}<strong>{ariane.titre}</strong></> : null}
-        </nav>
-        <a href="/profil" className="barre-bouton bouton-profil" title="Revenir à mon profil (choisir un autre établissement)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg>
-          <span>Mon profil</span>
-        </a>
-        <button type="button" className="recherche-rapide" onClick={() => { setPages(lirePages()); setOuvert(true); }}>
+        </nav>}
+        {/* Sur l'accueil du compte, « Mon profil » ramènerait sur place : on propose « Mon compte » */}
+        {surAccueil && espace.estProfil
+          ? espace.compte && <a href={espace.compte} className="barre-bouton bouton-profil" title="Mon compte et mon mot de passe" onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); router.push(espace.compte!); }}><Icone nom="personne" /><span>Mon compte</span></a>
+          : <a href="/profil" className="barre-bouton bouton-profil" title="Revenir à mon profil (choisir un autre établissement)"><Icone nom="personne" /><span>Mon profil</span></a>}
+        {surAccueil && (
+          <form action={deconnexion} className="barre-sortie">
+            <button className="barre-bouton" title="Se déconnecter"><Icone nom="sortie" /><span>Se déconnecter</span></button>
+          </form>
+        )}
+        <button type="button" className="recherche-rapide" onClick={() => setOuvert(true)}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <span>Aller à une page…</span><kbd>Ctrl K</kbd>
         </button>
       </header>
-      <OngletsTravail chemin={chemin} />
+      <OngletsTravail chemin={chemin} espace={espace} />
       <div className="voile-tiroir no-print" onClick={() => document.body.classList.remove("menu-ouvert")} />
       {onglets.length > 1 && (
         <nav className="onglets-bas no-print" aria-label="Navigation rapide">
           {onglets.map((o) => (
             <a key={o.href} href={o.href} className={o.actif ? "actif" : ""} aria-current={o.actif ? "page" : undefined}
               onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); router.push(o.href); }}>
-              <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: o.icone }} style={{ display: "contents" }} />
+              <Icone nom={o.icone} />
               <span>{o.titre}</span>
             </a>
           ))}
-          <button type="button" onClick={() => document.body.classList.toggle("menu-ouvert")} aria-label="Ouvrir le menu complet">
+          {!surAccueil && <button type="button" onClick={() => document.body.classList.toggle("menu-ouvert")} aria-label={espace ? "Ouvrir le menu de l'app" : "Ouvrir le menu complet"}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
             <span>Menu</span>
-          </button>
+          </button>}
         </nav>
       )}
       {ouvert && (

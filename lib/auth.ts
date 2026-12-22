@@ -103,19 +103,18 @@ export async function sitesAttribues(u: { id: number; role: Role }) {
   if (u.role !== "CUISINE" && u.role !== "DIRECTEUR") return [];
   return db.siteGestion.findMany({
     where: { actif: true, OR: [{ equipe: { some: { id: u.id } } }, ...(u.role === "DIRECTEUR" ? [{ directeurId: u.id }] : [])] },
-    orderBy: { code: "asc" }, select: { id: true, code: true, nom: true },
+    orderBy: { code: "asc" }, select: { id: true, code: true, nom: true, accesCuisineCentrale: true },
   });
 }
 
 /** Page d'arrivée d'un compte : selon son rôle, ses droits et les codes de gestion qui lui sont attribués. */
 export async function accueilUtilisateur(u: { id: number; role: Role; droits: string[] }): Promise<string> {
   if (u.role !== "CUISINE") return accueilDe(u.role);
-  // Avec des codes de gestion attribués : la gestion de son premier site (lien vers la cuisine centrale dans le menu)
-  const sites = await sitesAttribues(u);
-  if (sites.length) return "/gestion"; // profil : modules autorisés + synthèse de ses codes
-  // Diététicienne : ses menus d'abord
-  if (u.droits.includes("menus") && !u.droits.includes("production")) return "/admin/menus";
-  return aDroitCuisine(u.droits) ? "/" : "/compte";
+  const [sites, droits] = await Promise.all([sitesAttribues(u), droitsAvecCodes(u.id, u.droits)]);
+  // Équipe de la cuisine centrale : ses apps et la journée de la cuisine
+  if (droits.includes("production") && (!sites.length || sites.some((s) => s.accesCuisineCentrale))) return "/";
+  if (sites.length) return "/gestion"; // chef gérant, etc. : ses apps et la synthèse de ses codes
+  return aDroitCuisine(droits) || droits.includes("menus") ? "/" : "/compte";
 }
 
 export async function exigerRole(...roles: Role[]): Promise<UtilisateurConnecte> {

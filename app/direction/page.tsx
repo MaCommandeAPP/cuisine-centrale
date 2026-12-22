@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { moisValide } from "@/lib/gestion";
 import VueConsolidee from "@/components/gestion/VueConsolidee";
 import BadgesModules from "@/components/BadgesModules";
+import GrilleApps from "@/components/GrilleApps";
+import { espaceDirection } from "@/lib/espaces";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +19,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   ]);
   return (
     <div className="gs">
+      <h2>Bonjour {u.nom.split(" ")[0]}</h2>
+      <p className="sous">Vos apps, les sites de votre secteur et leur analyse consolidée.</p>
+      <GrilleApps espace={await espaceDirection(u)} />
       {aViser > 0 && <div className="alerte">{aViser} envoi(s) de factures à viser. <Link href="/direction/envois">Les contrôler</Link></div>}
       <div className="grille cartes-sites">
         {sites.map((s) => (

@@ -473,14 +473,6 @@ a.ch-carte:hover { text-decoration:none; }
 .ch-contenu-bon summary { font-weight:600; cursor:pointer; } .ch-contenu-bon ul { margin:6px 0 10px; padding-left:18px; }
 .ch-livraison { margin-top:6px; }
 
-/* ===== Menu latéral en sections repliables ===== */
-.groupe-menu { margin-top:4px; }
-.groupe-titre { width:100%; display:flex; justify-content:space-between; align-items:center; background:none; border:0; padding:10px 10px 6px; margin-top:8px; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.07em; color:var(--texte-3); cursor:pointer; border-radius:6px; }
-.groupe-titre:hover { color:var(--texte); background:none; }
-.groupe-titre .chevron { font-size:15px; transition:transform .15s; }
-.groupe-menu.ouvert .groupe-titre .chevron { transform:rotate(90deg); }
-.groupe-menu.contient-actif .groupe-titre { color:var(--primaire-fonce); }
-
 /* ===== Espace gestion (autogestion) ===== */
 .gs { --serie-1:#257de0; --serie-2:#f47230; --serie-3:#00b894; }
 .gs-logo { background:linear-gradient(135deg, #1e3a8a, #2563eb) !important; color:#fff; }
@@ -554,9 +546,6 @@ a.ch-carte:hover { text-decoration:none; }
 .gs-marque .gs-logo, .gs-logo { width:34px; height:34px; border-radius:9px; display:grid; place-items:center; font-weight:700; }
 .gs-bouton { background:#1e40af; } .gs-bouton:hover { background:#1e3a8a; }
 .petit { font-size:12.5px; }
-.gs-barre { display:flex; justify-content:space-between; align-items:center; padding:12px 28px; background:#fff; border-bottom:1px solid var(--bord); gap:16px; flex-wrap:wrap; }
-.gs-barre .marque { padding:0; }
-.gs-contenu { padding:24px 28px; max-width:1400px; margin:0 auto; }
 .table-consolidee td { vertical-align:top; }
 .alertes-site summary { cursor:pointer; list-style:none; } .alertes-site ul { margin:6px 0 0; padding-left:16px; font-size:12px; max-width:280px; }
 .rapport { max-width:900px; }
@@ -815,8 +804,7 @@ kbd { font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; backgroun
 /* Menu replié (ordinateur) : icônes seules, libellé en infobulle */
 body.menu-replie nav.menu { padding-left: 10px; padding-right: 10px; }
 body.menu-replie nav.menu .marque > div:last-child, body.menu-replie nav.menu .gs-site, body.menu-replie nav.menu .gs-changer,
-body.menu-replie nav.menu .groupe, body.menu-replie nav.menu .groupe-titre, body.menu-replie nav.menu .pied, body.menu-replie nav.menu .retour-admin { display: none; }
-body.menu-replie nav.menu .groupe-liens[hidden] { display: block; }
+body.menu-replie nav.menu .groupe, body.menu-replie nav.menu .pied, body.menu-replie nav.menu .retour-admin { display: none; }
 body.menu-replie nav.menu a.lien { font-size: 0; justify-content: center; padding: 10px; }
 body.menu-replie nav.menu a.lien svg { width: 20px; height: 20px; }
 body.menu-replie nav.menu .marque { justify-content: center; padding: 0 0 14px; }
@@ -841,7 +829,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--primaire); box-s
   nav.menu { position: fixed; z-index: 60; left: 0; top: 0; width: 280px !important; transform: translateX(-100%); transition: transform .2s ease; box-shadow: var(--ombre-2); }
   body.menu-ouvert nav.menu { transform: none; }
   body.menu-replie nav.menu * { font-size: revert; }
-  body.menu-replie nav.menu .marque > div:last-child, body.menu-replie nav.menu .groupe-titre, body.menu-replie nav.menu .pied, body.menu-replie nav.menu .retour-admin, body.menu-replie nav.menu .gs-site { display: revert; }
+  body.menu-replie nav.menu .marque > div:last-child, body.menu-replie nav.menu .pied, body.menu-replie nav.menu .retour-admin, body.menu-replie nav.menu .gs-site { display: revert; }
   body.menu-replie nav.menu a.lien { font-size: 14.5px; justify-content: flex-start; padding: 8px 10px; }
   .voile-tiroir { display: none; position: fixed; inset: 0; background: rgba(16,24,40,.35); z-index: 55; }
   body.menu-ouvert .voile-tiroir { display: block; }
@@ -916,8 +904,7 @@ body.menu-replie nav.menu .gs-code { font-size:11px; letter-spacing:0; }
 .selecteur-site { display:flex; flex-direction:column; gap:4px; margin:0 10px 10px; font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:#9fb0c8; font-weight:700; }
 .selecteur-site select { text-transform:none; letter-spacing:0; font-size:13px; font-weight:600; width:100%; padding:7px 8px; border-radius:6px; border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.08); color:#fff; }
 .selecteur-site select option { color:#1c2430; background:#fff; }
-.lien-consolide { display:block; margin:0 12px 10px; font-size:12.5px; color:#9fb0c8; }
-body.menu-replie nav.menu .selecteur-site, body.menu-replie nav.menu .lien-consolide { display:none; }
+body.menu-replie nav.menu .selecteur-site { display:none; }
 .grille-sites { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:16px; }
 .carte-site { display:flex; flex-direction:column; gap:6px; text-decoration:none; }
 .carte-site:hover { border-color:var(--primaire); text-decoration:none; }
@@ -1002,8 +989,7 @@ nav.menu { background: var(--graphite); border-right: 0; color: var(--graphite-t
 nav.menu .marque strong { color: #fff; }
 nav.menu .marque span { color: var(--graphite-groupe); }
 nav.menu .marque .logo { background: var(--primaire) !important; color: #fff; border-radius: 4px; }
-nav.menu .groupe, nav.menu .groupe-titre { color: var(--graphite-groupe); font-weight: 700; letter-spacing: .08em; }
-nav.menu .groupe-titre:hover, nav.menu .groupe-menu.contient-actif .groupe-titre { color: #fff; }
+nav.menu .groupe { color: var(--graphite-groupe); font-weight: 700; letter-spacing: .08em; }
 nav.menu a.lien { color: var(--graphite-texte); border-radius: 4px; }
 nav.menu a.lien svg { opacity: .9; }
 nav.menu a.lien:hover { background: var(--graphite-2); color: #fff; }
@@ -1021,7 +1007,6 @@ nav.menu .retour-admin:hover { background: #3a414d; color: #fff; }
 .gs-code-bloc { background: var(--graphite-2); border: 1px solid #3a414d; border-left: 3px solid #4c8df6; border-radius: 4px; box-shadow: none; }
 .code-gestion { background: var(--primaire-clair); color: var(--primaire-fonce); border-color: var(--primaire-moyen); }
 .selecteur-site { color: var(--graphite-groupe); }
-.lien-consolide { color: var(--graphite-texte); }
 /* Barre du haut blanche */
 .barre-haut { background: #fff; backdrop-filter: none; border-bottom: 1px solid var(--bord); box-shadow: none; }
 .ariane strong { color: var(--texte); }
@@ -1157,3 +1142,46 @@ body.avec-barre:has(.onglets-travail) main { padding-top: calc(var(--hauteur-bar
 
 /* Logo de la société sur les menus imprimés */
 img.fm-logo.logo-image { width:auto; max-width:170px; height:56px; border-radius:6px; background:#fff !important; padding:0; }
+
+/* ===== Accueil en apps : une tuile par module, sans menu à gauche ===== */
+.apps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin: 16px 0 22px; }
+.app-tuile { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 20px 14px 18px; background: var(--blanc); border: 1px solid var(--bord); border-radius: var(--rayon); color: var(--texte); transition: border-color .15s, box-shadow .15s; }
+.app-tuile:hover { border-color: var(--primaire-moyen); box-shadow: var(--ombre-2); color: var(--texte); text-decoration: none; }
+.app-icone { width: 60px; height: 60px; margin-bottom: 12px; border-radius: 14px; background: var(--primaire-clair); color: var(--primaire); display: grid; place-items: center; }
+.app-icone svg { width: 30px; height: 30px; }
+.app-tuile strong { font-size: 15px; font-weight: 600; line-height: 1.25; }
+.app-tuile small { margin-top: 4px; font-size: 12.5px; line-height: 1.35; color: var(--texte-3); }
+.app-badge { position: absolute; top: 10px; right: 8px; }
+/* Sans menu à gauche, la page prend toute la largeur et reste centrée */
+body:not(:has(nav.menu)) { --largeur-menu: 0px; }
+body.avec-barre:not(:has(nav.menu)) .app > main { padding-left: max(36px, calc((100% - 1280px) / 2)); padding-right: max(36px, calc((100% - 1280px) / 2)); }
+.identite { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.identite .logo { flex: none; width: 32px; height: 32px; border-radius: 4px; background: var(--primaire); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+.identite > div:last-child { min-width: 0; }
+.identite strong, .identite span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.identite strong { font-size: 14.5px; line-height: 1.2; } .identite span { font-size: 12px; color: var(--texte-3); }
+.barre-sortie { margin: 0; } .barre-sortie .barre-bouton { padding: 6px 10px; font-size: 13px; font-weight: 500; }
+.barre-sortie svg { display: none; }
+nav.menu .logo-app svg { width: 19px; height: 19px; }
+.onglet-travail.onglet-accueil { flex: 0 0 auto; min-width: 0; }
+.onglet-accueil a { display: flex; align-items: center; gap: 7px; padding-right: 14px; }
+.onglet-accueil svg { width: 15px; height: 15px; }
+.choix-site { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 12px 0 0; font-size: 13px; }
+.choix-site .selecteur-site { flex-direction: row; align-items: center; gap: 10px; margin: 0; color: var(--texte-2); font-size: 13px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.choix-site .selecteur-site select { width: auto; max-width: 340px; background: var(--blanc); color: var(--texte); border-color: var(--bord-2); }
+@media (max-width: 1100px) { .apps { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 960px) {
+  body.avec-barre:not(:has(nav.menu)) .app > main { padding-left: 16px; padding-right: 16px; }
+  .apps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .apps { gap: 10px; margin: 14px 0 18px; }
+  .app-tuile { padding: 14px 4px 12px; }
+  .app-icone { width: 52px; height: 52px; margin-bottom: 8px; }
+  .app-tuile strong { font-size: 11.5px; } .app-tuile small { display: none; }
+  .app-badge { top: 4px; right: 4px; font-size: 10.5px; padding: 1px 6px; }
+  .barre-sortie span { display: none; } .barre-sortie svg { display: block; } .barre-sortie .barre-bouton { padding: 6px; }
+}
+.entete-page + .apps, .choix-site + .apps { margin-top: 8px; }
+nav.menu .selecteur-site + .marque { padding-top: 8px; }
+@media (min-width: 701px) { body:not(:has(nav.menu)) .apps ~ .grille:has(.stat) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

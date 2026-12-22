@@ -186,7 +186,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
 
   const menu = u.role === "ADMIN" ? <MenuAdmin u={u} /> : u.role === "DIRECTEUR" ? <MenuDirection u={u} /> : <MenuCuisine u={u} profil />;
   return (
-    <div className="app" data-contexte={`${u.nom} · Données de mes gestions`}>
+    <div className="app">
       <OublierGestion />
       {menu}
       <main>

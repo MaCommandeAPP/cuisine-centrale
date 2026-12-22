@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import OublierGestion from "@/components/OublierGestion";
 import { aDroitCuisine, libelleFonction } from "@/lib/droits";
 import Accueil from "@/components/Accueil";
-import MenuAdmin from "@/components/MenuAdmin";
 import MenuCuisine from "@/components/MenuCuisine";
 import { espaceEquipe } from "@/lib/espaces";
 import { exigerRole, sitesAttribues } from "@/lib/auth";
@@ -13,7 +12,7 @@ import VueConsolidee from "@/components/gestion/VueConsolidee";
 
 export const dynamic = "force-dynamic";
 
-// Vue consolidée de l'administrateur : tous les codes de gestion côte à côte
+// Profil d'un membre de l'équipe avec ses codes de gestion ; les autres comptes sont envoyés sur leur accueil
 export default async function Page({ searchParams }: { searchParams: Promise<{ mois?: string; cumul?: string; code?: string }> }) {
   const u = await exigerRole("ADMIN", "GESTION", "DIRECTEUR", "CUISINE");
   if (u.role === "DIRECTEUR") redirect("/direction");
@@ -57,16 +56,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
     const s = await db.siteGestion.findUnique({ where: { utilisateurId: u.id } });
     redirect(s ? `/gestion/${s.id}` : "/gestion/connexion");
   }
-  const sp = await searchParams;
-  const mois = moisValide(sp.mois);
-  const cumul = sp.cumul === "1";
-  const sites = await db.siteGestion.findMany({ where: { actif: true }, orderBy: { code: "asc" } });
-  return (
-    <div className="app gs-app">
-      <MenuAdmin u={u} />
-      <main>
-        <VueConsolidee sites={sites} mois={mois} cumul={cumul} base="/gestion" lienCodes="/admin/gestion" code={Number(sp.code) || undefined} />
-      </main>
-    </div>
-  );
+  // Administrateur : l'analyse consolidée est sur son accueil (anciens liens et favoris)
+  const q = new URLSearchParams(Object.entries(await searchParams).filter((x): x is [string, string] => typeof x[1] === "string")).toString();
+  redirect(`/admin${q ? `?${q}` : ""}`);
 }

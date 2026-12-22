@@ -161,7 +161,7 @@ const FICHES_APPLICATION: FicheAide[] = [
   { id: "budget", publics: equipe, question: "Où voir le coût du repas, le budget et le rapport ?", mots: "coût de revient seuil rentabilité rapport egalim ma cantine imprimer pilotage", page: "/gestion/:id/rapport",
     reponse: "Le tableau de bord du site donne le coût de revient par repas. Dans Pilotage, Budget compare le prévu au réalisé et Rapport et EGalim s'imprime pour la période choisie, avec les chiffres utiles à la télédéclaration « ma cantine »." },
   { id: "analyse", publics: equipe, question: "Comment comparer tous mes sites ?", mots: "consolidé cumul synthèse secteur données plusieurs codes", page: "/gestion",
-    reponse: "L'analyse consolidée (ou « Mes gestions ») cumule vos codes de gestion ou les montre un par un, au mois ou depuis janvier. « Données des gestions » donne le détail de toutes les saisies. Pour modifier une saisie, il faut ouvrir la gestion du site." },
+    reponse: "L'analyse consolidée (sur l'accueil, ou dans « Mes gestions ») cumule vos codes de gestion ou les montre un par un, au mois ou depuis janvier. « Données des gestions » donne le détail de toutes les saisies. Pour modifier une saisie, il faut ouvrir la gestion du site." },
 
   /* ----- HACCP ----- */
   { id: "haccp", publics: equipe, question: "Que faut-il relever chaque jour pour l'HACCP ?", mots: "pms température nettoyage relevé enceinte frigo chambre froide hygiène quotidien", page: "/haccp/:id",

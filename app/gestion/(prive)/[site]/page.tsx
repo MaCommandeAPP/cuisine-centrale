@@ -20,7 +20,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const mois = moisValide(sp.mois);
   const espace = await espaceGestion(u, site);
-  const choix = u.role !== "GESTION" && <div className="choix-site no-print"><ChoixSite u={u} site={site} />{u.role === "ADMIN" && <Link href="/gestion">Vue consolidée de tous les sites</Link>}</div>;
+  const choix = u.role !== "GESTION" && <div className="choix-site no-print"><ChoixSite u={u} site={site} />{u.role === "ADMIN" && <Link href="/admin">Vue consolidée de tous les sites</Link>}</div>;
   // Code sans module de gestion (cuisine centrale seule) : ses apps, sans indicateurs
   if (site.modules.length === 0) return <><h2>{site.nom}</h2><p className="sous">{site.type}</p>{choix}<GrilleApps espace={espace} /></>;
   const [a, serie] = await Promise.all([analyseSite(site.id, mois, mois), serieMensuelle(site.id, mois)]);

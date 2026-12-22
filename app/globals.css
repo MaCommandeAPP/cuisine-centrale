@@ -1196,11 +1196,13 @@ nav.menu .selecteur-site + .marque { padding-top: 8px; }
 .accueil .app-tuile small { display: none; }
 .accueil .app-badge { position: static; margin-top: 5px; font-size: 10.5px; padding: 1px 6px; }
 .accueil .gs-kpi { margin: 0; }
+.accueil .ligne:has(> .selecteur-mois) { align-items: center; }
 .accueil .deux-colonnes { grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); }
 .accueil .deux-colonnes > section, .accueil details.carte { min-width: 0; }
 .accueil .deux-colonnes > section:has(> table), .accueil details.carte { overflow-x: auto; }
 .accueil .grille-sites { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 .accueil .table-consolidee code { white-space: nowrap; }
+.accueil .table-consolidee th, .accueil .table-consolidee td { padding-left: 8px; padding-right: 8px; } .accueil .table-consolidee th { letter-spacing: 0; }
 main:has(> .accueil, > * > .accueil) { --largeur-page: 1480px; }
 main:has(> .accueil, > * > .accueil) > * { max-width: var(--largeur-page); }
 body.avec-barre:not(:has(nav.menu)) .app > main:has(> .accueil, > * > .accueil) { padding-left: max(36px, calc((100% - var(--largeur-page)) / 2)); padding-right: max(36px, calc((100% - var(--largeur-page)) / 2)); }

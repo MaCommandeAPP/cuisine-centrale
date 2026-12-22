@@ -153,6 +153,7 @@ export async function espaceAdministration(u: UtilisateurConnecte): Promise<Espa
           p("/admin/gestion", "cle", "Codes et modules"),
           p("/gestion/donnees", "budget", "Données des gestions"),
           p("/admin/gestion/envois", "fournisseurs", "Factures des sites"),
+          p("/admin/gestion/controle", "budget", "Contrôle des comptes"),
           p("/admin/gestion/cloture", "cle", "Clôture des mois"),
           p("/admin/gestion/cessions", "livraison", "Cessions et frais du siège"),
           p("/admin/gestion/parametres", "pourcentage", "Taux de charges et TVA"),

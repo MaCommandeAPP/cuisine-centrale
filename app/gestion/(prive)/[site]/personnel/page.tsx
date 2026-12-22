@@ -53,7 +53,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const contenu = (
     <>
       <div className="gs-kpis cm-kpis">
-        <Kpi titre="Masse salariale" valeur={euros(paie.cout)} detail={ventes ? `${pct((paie.cout / ventes) * 100)} des ventes` : undefined} />
+        <Kpi titre="Masse salariale" valeur={euros(paie.cout)} detail={ventes ? `${pct((paie.cout / ventes) * 100)} du CA` : undefined} />
         <Kpi titre="dont intérim" valeur={euros(paie.interim)} detail={interimN1 === null ? `${pct(paie.cout ? (paie.interim / paie.cout) * 100 : null)} du personnel` : `N-1 : ${euros(-interimN1)}`} />
         <Kpi titre="ETP" valeur={nb(paie.etp + paie.etpInterim, 1)} detail={`${nb(paie.etp)} salariés + ${nb(paie.etpInterim)} intérim`} />
         <Kpi titre="Repas par ETP" valeur={a.repasParEtp === null ? "—" : nb(a.repasParEtp, 0)} detail="sur le mois" />

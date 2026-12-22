@@ -23,7 +23,7 @@ export const EGALIM = [
 export const OBJECTIFS_EGALIM = { durable: 50, bio: 20, viandesPoissons: 60 };
 export const FAMILLE_VIANDES_POISSONS = "Viandes et poissons";
 export const POSTES_BUDGET = [
-  { code: "VENTES", libelle: "Ventes (recettes)" },
+  { code: "VENTES", libelle: "Chiffre d'affaires" },
   { code: "DENREES", libelle: "Denrées" },
   { code: "PERSONNEL", libelle: "Personnel (chargé)" },
   { code: "FRAIS", libelle: "Frais généraux" },

@@ -23,9 +23,9 @@ export default async function PanneauCompte({ siteId, c, mois, poste, base }: { 
       <table>
         <thead><tr><th><span className="cm-cache">Poste</span></th><th>N-1</th><th>FDM</th><th>Compte</th></tr></thead>
         <tbody className="cm-activite">
-          <tr><td>Jours servis</td><td>{nb(c.jours.n1)}</td><td className={verrou ? undefined : "cm-case-verte"}>{verrou ? nb(c.jours.fdm) : <ChampJours siteId={siteId} mois={mois} poste={poste} saisie={saisie?.jours ?? null} compte={c.jours.fdm} max={joursDuMois(mois)} />}</td><td></td></tr>
-          <tr><td>Repas</td><td>{nb(c.repas.n1)}</td><td>{nb(c.repas.fdm)}</td><td></td></tr>
-          <tr><td>Repas par jour</td><td>{nb(parJour(c.repas.n1, c.jours.n1))}</td><td>{nb(parJour(c.repas.fdm, c.jours.fdm))}</td><td></td></tr>
+          <tr><td>Jours servis</td><td>{nb(c.jours.n1)}</td><td className={verrou ? undefined : "cm-case-verte"}>{verrou ? nb(c.jours.fdm) : <ChampJours siteId={siteId} mois={mois} poste={poste} saisie={saisie?.jours ?? null} compte={c.jours.fdm} max={joursDuMois(mois)} />}</td><td>{nb(c.jours.compte)}</td></tr>
+          <tr><td>Repas</td><td>{nb(c.repas.n1)}</td><td>{nb(c.repas.fdm)}</td><td>{nb(c.repas.compte)}</td></tr>
+          <tr><td>Repas par jour</td><td>{nb(parJour(c.repas.n1, c.jours.n1))}</td><td>{nb(parJour(c.repas.fdm, c.jours.fdm))}</td><td>{nb(parJour(c.repas.compte, c.jours.compte))}</td></tr>
         </tbody>
         {c.postes.map((p) => {
           const actif = p.code === poste;
@@ -38,10 +38,10 @@ export default async function PanneauCompte({ siteId, c, mois, poste, base }: { 
         })}
         <tbody className="cm-total">
           <tr><td>Total dépenses</td><td>{n(c.depenses.n1)}</td><td>{n(c.depenses.fdm)}</td><td>{n(c.depenses.compte)}</td></tr>
-          <tr className="cm-resultat"><td>Résultat</td><td>{n(c.resultat.n1)}</td><td>{n(c.resultat.fdm)}</td><td><small>partiel</small></td></tr>
+          <tr className="cm-resultat"><td>Résultat</td><td>{n(c.resultat.n1)}</td><td>{n(c.resultat.fdm)}</td><td>{c.complet ? n(c.resultat.compte) : <small>partiel</small>}</td></tr>
         </tbody>
       </table>
-      <p className="cm-legende"><strong>N-1</strong> même mois l&apos;an dernier (<Link href={`${base}/n-1?annee=${Number(mois.slice(0, 4)) - 1}`}>compléter</Link>) · <strong>FDM</strong> estimation de fin de mois du site · <strong>Compte</strong> pièces contrôlées par le siège</p>
+      <p className="cm-legende"><strong>N-1</strong> même mois l&apos;an dernier (<Link href={`${base}/n-1?annee=${Number(mois.slice(0, 4)) - 1}`}>compléter</Link>) · <strong>FDM</strong> estimation de fin de mois du site · <strong>Compte</strong> montants contrôlés par le siège</p>
     </aside>
   );
 }

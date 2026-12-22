@@ -8,7 +8,8 @@ export function middleware(req: NextRequest) {
   if (multiSocietes()) {
     const hote = (req.headers.get("x-forwarded-host") ?? req.headers.get("host"))?.split(",")[0].trim() ?? null;
     const h = analyserHote(hote);
-    if (h.type === "editeur" && !chemin.startsWith("/editeur")) {
+    // Le tchat d'aide (/aide) répond aussi dans l'espace éditeur
+    if (h.type === "editeur" && !chemin.startsWith("/editeur") && chemin !== "/aide") {
       return NextResponse.redirect(urlSurHote(req, "/editeur"));
     }
     if (h.type !== "editeur" && chemin.startsWith("/editeur")) return new NextResponse("Page introuvable", { status: 404 });

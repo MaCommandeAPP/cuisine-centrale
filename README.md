@@ -98,6 +98,14 @@ Mise à jour : bouton **Réglages › Mise à jour** dans l'admin (git pull, npm
 
 Fiches recettes par IA : `ANTHROPIC_API_KEY` dans `.env` (ou `ant auth login`), modèle `claude-opus-5-5` (repli automatique côté serveur si le modèle décline une demande). Environ 5 à 15 centimes par fiche.
 
+## Tchat d'aide (la marmite en bas à droite)
+
+Présent sur toutes les pages : site public, connexion, application, espaces client et chauffeur, espace éditeur.
+
+- **Réponses automatiques sans IA** : le tchat donne la fiche d'aide la plus proche de la question (fautes de frappe et synonymes compris) et le lien vers la page. Aucune clé, aucun coût, rien n'est envoyé à l'extérieur.
+- **Fiches d'aide** : `lib/aide-fiches.ts`, une par question, avec le public concerné (visiteur, équipe, client, chauffeur, éditeur). À compléter quand un écran change ou quand une question revient souvent.
+- La conversation reste dans l'onglet du navigateur et s'efface quand une autre personne se connecte.
+
 ## Tests automatiques
 
 - `npm test` : calculs sans base de données (dates de livraison et de consommation, heure limite de commande, comptage des repas facturés, totaux de facture et avoirs, implantation des étagères et répartition des clients de l'allotissement).

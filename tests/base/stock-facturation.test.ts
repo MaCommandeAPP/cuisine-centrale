@@ -56,8 +56,8 @@ test("facturation : prix propres au client, au repas puis à l'élément", async
   await prix("REPAS", "Déjeuner", 4);
   assert.deepEqual(await facture(), { total: 40, repas: 10, manquants: [] });
   await db.etablissement.update({ where: { id: e.id }, data: { facturation: "ELEMENT" } });
-  await prix("ELEMENT", "Plat", 3);
-  assert.deepEqual(await facture(), { total: 30, repas: 10, manquants: ["Entrée"] });
-  await prix("ELEMENT", "Entrée", 1);
+  await prix("ELEMENT", "Déjeuner · Plat", 3);
+  assert.deepEqual(await facture(), { total: 30, repas: 10, manquants: ["Déjeuner · Entrée"] });
+  await prix("ELEMENT", "Déjeuner · Entrée", 1);
   assert.deepEqual(await facture(), { total: 38, repas: 10, manquants: [] });
 });

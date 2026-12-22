@@ -24,7 +24,7 @@ const production = (titre: string, tableauDeBord: boolean): AppModule => ({
     p("/commandes", "commandes", "Commandes reçues"),
     p("/admin/menus", "menus", "Menus"),
     p("/production", "production", "Plan de production"),
-    p("/conditionnement", "production", "Générer les conditionnements"),
+    p("/conditionnement", "production", "Générer la production"),
     p("/production/historique", "historique", "Plans enregistrés"),
   ],
 });

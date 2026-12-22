@@ -4,8 +4,7 @@ import { cookies } from "next/headers";
 import { db } from "./db";
 import { exigerRole, utilisateurConnecte, type UtilisateurConnecte, sitesAttribues } from "./auth";
 import { aujourdhuiISO, versDate } from "./dates";
-import { COMPOSANTES } from "./constantes";
-import { elementsDeCommande, prixClient, repasDeCommande, SERVICE_DU_REPAS } from "./repas";
+import { elementsDuService, prixClient, quantitesAFacturer, repasDeCommande, SERVICE_DU_REPAS } from "./repas";
 import { ecartATraiter, groupeValide, heuresMission, HEURES_TEMPS_PLEIN, montantMission, provisionActive, RUBRIQUE_INTERIM, RUBRIQUE_PERSONNEL_CEDE, montantCession, type GroupeFrais } from "./compte-calcul";
 export { repasDeCommande, SERVICE_DU_REPAS };
 
@@ -394,7 +393,7 @@ export type ClientAFacturer = {
  * Repas livrés en `mois` aux clients de la cuisine centrale `site`, par client, service et type de convive.
  * Une commande compte, pour chaque type de convive, le nombre de repas de sa composante la plus commandée
  * (une portion d'entrée + une de plat + une de dessert = un repas ; deux garnitures ensemble comptent une fois).
- * Un client facturé à l'élément a une ligne par composante (`service` porte alors le nom de la composante).
+ * Un client facturé à l'élément a une ligne par service et composante (`service` vaut alors « Déjeuner · Entrée »).
  */
 export async function livraisonsAFacturer(site: { id: number }, mois: string): Promise<{ clients: ClientAFacturer[]; aDesTarifs: boolean }> {
   const debut = versDate(`${mois}-01`), finMois = versDate(`${moisSuivant(mois)}-01`);
@@ -417,13 +416,15 @@ export async function livraisonsAFacturer(site: { id: number }, mois: string): P
     x.nbCommandes += 1;
     const repas = repasDeCommande(c.lignes);
     for (const n of repas.values()) x.nbRepas += n;
-    const aFacturer = x.etab.facturation === "ELEMENT" ? elementsDeCommande(c.lignes) : new Map([...repas].map(([convive, n]) => [`${SERVICE_DU_REPAS[c.repas]}|${convive}`, n]));
-    for (const [cle, n] of aFacturer) x.nb.set(cle, (x.nb.get(cle) ?? 0) + n);
+    // Sans prix de goûter (client ou tarif général), il reste compris dans le repas
+    const gouterAPart = tarifs.some((t) => t.service === "Goûter") || x.etab.tarifs.some((t) => t.mode === "REPAS" && t.element === "Goûter" && t.prixHT !== null);
+    for (const [cle, n] of quantitesAFacturer(c.repas, c.lignes, x.etab.facturation, gouterAPart)) x.nb.set(cle, (x.nb.get(cle) ?? 0) + n);
     parClient.set(c.etablissementId, x);
   }
+  const ordreElements = SERVICES_GESTION.flatMap(elementsDuService);
   const clients = [...parClient.values()].map(({ etab, nb, nbCommandes, nbRepas }) => {
     const aLElement = etab.facturation === "ELEMENT";
-    const rangS = (s: string) => (aLElement ? COMPOSANTES : SERVICES_GESTION).indexOf(s);
+    const rangS = (s: string) => (aLElement ? ordreElements : SERVICES_GESTION).indexOf(s);
     const lignes: LigneRepasMois[] = [...nb].filter(([, n]) => n > 0).map(([cle, n]) => {
       const [service, convive] = cle.split("|");
       return { service, convive, nb: n, unite: aLElement ? "portion" : "repas", ...prixClient(etab.facturation, service, convive, etab.tarifs, tarifs) };

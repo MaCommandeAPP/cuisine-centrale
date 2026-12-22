@@ -13,7 +13,7 @@ import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFac
 import { pageDuGroupe, rubriquesFrais } from "./compte";
 import { groupeValide } from "./compte-calcul";
 import { moisVerrouille } from "./cloture";
-import { COMPOSANTES } from "./constantes";
+import { elementsDuService } from "./repas";
 import { versDate } from "./dates";
 import { geocoder } from "./geo";
 import { livraisonsParDefaut } from "./parametres";
@@ -644,10 +644,12 @@ export async function enregistrerTarifsClient(f: FormData) {
   const convives = f.getAll("convive").map(String).filter(Boolean);
   const generaux = await db.tarifRepas.findMany({ where: { siteId } });
   const data: { etablissementId: number; mode: string; element: string; convive: string; prixHT: number | null; tauxTva: number }[] = [];
-  for (const [mode, elements] of [["REPAS", Object.values(SERVICE_DU_REPAS)], ["ELEMENT", COMPOSANTES]] as const) for (const convive of convives) {
+  for (const [mode, elements] of [["REPAS", SERVICES_GESTION], ["ELEMENT", SERVICES_GESTION.flatMap(elementsDuService)]] as const) for (const convive of convives) {
     const tauxTva = decf(f, `tva|${convive}`) ?? 10;
     for (const element of elements) {
-      const brut = txt(f, `prix|${mode}|${element}|${convive}`), prixHT = dec(brut);
+      const champ = `prix|${mode}|${element}|${convive}`;
+      if (!f.has(champ)) continue; // service que l'écran ne propose pas
+      const brut = txt(f, champ), prixHT = dec(brut);
       if (brut && (prixHT === null || prixHT < 0)) err(retour, `Prix invalide pour ${element} · ${convive}.`);
       // Sans prix propre, la ligne ne sert que si la TVA du client diffère de celle du tarif général
       const g = generaux.find((x) => x.service === element && x.convive === convive);

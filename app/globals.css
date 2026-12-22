@@ -590,6 +590,7 @@ fieldset.coches legend { font-size:13px; font-weight:600; padding:0 4px; }
 .table-tarifs tr.debut-groupe td { border-top:2px solid var(--bordure, #d0d7de); }
 /* Prix par client : seule la grille du mode choisi est visible, l'autre reste enregistrée */
 .prix-client .ligne .champ { width:auto; }
+.prix-client .groupe-service td { background:var(--fond, #f3f5f8); }
 .prix-client:has(input[value=ELEMENT]:checked) .grille-repas, .prix-client:has(input[value=REPAS]:checked) .grille-element { display:none; }
 
 /* Envoi des factures au siège par décade, inventaire */

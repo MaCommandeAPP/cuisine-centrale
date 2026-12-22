@@ -463,18 +463,21 @@ model Session {
 
 // Plan de production figé au moment de l'enregistrement, consultable plus tard
 model PlanProduction {
-  id          Int          @id @default(autoincrement())
-  date        DateTime     @db.Date
-  repas       Repas
-  version     Int
-  commentaire String?
-  totalRepas  Int
-  coutAchats  Float
-  donnees     Json // copie complète du plan calculé
-  auteurId    Int?
-  auteur      Utilisateur? @relation(fields: [auteurId], references: [id], onDelete: SetNull)
-  creeLe      DateTime     @default(now())
-  codes       Int[]        @default([]) // codes de gestion des clients compris dans le plan (vide : tous les clients)
+  id           Int          @id @default(autoincrement())
+  date         DateTime     @db.Date
+  au           DateTime?    @db.Date // dernier jour, pour une production sur plusieurs jours
+  repas        Repas? // vide : midi et soir
+  version      Int
+  commentaire  String?
+  totalRepas   Int
+  coutAchats   Float
+  donnees      Json // copie complète du plan calculé et de sa feuille de production
+  previsionnel Boolean      @default(false)
+  empreinte    String? // contenu identique : pas de nouvelle version
+  auteurId     Int?
+  auteur       Utilisateur? @relation(fields: [auteurId], references: [id], onDelete: SetNull)
+  creeLe       DateTime     @default(now())
+  codes        Int[]        @default([]) // codes de gestion des clients compris dans le plan (vide : tous les clients)
 
   @@unique([date, repas, version])
   @@index([date])
@@ -1055,7 +1058,7 @@ model TarifClient {
   id              Int           @id @default(autoincrement())
   etablissementId Int
   etablissement   Etablissement @relation(fields: [etablissementId], references: [id], onDelete: Cascade)
-  mode            String // REPAS (element = service) ou ELEMENT (element = composante du repas)
+  mode            String // REPAS (element = service) ou ELEMENT (element = « Déjeuner · Entrée », « Goûter »…)
   element         String
   convive         String
   prixHT          Float? // vide en mode REPAS : prix général de la cuisine, avec la TVA de ce client

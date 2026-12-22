@@ -1185,3 +1185,11 @@ nav.menu .logo-app svg { width: 19px; height: 19px; }
 .entete-page + .apps, .choix-site + .apps { margin-top: 8px; }
 nav.menu .selecteur-site + .marque { padding-top: 8px; }
 @media (min-width: 701px) { body:not(:has(nav.menu)) .apps ~ .grille:has(.stat) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Commandes reçues : prévisionnel */
+.previsionnel { display:flex; flex-direction:column; gap:16px; }
+.previsionnel fieldset { border:0; margin:0; padding:0; } .previsionnel legend { font-weight:600; margin-bottom:8px; padding:0; }
+.previsionnel .coches { align-items:center; } .previsionnel .muted { margin:6px 0 0; } .previsionnel .ligne { margin:0; align-items:center; } .previsionnel .ligne .muted { margin:0; }
+.table-commandes tfoot td { font-weight:700; border-top:2px solid var(--bord-2); background:#fbfcfd; }
+.table-commandes .sous-valeur { display:block; white-space:nowrap; font-size:12px; font-weight:400; color:var(--texte-3); }
+.table-commandes .a-venir { color:var(--texte-3); font-weight:400; }

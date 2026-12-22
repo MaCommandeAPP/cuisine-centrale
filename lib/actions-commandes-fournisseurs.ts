@@ -8,6 +8,7 @@ import { db } from "./db";
 import { exigerDroit, siteCommandes } from "./auth";
 import { aujourdhuiISO, versDate, formatDate } from "./dates";
 import { envoyerEmail, smtpConfigure, urlBase } from "./acces";
+import { baseDe } from "./previsionnel-calcul";
 import { nouveauNumero, premiereLivraison, propositionsCommande, totalLignes, euros, contexteCommandes } from "./commandes-fournisseurs";
 import { ouvrirNonConformite } from "./haccp";
 
@@ -54,8 +55,9 @@ export async function creerDepuisPropositions(f: FormData) {
   if (await siteCommandes(u)) err(B, "Les propositions sont calculées pour la cuisine centrale.");
   const debut = txt(f, "debut") || aujourdhuiISO();
   const jours = Math.min(14, Math.max(1, Number(txt(f, "jours")) || 7));
+  const base = baseDe(txt(f, "base"));
   const choisis = f.getAll("fournisseurs").map(Number);
-  const props = await propositionsCommande(debut, jours, cuisineId);
+  const props = await propositionsCommande(debut, jours, cuisineId, base);
   let n = 0;
   for (const p of props) {
     if (!p.fournisseur || !choisis.includes(p.fournisseur.id) || !p.livraison) continue;
@@ -63,7 +65,7 @@ export async function creerDepuisPropositions(f: FormData) {
       data: {
         numero: await nouveauNumero(), fournisseurId: p.fournisseur.id, siteId: null, cuisineId, origine: "BESOINS", dateLivraison: p.livraison,
         modeEnvoi: p.fournisseur.modeEnvoi, fraisPort: p.total < p.fournisseur.franco ? p.fournisseur.fraisPort : 0, creePar: auteur,
-        note: `Besoins du ${formatDate(versDate(debut)).toLowerCase()} sur ${jours} jour(s)`,
+        note: `Besoins du ${formatDate(versDate(debut)).toLowerCase()} sur ${jours} jour(s)${base === "previ" ? ", d'après le prévisionnel" : ""}`,
         lignes: { create: p.lignes.map((l) => ({ produitId: l.produit.id, quantite: l.nbCond, prixCond: l.produit.prixCond, besoin: l.aCommander })) },
       },
     });

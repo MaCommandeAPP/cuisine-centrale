@@ -1,10 +1,13 @@
 import Link from "next/link";
-import type { Repas } from "@prisma/client";
+import type { Prisma, Repas } from "@prisma/client";
 import { exigerDroit } from "@/lib/auth";
 import { filtreCommandesClients, cuisineCourante } from "@/lib/contexte";
 import { parametresCuisine } from "@/lib/parametres";
 import { genererConditionnements, type GroupeCondi } from "@/lib/conditionnements";
 import { aujourdhuiISO, versDate, ajouterJours, versISO } from "@/lib/dates";
+import ChoixBase from "@/components/ChoixBase";
+import { commandesPrevues } from "@/lib/previsionnel";
+import { baseDe } from "@/lib/previsionnel-calcul";
 import BoutonImprimer from "@/components/BoutonImprimer";
 import { db } from "@/lib/db";
 import { enregistrerPlan } from "@/lib/actions";
@@ -20,31 +23,35 @@ const VUES: [string, string][] = [["condi", "Récap. des conditionnements"], ["p
 // Feuille de production (Générer les conditionnements) : un seul écran en trois panneaux comme dans les logiciels de cuisine centrale.
 // À gauche les critères et le récap. des commandes ; à droite le récap. des conditionnements et la production totale en poids net.
 // La production se fait au conditionnement (bacs calculés d'après les modèles) ou au poids (la cuisine choisit ses bacs) : choix sur l'écran.
-export default async function Page({ searchParams }: { searchParams: Promise<{ du?: string; au?: string; repas?: string; vue?: string; atelier?: string; mode?: string; clients?: string | string[]; par?: string; imprimer?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ du?: string; au?: string; repas?: string; vue?: string; atelier?: string; mode?: string; clients?: string | string[]; par?: string; imprimer?: string; base?: string }> }) {
   const u = await exigerDroit("production");
   const sp = await searchParams;
   const demain = versISO(ajouterJours(versDate(aujourdhuiISO()), 1));
   const du = sp.du ?? demain;
   const au = sp.au && sp.au >= du ? sp.au : du;
   const repas: Repas[] = sp.repas === "MIDI" ? ["MIDI"] : sp.repas === "SOIR" ? ["SOIR"] : ["MIDI", "SOIR"];
+  const base = baseDe(sp.base);
   const filtre = await filtreCommandesClients(u);
-  // Clients ayant commandé sur la période (filtre « Uniquement les clients »)
+  // Clients ayant commandé (ou prévus) sur la période (filtre « Uniquement les clients »)
   const clientsPeriode = await db.etablissement.findMany({
-    where: { commandes: { some: { ...filtre, date: { gte: versDate(du), lte: versDate(au) }, repas: { in: repas }, statut: { not: "BROUILLON" } } } },
+    where: base === "previ"
+      ? { actif: true, previsions: { some: { ...(filtre as Prisma.PrevisionWhereInput), date: { gte: versDate(du), lte: versDate(au) }, repas: { in: repas } } } }
+      : { commandes: { some: { ...filtre, date: { gte: versDate(du), lte: versDate(au) }, repas: { in: repas }, statut: { not: "BROUILLON" } } } },
     orderBy: { nom: "asc" }, select: { id: true, nom: true },
   });
   const choisis = [sp.clients ?? []].flat().flatMap((x) => x.split(",")).map(Number).filter((id) => clientsPeriode.some((c) => c.id === id));
   const [jours, prm] = await Promise.all([
-    genererConditionnements(versDate(du), versDate(au), repas, choisis.length ? { AND: [filtre, { etablissementId: { in: choisis } }] } : filtre),
+    genererConditionnements(versDate(du), versDate(au), repas, choisis.length ? { AND: [filtre, { etablissementId: { in: choisis } }] } : filtre, base),
     parametresCuisine(await cuisineCourante(u)),
   ]);
+  const alertes = base === "previ" ? (await commandesPrevues(versDate(du), versDate(au), repas, filtre)).alertes : [];
   // Mode de production : choisi sur l'écran, sinon celui des réglages de la cuisine
   const auPoids = sp.mode ? sp.mode === "poids" : prm?.modeProduction === "POIDS";
   const parProd = sp.par === "prod";
   const ateliers = [...new Set(jours.flatMap((j) => [...j.groupes.map((g) => g.atelier), ...j.production.map((p) => p.atelier)]))].sort();
   const atelier = sp.atelier && ateliers.includes(sp.atelier) ? sp.atelier : "";
   const garder = <T extends { atelier: string }>(l: T[]) => (atelier ? l.filter((x) => x.atelier === atelier) : l);
-  const params = (q: Record<string, string>) => `/conditionnement?${new URLSearchParams({ du, au, repas: sp.repas ?? "", atelier, mode: auPoids ? "poids" : "condi", clients: choisis.join(","), par: parProd ? "prod" : "conso", ...q })}`;
+  const params = (q: Record<string, string>) => `/conditionnement?${new URLSearchParams({ du, au, repas: sp.repas ?? "", atelier, mode: auPoids ? "poids" : "condi", clients: choisis.join(","), par: parProd ? "prod" : "conso", base, ...q })}`;
   const imprimer = VUES.some(([v]) => v === sp.imprimer) ? sp.imprimer! : null;
   const vue = imprimer ?? (VUES.some(([v]) => v === sp.vue) ? sp.vue! : "condi");
   const titre = VUES.find(([v]) => v === vue)![1];
@@ -158,7 +165,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
           )}
     </>
   );
-  const vide = <p className="muted" style={{ margin: 8 }}>Aucune commande pour cette période.</p>;
+  const vide = <p className="muted" style={{ margin: 8 }}>{base === "previ" ? "Aucun prévisionnel, ou aucun menu," : "Aucune commande"} pour cette période.</p>;
   const entetePanneau = (v: string, extra?: React.ReactNode) => (
     <div className="panneau-titre no-print">
       <strong>{VUES.find(([x]) => x === v)![1]}</strong>
@@ -172,7 +179,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     <div className="carte feuille-prod-impression">
       <div className="ligne no-print"><Link className="bouton second" href={params({})}>← Retour</Link><BoutonImprimer libelle="Imprimer / PDF" principal /></div>
       <h2 style={{ margin: "0 0 2px" }}>{vue === "condi" ? "Liste des conditionnements" : titre} : <span style={{ fontWeight: 400 }}>{periode}</span></h2>
-      <p style={{ margin: "0 0 12px", fontWeight: 600 }}>{vue === "production" && parProd ? "Par date de prod." : "Par date de conso."}{atelier && ` · ${atelier}`} · production {auPoids ? "au poids" : "au conditionnement"}</p>
+      <p style={{ margin: "0 0 12px", fontWeight: 600 }}>{vue === "production" && parProd ? "Par date de prod." : "Par date de conso."}{atelier && ` · ${atelier}`} · production {auPoids ? "au poids" : "au conditionnement"}{base === "previ" && " · sur le prévisionnel"}</p>
       {jours.length ? tableau(vue) : vide}
     </div>
   );
@@ -182,6 +189,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       <div className="no-print">
         <h2>Générer les conditionnements</h2>
         <OngletsCondi actif="/conditionnement" />
+        {alertes.map((a) => <div key={a} className="alerte">{a}</div>)}
       </div>
       <div className="feuille-prod">
         <div className="fp-gauche">
@@ -194,6 +202,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
               <label className="champ">Service<select name="repas" defaultValue={sp.repas ?? ""}><option value="">Midi et soir</option><option value="MIDI">Midi</option><option value="SOIR">Soir</option></select></label>
               <label className="champ">Atelier<select name="atelier" defaultValue={atelier}><option value="">Tous</option>{ateliers.map((a) => <option key={a}>{a}</option>)}</select></label>
             </div>
+            <ChoixBase base={base} />
             <fieldset className="coches">
               <legend>Type de production</legend>
               <label className="coche"><input type="radio" name="mode" value="condi" defaultChecked={!auPoids} /> Au conditionnement : les bacs sont calculés d&apos;après le modèle de chaque fiche</label>
@@ -215,7 +224,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
         </div>
         <div className="fp-droite">
           <div className="carte fp-panneau">
-            {entetePanneau("condi", <span className="badge bleu">{auPoids ? "au poids" : "au conditionnement"}</span>)}
+            {entetePanneau("condi", <span className="badge bleu">{auPoids ? "au poids" : "au conditionnement"}{base === "previ" && " · prévisionnel"}</span>)}
             <div className="fp-defile">{jours.length ? tableau("condi") : vide}</div>
           </div>
           <div className="carte fp-panneau">
@@ -228,7 +237,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
             <div className="fp-defile">{jours.length ? tableau("production") : vide}</div>
             {unSeulRepas && jours.length > 0 && (
               <form action={enregistrerPlan} className="ligne fp-enregistrer">
-                <input type="hidden" name="date" value={du} /><input type="hidden" name="repas" value={repas[0]} />
+                <input type="hidden" name="date" value={du} /><input type="hidden" name="repas" value={repas[0]} /><input type="hidden" name="base" value={base} />
                 <label className="champ" style={{ flex: 1 }}>Production<input name="commentaire" placeholder="Saisir un nom pour votre production" /></label>
                 <button>Enregistrer la production</button>
               </form>

@@ -11,7 +11,9 @@ import { fixerStock, espaceCuisine } from "./stock";
 import { geocoder } from "./geo";
 import { versDate, versISO, heureLimiteCommande } from "./dates";
 import { exigerCarte, droitsMenus, carteIdEtablissement } from "./menus";
-import type { Repas, StatutCommande } from "@prisma/client";
+import { associerReferences, baseDe, estDateISO, joursAPrevoir } from "./previsionnel-calcul";
+import { enregistrerPrevisions } from "./previsionnel";
+import type { Prisma, Repas, StatutCommande } from "@prisma/client";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string) => txt(f, k) || null;
@@ -403,10 +405,49 @@ export async function enregistrerCommande(f: FormData) {
 
 export async function changerStatut(f: FormData) {
   const u = await exigerDroit("production");
-  const ids = liste(f, "ids").map(Number);
-  await db.commande.updateMany({ where: { id: { in: ids }, ...(await filtreCommandesClients(u)) }, data: { statut: txt(f, "statut") as StatutCommande } });
+  const choix = clientsCoches(f);
+  if (choix.length) await db.commande.updateMany({ where: { AND: [await filtreCommandesClients(u), { date: versDate(txt(f, "date")), OR: choix }] }, data: { statut: txt(f, "statut") as StatutCommande } });
   revalidatePath("/commandes");
   revalidatePath("/production");
+}
+
+// Lignes cochées dans la liste des commandes : sel = <etablissementId>_<repas>
+const clientsCoches = (f: FormData) => liste(f, "sel").flatMap((v) => {
+  const m = v.match(/^(\d+)_(MIDI|SOIR)$/);
+  return m ? [{ etablissementId: Number(m[1]), repas: m[2] as Repas }] : [];
+});
+
+// ---------- Prévisionnel des commandes clients ----------
+async function demandePrevisionnel(f: FormData) {
+  const u = await exigerDroit("production");
+  const dateISO = txt(f, "date");
+  const retour = (cle: "ok" | "erreur", m: string): never => redirect(`/commandes?date=${dateISO}&${cle}=${encodeURIComponent(m)}`);
+  if (!estDateISO(dateISO)) redirect("/commandes");
+  const selection = txt(f, "qui") === "selection" ? clientsCoches(f) : null;
+  if (selection && !selection.length) retour("erreur", "Cochez au moins un client dans la liste, ou choisissez « Tous les clients ».");
+  const filtre = ((await filtreCommandesClients(u)).etablissement as Prisma.EtablissementWhereInput | undefined) ?? {};
+  return { retour, filtre, selection, jours: joursAPrevoir(versDate(dateISO), txt(f, "cible") === "semaine" ? "semaine" : "jour") };
+}
+
+export async function genererPrevisionnel(f: FormData) {
+  const { retour, filtre, selection, jours } = await demandePrevisionnel(f);
+  const base = txt(f, "base") === "semaine" ? "semaine" : "jour";
+  const ref = txt(f, base === "semaine" ? "refSemaine" : "refJour");
+  if (!estDateISO(ref)) retour("erreur", "Choisissez le jour ou la semaine de référence.");
+  const couples = associerReferences(jours, base, versDate(ref));
+  if (!couples.length) retour("erreur", "La référence doit être antérieure à la période à prévoir.");
+  const r = await enregistrerPrevisions(filtre, couples, selection);
+  revalidatePath("/commandes");
+  const sans = r.sansReference ? ` ${r.sansReference} service(s) sans commande à la date de référence : leur prévisionnel n'a pas été modifié.` : "";
+  if (!r.crees) retour("erreur", `Aucun prévisionnel généré.${sans || " Aucun client servi sur cette période."}`);
+  retour("ok", `Prévisionnel généré : ${r.crees} service(s), ${r.repas.toLocaleString("fr-FR")} repas.${sans}`);
+}
+
+export async function supprimerPrevisionnel(f: FormData) {
+  const { retour, filtre, selection, jours } = await demandePrevisionnel(f);
+  const r = await db.prevision.deleteMany({ where: { date: { in: jours }, etablissement: filtre, ...(selection ? { OR: selection } : {}) } });
+  revalidatePath("/commandes");
+  retour("ok", `Prévisionnel supprimé pour ${r.count} service(s). Les commandes réelles ne changent pas.`);
 }
 
 // Changement de statut d'une seule commande (sélecteur rapide de la liste)
@@ -429,7 +470,7 @@ export async function enregistrerPlan(f: FormData) {
   const date = versDate(dateISO);
   const repas = txt(f, "repas") as Repas;
   const codes = await codesClients(u);
-  const p = await instantaneProduction(date, repas, await filtreCommandesClients(u), await cuisineCourante(u));
+  const p = await instantaneProduction(date, repas, await filtreCommandesClients(u), await cuisineCourante(u), baseDe(txt(f, "base")));
   const der = await db.planProduction.aggregate({ where: { date, repas }, _max: { version: true } });
   const plan = await db.planProduction.create({
     data: {

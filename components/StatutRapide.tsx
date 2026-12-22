@@ -12,7 +12,8 @@ export default function StatutRapide({ id, statut, libelles }: { id: number; sta
   const [ok, setOk] = useState(false);
   return (
     <span className={`statut-rapide ${COULEUR[valeur] ?? ""}${enCours ? " occupe" : ""}`}>
-      <select value={valeur} aria-label="Statut de la commande" onChange={(e) => {
+      {/* form : détaché du formulaire de la liste, dont l'envoi remettrait le sélecteur sur le premier statut */}
+      <select form="statut-rapide" value={valeur} aria-label="Statut de la commande" onChange={(e) => {
         const v = e.target.value; const avant = valeur; setValeur(v);
         demarrer(async () => {
           const r = await changerStatutCommande(id, v);

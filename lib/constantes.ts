@@ -20,3 +20,5 @@ export const LIBELLE_STATUT: Record<string, string> = {
   BROUILLON: "Brouillon", ENVOYEE: "Envoyée", VERROUILLEE: "Verrouillée", EN_PRODUCTION: "En production",
   PREPAREE: "Préparée", EN_LIVRAISON: "En livraison", LIVREE: "Livrée", FACTUREE: "Facturée",
 };
+/** Prestations autres que le menu : colonnes déjà affichées dans les commandes reçues, saisie à venir. */
+export const PRESTATIONS_A_VENIR = ["Épicerie", "Stock de secours", "Pique-nique"];

@@ -1,5 +1,7 @@
 // Conditionnements par modèle (Mes conditionnements, Mes modèles, Attribution condi.) et récapitulatifs de production.
 import { db } from "./db";
+import { commandesPrevues } from "./previsionnel";
+import type { Base } from "./previsionnel-calcul";
 import { partsDuGrammage } from "./grammage-partage";
 import type { Prisma, Repas } from "@prisma/client";
 import { COMPOSANTES } from "./constantes";
@@ -67,13 +69,13 @@ const rang = (c: string) => { const i = COMPOSANTES.indexOf(c); return i < 0 ? 9
  * Génère les conditionnements : pour chaque jour de consommation, les commandes, les contenants à préparer
  * (par modèle, avec le poids de chaque bac et la part de chaque plat) et la production totale en poids net.
  */
-export async function genererConditionnements(du: Date, au: Date, repas: Repas[], filtre: Prisma.CommandeWhereInput = {}): Promise<JourRecap[]> {
+export async function genererConditionnements(du: Date, au: Date, repas: Repas[], filtre: Prisma.CommandeWhereInput = {}, base: Base = "reel"): Promise<JourRecap[]> {
   await initialiserContenants();
   const [regles, parDefaut, commandes] = await Promise.all([
     lireRegles(),
     // Fiche sans modèle attribué : le premier modèle (hors mélange) du dossier de sa composante
     db.modeleCondi.findMany({ where: { actif: true, melange: false }, orderBy: { id: "asc" }, include: { contenants: { include: { contenant: true }, orderBy: { ordre: "asc" } } } }),
-    db.commande.findMany({
+    base === "previ" ? commandesPrevues(du, au, repas, filtre).then((r) => r.commandes) : db.commande.findMany({
       where: { ...filtre, date: { gte: du, lte: au }, repas: { in: repas }, statut: { not: "BROUILLON" }, lignes: { some: {} } },
       include: {
         etablissement: true,

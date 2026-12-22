@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { repasDeCommande, SERVICE_DU_REPAS } from "../lib/repas";
 import { totauxFacture } from "../lib/factures";
 
-const l = (quantite: number, composante: string, convive: string) => ({ quantite, recette: { composante }, typeConvive: { nom: convive } });
+let recetteId = 0; // chaque ligne : un plat différent
+const l = (quantite: number, composante: string, convive: string, texture = "Normale", option: string | null = null) => ({ recetteId: ++recetteId, texture, option, quantite, recette: { composante }, typeConvive: { nom: convive } });
 
 test("un repas = la composante la plus commandée, par type de convive", () => {
   const r = repasDeCommande([
@@ -14,6 +15,18 @@ test("un repas = la composante la plus commandée, par type de convive", () => {
   // Deux plats au choix (30 + 20) font 50 repas, pas 100
   assert.equal(r.get("Élémentaire"), 50);
   assert.equal(r.get("Adulte"), 10);
+});
+
+test("deux garnitures servies ensemble ne comptent qu'une fois", () => {
+  const compter = (...lignes: ReturnType<typeof l>[]) => repasDeCommande(lignes).get("Adulte");
+  assert.equal(compter(l(30, "Plat", "Adulte"), l(30, "Garniture", "Adulte"), l(30, "Garniture", "Adulte")), 30);
+  // Une garniture moins demandée : la plus commandée fait foi
+  assert.equal(compter(l(30, "Garniture", "Adulte"), l(10, "Garniture", "Adulte")), 30);
+  // Option de régime : remplace une garniture pour 3 convives
+  assert.equal(compter(l(30, "Garniture", "Adulte"), l(27, "Garniture", "Adulte"), l(3, "Garniture", "Adulte", "Normale", "Sans gluten")), 30);
+  assert.equal(compter(l(27, "Garniture", "Adulte"), l(3, "Garniture", "Adulte", "Normale", "Sans gluten")), 30);
+  // Textures différentes : des convives différents
+  assert.equal(compter(l(30, "Garniture", "Adulte"), l(30, "Garniture", "Adulte"), l(5, "Garniture", "Adulte", "Mixée"), l(5, "Garniture", "Adulte", "Mixée")), 35);
 });
 
 test("commande vide : aucun repas", () => {

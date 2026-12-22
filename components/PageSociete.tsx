@@ -1,13 +1,15 @@
 import type { EtatAdresse } from "@/lib/societes";
 import { domainePrincipal } from "@/lib/hote";
+import { NOM_LOGICIEL } from "@/lib/site-vitrine";
 
 // Page affichée quand l'adresse ne mène pas à une société active (mode plusieurs sociétés)
-export default function PageSociete({ etat }: { etat: Exclude<EtatAdresse, { type: "mono" | "editeur" | "societe" }> }) {
+export default function PageSociete({ etat }: { etat: Exclude<EtatAdresse, { type: "mono" | "editeur" | "racine" | "societe" }> }) {
   const domaine = domainePrincipal();
   return (
     <div className="page-connexion">
       <div className="visuel">
-        <div className="marque" style={{ padding: 0 }}><div className="logo" style={{ background: "rgba(255,255,255,.18)" }}>CC</div><strong style={{ color: "#fff" }}>Restauration collective</strong></div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/site/logo.svg" alt={NOM_LOGICIEL} width={1586} height={512} style={{ width: "auto", height: 48, alignSelf: "flex-start" }} />
         <div>
           <h1>Commandes, production, livraisons et gestion de vos sites.</h1>
           <p>Chaque société dispose de son propre espace, à sa propre adresse.</p>
@@ -23,9 +25,9 @@ export default function PageSociete({ etat }: { etat: Exclude<EtatAdresse, { typ
         ) : (
           <div style={{ maxWidth: 420 }}>
             <div>
-              <h2>{etat.type === "inconnue" ? "Adresse inconnue" : "Accéder à mon espace"}</h2>
+              <h2>Adresse inconnue</h2>
               <p className="sous" style={{ margin: 0 }}>
-                {etat.type === "inconnue" ? <>Aucune société n&apos;utilise l&apos;adresse <strong>{etat.hote}</strong>. </> : null}
+                Aucune société n&apos;utilise l&apos;adresse <strong>{etat.hote}</strong>.{" "}
                 Votre espace s&apos;ouvre à l&apos;adresse <strong>votre-societe.{domaine}</strong>, indiquée dans le message d&apos;accueil reçu de votre éditeur.
               </p>
             </div>

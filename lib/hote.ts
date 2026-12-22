@@ -42,6 +42,17 @@ export function proposerIdentifiant(nom: string) {
   return nom.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
 }
 
+/** Société désignée par ce qu'un client tape sur le site : son identifiant, son nom ou son adresse complète. */
+export function lireSaisieSociete(saisie: string): Hote | null {
+  const t = saisie.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  if (t.includes(".") && !/\s/.test(t)) {
+    const h = analyserHote(t);
+    return h.type === "sous-domaine" || h.type === "domaine" ? h : null;
+  }
+  const identifiant = proposerIdentifiant(t);
+  return identifiantValide(identifiant) ? { type: "sous-domaine", identifiant } : null;
+}
+
 /** Adresse absolue sur l'adresse ouverte par la personne (et non l'adresse interne du serveur) : pour les redirections. */
 export function urlSurHote(req: Request, chemin: string) {
   const interne = new URL(req.url);

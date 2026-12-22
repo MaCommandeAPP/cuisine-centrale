@@ -1,10 +1,9 @@
 "use server";
 // Actions de l'espace éditeur : sociétés clientes, abonnements, liens d'accès, mises à jour
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
 import nodemailer from "nodemailer";
 import { identifiantValide, proposerIdentifiant } from "./hote";
-import { registre, listerSocietes, societeParId, oublierCacheSocietes, clientPour, urlNouvelleBase, adresseSociete, hoteRequete, type Societe } from "./societes";
+import { registre, listerSocietes, societeParId, oublierCacheSocietes, clientPour, urlNouvelleBase, adresseWeb, type Societe } from "./societes";
 import { connecterEditeur, deconnecterEditeur, exigerEditeur, migrerBase, migrerToutesLesBases } from "./editeur";
 import { empreinteJeton } from "./auth";
 import { nouveauJeton } from "./acces";
@@ -36,13 +35,6 @@ export async function connexionEditeur(f: FormData) {
 export async function deconnexionEditeur() {
   await deconnecterEditeur();
   redirect("/editeur/connexion");
-}
-
-async function adresseWeb(s: Pick<Societe, "identifiant" | "domaine">) {
-  const h = await headers();
-  const hote = await hoteRequete();
-  const proto = h.get("x-forwarded-proto") ?? (/(^|\.)localhost(:\d+)?$|^127\./.test(hote ?? "") ? "http" : "https");
-  return adresseSociete(s, hote, proto);
 }
 
 /** Envoi par le serveur d'e-mails de l'éditeur (SMTP_URL du fichier .env), s'il existe. */

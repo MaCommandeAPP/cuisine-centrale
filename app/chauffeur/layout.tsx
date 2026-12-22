@@ -19,7 +19,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   return (
     <div className="ch">
       <header className="ch-entete">
-        <Link href="/chauffeur" className="ch-marque"><LogoSociete repli="CC" /><span><strong>{prm.nomCuisine}</strong><small>Livraisons</small></span></Link>
+        <Link href="/chauffeur" className="ch-marque"><LogoSociete repli="logiciel" /><span><strong>{prm.nomCuisine}</strong><small>Livraisons</small></span></Link>
         <div className="ch-droite">
           {u.role !== "CHAUFFEUR" && <Link href="/livraisons">Plan</Link>}
           <form action={deconnexion}><button className="lien-bouton">Quitter</button></form>

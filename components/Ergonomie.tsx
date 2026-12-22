@@ -6,6 +6,7 @@ import { deconnexion } from "@/lib/actions-auth";
 import { appsTelephone, trouverPage, type EspaceApps } from "@/lib/apps";
 import { useEspaceOuvert } from "./espaceOuvert";
 import Icone from "./Icone";
+import LogoLogiciel from "./LogoLogiciel";
 import OngletsTravail from "./OngletsTravail";
 
 // Barre du haut commune à tous les espaces : identité sur l'accueil des apps, fil d'Ariane dans une app,
@@ -119,7 +120,7 @@ export default function Ergonomie() {
         {surAccueil ? (
           <div className="identite">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {espace.logo ? <img src={espace.logo} alt="" className="logo logo-image" /> : <div className="logo">{espace.sigle}</div>}
+            {espace.logo ? <img src={espace.logo} alt="" className="logo logo-image" /> : espace.sigle ? <div className="logo">{espace.sigle}</div> : <LogoLogiciel />}
             <div><strong>{espace.nom}</strong><span>{espace.sousTitre}</span></div>
           </div>
         ) : <nav className="ariane" aria-label="Fil d'Ariane">

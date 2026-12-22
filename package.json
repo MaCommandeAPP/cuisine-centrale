@@ -1,7 +1,7 @@
 {
   "name": "cuisine-centrale",
   "version": "1.0.0",
-  "description": "Application de gestion des commandes pour cuisine centrale",
+  "description": "Repasto : gestion des commandes pour cuisine centrale",
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",

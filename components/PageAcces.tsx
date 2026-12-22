@@ -7,7 +7,7 @@ export default async function PageAcces({ titre, sousTitre, children }: { titre:
   return (
     <div className="acces">
       <div className="acces-carte">
-        <div className="acces-marque"><LogoSociete repli="CC" /><span>{p.nomCuisine}</span></div>
+        <div className="acces-marque"><LogoSociete repli="logiciel" /><span>{p.nomCuisine}</span></div>
         <h1>{titre}</h1>
         {sousTitre && <p className="acces-sous">{sousTitre}</p>}
         {children}

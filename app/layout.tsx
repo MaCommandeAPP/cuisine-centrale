@@ -7,7 +7,8 @@ import "./globals.css";
 import Ergonomie from "@/components/Ergonomie";
 import PageSociete from "@/components/PageSociete";
 import SiteVitrine from "@/components/SiteVitrine";
-import { DESCRIPTION_SITE, NOM_LOGICIEL } from "@/lib/site-vitrine";
+import { NOM_LOGICIEL } from "@/lib/logiciel";
+import { DESCRIPTION_SITE } from "@/lib/site-vitrine";
 import { etatAdresse } from "@/lib/societes";
 
 export async function generateMetadata(): Promise<Metadata> {

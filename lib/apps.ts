@@ -19,7 +19,7 @@ export type EspaceApps = {
   /** Repris dans le titre de l'onglet du navigateur ; les onglets de travail sont propres à chaque contexte */
   contexte: string;
   accueil: string;
-  nom: string; sousTitre: string; sigle: string; logo: string | null;
+  nom: string; sousTitre: string; sigle: string | null; logo: string | null;
   /** Accueil du compte lui-même : « Mon profil » y ramènerait sur place */
   estProfil: boolean;
   compte?: string;

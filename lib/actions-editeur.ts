@@ -10,6 +10,7 @@ import { nouveauJeton } from "./acces";
 import { lancerMiseAJour } from "./mise-a-jour";
 import { MODULES_VENDABLES } from "./modules-vendus";
 import { lireFichierLogo } from "./logo";
+import { NOM_LOGICIEL } from "./logiciel";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string) => txt(f, k) || null;
@@ -41,7 +42,7 @@ async function envoyerLienAdmin(s: Societe, a: string, nom: string, lien: string
   if (!process.env.SMTP_URL) return false;
   const adresse = await adresseWeb(s);
   await nodemailer.createTransport(process.env.SMTP_URL).sendMail({
-    from: process.env.MAIL_FROM ?? "Restauration collective <no-reply@localhost>", to: a,
+    from: process.env.MAIL_FROM ?? `${NOM_LOGICIEL} <no-reply@localhost>`, to: a,
     subject: `Votre espace ${s.nom} est prêt`,
     text: `Bonjour ${nom},\n\nVotre espace de gestion de la restauration est prêt.\n\n1. Ouvrez ce lien pour choisir votre mot de passe (valable ${JOURS_LIEN} jours, une seule fois) :\n${lien}\n\n2. Ensuite, connectez-vous à tout moment à l'adresse ${adresse}/connexion avec votre adresse e-mail.\n\nÀ la première connexion, un assistant vous guide pour paramétrer votre entreprise.\n`,
   });

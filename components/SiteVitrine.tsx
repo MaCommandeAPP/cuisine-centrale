@@ -1,6 +1,7 @@
 import { domainePrincipal } from "@/lib/hote";
 import { MODULES_VENDABLES } from "@/lib/modules-vendus";
-import { NOM_LOGICIEL, PRESENTATION_MODULES } from "@/lib/site-vitrine";
+import { NOM_LOGICIEL } from "@/lib/logiciel";
+import { PRESENTATION_MODULES } from "@/lib/site-vitrine";
 import { adresseEditeur } from "@/lib/societes";
 import CamionEnCoupe from "./CamionEnCoupe";
 import FormEspaceClient from "./FormEspaceClient";

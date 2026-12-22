@@ -1,6 +1,6 @@
 import type { EtatAdresse } from "@/lib/societes";
 import { domainePrincipal } from "@/lib/hote";
-import { NOM_LOGICIEL } from "@/lib/site-vitrine";
+import { NOM_LOGICIEL } from "@/lib/logiciel";
 
 // Page affichée quand l'adresse ne mène pas à une société active (mode plusieurs sociétés)
 export default function PageSociete({ etat }: { etat: Exclude<EtatAdresse, { type: "mono" | "editeur" | "racine" | "societe" }> }) {

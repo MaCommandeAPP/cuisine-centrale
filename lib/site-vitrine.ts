@@ -1,8 +1,5 @@
 // Textes du site du logiciel (page unique du domaine principal, voir components/SiteVitrine.tsx).
 
-/** Nom du logiciel affiché sur le site : à changer ici seulement. */
-export const NOM_LOGICIEL = "Repasto";
-
 export const DESCRIPTION_SITE = "Le logiciel de la restauration collective, cuisine sur place ou cuisine centrale : menus, commandes, production, livraisons, HACCP et gestion des sites.";
 
 /** Présentation publique de chaque module vendu (clés de MODULES_VENDABLES). */

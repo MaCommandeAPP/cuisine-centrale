@@ -176,7 +176,7 @@ Pour essayer sur le Mac : connectez-vous avec chauffeur@demo.fr dans une fenêtr
 3. Le responsable du site se connecte sur http://adresse-du-site/gestion/connexion avec son code et saisit les effectifs, les achats (factures fournisseurs, envoyées au siège à la fin de chaque décade avec le bouton « Envoyer au siège »), l'inventaire de fin de mois (page « Stocks et inventaire », produit par produit), les frais généraux, le personnel et les ventes.
 4. **Gestion des sites > Factures des sites** (administrateur) : suivez les envois de chaque décade, ouvrez-les, marquez-les « contrôlés » ou renvoyez-les pour correction avec un commentaire, et exportez le mois en CSV.
 5. **Factures et MAD** : renseignez d'abord la raison sociale et le SIRET dans « Réglages du site », puis, dans « Factures et MAD > Tarifs et client », le client facturé et le prix HT par repas pour chaque service et type de convive. En fin de mois, « Préparer la facture » reprend les effectifs saisis ; vérifiez le brouillon puis émettez-le. Créez une facture exceptionnelle ou une facture de mise à disposition de personnel, ajoutez les lignes, puis « Émettre la facture » (numéro attribué automatiquement). Une facture émise s'annule par un avoir.
-4. Vous suivez tous les sites dans **Analyse consolidée** et pouvez entrer dans chacun.
+4. Vous suivez tous les sites dans l'**analyse consolidée**, sur la page d'accueil, et pouvez entrer dans chacun.
 
 #### Menus en PDF
 

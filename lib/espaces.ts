@@ -148,8 +148,10 @@ export async function espaceAdministration(u: UtilisateurConnecte): Promise<Espa
       ...(v("cuisine") ? [clients] : []),
       {
         cle: "codes", titre: "Codes de gestion", icone: "cle", detail: "Codes, modules, factures, taux", principale: true,
+        // L'analyse consolidée est sur l'accueil ; le détail des saisies s'ouvre d'ici
         pages: [
           p("/admin/gestion", "cle", "Codes et modules"),
+          p("/gestion/donnees", "budget", "Données des gestions"),
           p("/admin/gestion/envois", "fournisseurs", "Factures des sites"),
           p("/admin/gestion/cloture", "cle", "Clôture des mois"),
           p("/admin/gestion/cessions", "livraison", "Cessions et frais du siège"),
@@ -162,10 +164,6 @@ export async function espaceAdministration(u: UtilisateurConnecte): Promise<Espa
           ...(v("referentiels") || v("cuisine") ? PAGES_FICHES : []), CONVIVES,
           ...(v("menus") || v("cuisine") ? [p("/admin/menus", "menus", "Menus par convive")] : []),
         ],
-      },
-      {
-        cle: "analyse", titre: "Analyse consolidée", icone: "analyse", detail: "Tous les sites, données",
-        pages: [p("/gestion", "analyse", "Analyse consolidée"), p("/gestion/donnees", "budget", "Données des gestions")],
       },
       {
         cle: "reglages", titre: "Réglages", icone: "parametres", detail: "Utilisateurs, e-mails, IA",

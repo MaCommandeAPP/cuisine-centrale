@@ -4,13 +4,16 @@ import { db } from "@/lib/db";
 import Icone from "@/components/Icone";
 import BadgesModules from "@/components/BadgesModules";
 import Accueil from "@/components/Accueil";
+import VueConsolidee from "@/components/gestion/VueConsolidee";
 import { espaceAdministration } from "@/lib/espaces";
+import { moisValide } from "@/lib/gestion";
 
 export const dynamic = "force-dynamic";
 
-// Accueil de l'administrateur : ses apps, référentiel commun et accès en un clic aux modules de chaque site
-export default async function Page() {
+// Accueil de l'administrateur : ses apps, l'analyse consolidée de tous les sites, référentiel commun et accès en un clic aux modules de chaque site
+export default async function Page({ searchParams }: { searchParams: Promise<{ mois?: string; cumul?: string; code?: string }> }) {
   const u = await exigerRole("ADMIN");
+  const sp = await searchParams;
   const [etabs, sites, recettes, incompletes, produitsSansPrix, brouillonsIA] = await Promise.all([
     db.etablissement.count({ where: { actif: true } }),
     db.siteGestion.findMany({ orderBy: [{ actif: "desc" }, { code: "asc" }], include: { utilisateur: { select: { derniereConnexion: true } } } }),
@@ -28,14 +31,10 @@ export default async function Page() {
   return (
     <>
       <h2>Bonjour {u.nom.split(" ")[0]}</h2>
-      <p className="sous">Administration : clients, codes de gestion, fiches recettes et référentiels. Chaque site s&apos;ouvre ici en un clic, avec les modules prévus par son code de gestion.</p>
+      <p className="sous">Vos apps, l&apos;analyse consolidée de tous les sites et l&apos;accès à chacun.</p>
 
       <Accueil espace={await espaceAdministration(u)}>
-      <div className="cartes-kpi">
-        {cartes.map((c) => (
-          <Link key={c.t} href={c.l} className="carte kpi-lien"><Icone nom={c.i} /><div><div className="kpi-valeur">{c.v}</div><div className="muted">{c.t}</div></div></Link>
-        ))}
-      </div>
+      <VueConsolidee sites={actifs} mois={moisValide(sp.mois)} cumul={sp.cumul === "1"} base="/admin" lienCodes="/admin/gestion" code={Number(sp.code) || undefined} />
 
       {(incompletes > 0 || produitsSansPrix > 0 || brouillonsIA > 0) && (
         <div className="alerte"><div><strong>À compléter</strong><ul>
@@ -65,12 +64,19 @@ export default async function Page() {
         {actifs.length === 0 && <div className="carte"><span className="muted">Aucun code de gestion. </span><Link href="/admin/gestion">Créer un code de gestion</Link></div>}
       </div>
 
+      <h3>Clients et fiches</h3>
+      <div className="cartes-kpi">
+        {cartes.map((c) => (
+          <Link key={c.t} href={c.l} className="carte kpi-lien"><Icone nom={c.i} /><div><div className="kpi-valeur">{c.v}</div><div className="muted">{c.t}</div></div></Link>
+        ))}
+      </div>
+
       <h3>Raccourcis</h3>
       <div className="ligne">
         <Link className="bouton second" href="/admin/recettes/ia">✨ Créer une fiche recette avec l&apos;IA</Link>
         <Link className="bouton second" href="/admin/etablissements">Établissements</Link>
         <Link className="bouton second" href="/admin/gestion">Nouveau code de gestion</Link>
-        <Link className="bouton second" href="/gestion">Analyse consolidée</Link>
+        <Link className="bouton second" href="/gestion/donnees">Données des gestions</Link>
       </div>
       </Accueil>
     </>

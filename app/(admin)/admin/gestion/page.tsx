@@ -23,7 +23,7 @@ export default async function Page() {
           <h2>Codes de gestion</h2>
           <p className="sous">Chaque site en autogestion se connecte à l'espace gestion avec son code et son mot de passe. Vous seul les créez. Pour des raisons de sécurité, un mot de passe n'est affiché qu'une fois : en cas d'oubli, générez-en un nouveau.</p>
         </div>
-        <div className="ligne"><Link className="bouton second" href="/admin/gestion/parametres">Taux de charges et TVA</Link><Link className="bouton" href="/gestion" target="_blank">Analyse consolidée</Link></div>
+        <div className="ligne"><Link className="bouton second" href="/admin/gestion/parametres">Taux de charges et TVA</Link><Link className="bouton" href="/admin">Analyse consolidée</Link></div>
       </div>
       <FormNouveauCode types={TYPES_SITE} convives={convives} services={SERVICES_GESTION} directeurs={directeurs} autorises={vendus ?? undefined} />
       <div className="tableau"><table>

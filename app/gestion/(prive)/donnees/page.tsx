@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { exigerRole, sitesAttribues } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { analyseSite, debutMois, moisSuivant, moisValide, libelleMois, euros, pct } from "@/lib/gestion";
+import { provisionActive } from "@/lib/compte-calcul";
+import { analyseSite, debutMois, depensesDesMois, listeMois, moisSuivant, moisValide, libelleMois, euros, pct } from "@/lib/gestion";
 import { LIBELLE_STATUT_FACTURE, LIBELLE_TYPE_FACTURE, COULEUR_STATUT_FACTURE, totauxFacture } from "@/lib/factures";
 import { formatDate } from "@/lib/dates";
 import MenuCuisine from "@/components/MenuCuisine";
@@ -48,6 +49,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   const ids = sites.map((s) => s.id);
   const onglet = ONGLETS.find((o) => o.cle === sp.onglet)?.cle ?? "effectifs";
   const q = (x: Record<string, string | number | undefined>) => "?" + Object.entries({ onglet, mois, cumul: cumul ? 1 : undefined, code: choisi?.id, ...x }).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${v}`).join("&");
+  const listeDesMois = listeMois(debut, mois);
   const periode = { gte: debutMois(debut), lt: debutMois(moisSuivant(mois)) };
   const libPeriode = cumul ? `janvier à ${libelleMois(mois).toLowerCase()}` : libelleMois(mois);
   const parSite = sites.length > 1;
@@ -76,17 +78,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
     for (const x of f) { ajouter(cat, x.categorie, x.siteId, x.nbRepas); ajouter(serv, x.service, x.siteId, x.nbRepas); }
     contenu = <><h3>Repas par type de convive</h3><Croise m={cat} titre="Convives" format={n0} /><h3>Repas par service</h3><Croise m={serv} titre="Service" format={n0} /></>;
   } else if (onglet === "achats" || onglet === "frais") {
-    const d = await db.depense.findMany({ where: { siteId: { in: ids }, date: periode, nature: onglet === "achats" ? "DENREES" : "FRAIS" }, orderBy: [{ date: "desc" }, { id: "desc" }] });
+    const [d, provisions] = await Promise.all([
+      db.depense.findMany({ where: { siteId: { in: ids }, nature: onglet === "achats" ? "DENREES" : "FRAIS", ...depensesDesMois(listeDesMois) }, orderBy: [{ date: "desc" }, { id: "desc" }] }),
+      onglet === "frais" ? db.provision.findMany({ where: { siteId: { in: ids }, moisDebut: { lte: mois } }, include: { soldes: { select: { mois: true } } } }) : [],
+    ]);
     const cat: Somme = new Map(), four: Somme = new Map(), eg: Somme = new Map();
     const LIB_EG: Record<string, string> = { BIO: "Bio", SIQO: "Label / signe de qualité", DURABLE: "Autre durable", NON: "Non EGalim" };
     for (const x of d) { ajouter(cat, x.categorie, x.siteId, x.montantHT); ajouter(four, x.fournisseur ?? "Sans fournisseur", x.siteId, x.montantHT); if (onglet === "achats") ajouter(eg, LIB_EG[x.egalim ?? "NON"] ?? "Non EGalim", x.siteId, x.montantHT); }
+    for (const m of listeDesMois) for (const p of provisions) if (provisionActive(p, m)) { ajouter(cat, p.categorie, p.siteId, p.montantHT); ajouter(four, p.fournisseur ?? "Sans fournisseur", p.siteId, p.montantHT); }
     contenu = <>
-      <h3>{onglet === "achats" ? "Achats de denrées par famille (HT)" : "Frais généraux par poste (HT)"}</h3><Croise m={cat} titre={onglet === "achats" ? "Famille" : "Poste"} format={(n) => euros(n)} />
+      <h3>{onglet === "achats" ? "Achats de denrées par famille (HT)" : "Frais par rubrique, provisions comprises (HT)"}</h3><Croise m={cat} titre={onglet === "achats" ? "Famille" : "Poste"} format={(n) => euros(n)} />
       {onglet === "achats" && <><h3>EGalim</h3><Croise m={eg} titre="Catégorie EGalim" format={(n) => euros(n)} /></>}
       <h3>Par fournisseur</h3><Croise m={four} titre="Fournisseur" format={(n) => euros(n)} />
       <h3>Détail des factures ({d.length})</h3>
       <div className="tableau"><table className="table-gestion"><thead><tr><th>Date</th><th>Code</th><th>Fournisseur</th><th>{onglet === "achats" ? "Famille" : "Poste"}</th><th>N° facture</th><th className="n">HT</th></tr></thead>
-        <tbody>{d.slice(0, 300).map((x) => <tr key={x.id}><td>{formatDate(x.date)}</td><td><code>{tous.find((s) => s.id === x.siteId)?.code}</code></td><td>{x.fournisseur ?? "—"}</td><td>{x.categorie}</td><td>{x.numeroFacture ?? "—"}</td><td className="n">{euros(x.montantHT, 2)}</td></tr>)}</tbody></table></div>
+        <tbody>{d.slice(0, 300).map((x) => <tr key={x.id}><td>{formatDate(x.date)}</td><td><code>{tous.find((s) => s.id === x.siteId)?.code}</code></td><td>{x.fournisseur ?? "—"}</td><td>{x.categorie}</td><td>{x.pieceId ? <a href={`/pieces/${x.pieceId}`} target="_blank" rel="noreferrer">{x.numeroFacture ?? "Ouvrir"}</a> : x.numeroFacture ?? "—"}</td><td className="n">{euros(x.montantHT, 2)}</td></tr>)}</tbody></table></div>
     </>;
   } else if (onglet === "ventes") {
     const v = await db.vente.findMany({ where: { siteId: { in: ids }, date: periode } });
@@ -110,7 +116,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
       Promise.all(sites.map(async (s) => ({ s, a: await analyseSite(s.id, debut, mois) }))),
     ]);
     const masse: Somme = new Map();
-    for (const { s, a } of analyses) { ajouter(masse, "Salaires bruts", s.id, a.masseBrute); ajouter(masse, "Charges patronales", s.id, a.chargesPatronales); ajouter(masse, "Masse salariale chargée", s.id, a.personnel); ajouter(masse, "ETP moyens", s.id, a.etp); }
+    for (const { s, a } of analyses) { ajouter(masse, "Salaires bruts", s.id, a.masseBrute); ajouter(masse, "Charges patronales", s.id, a.chargesPatronales); if (a.interim) ajouter(masse, "Intérim", s.id, a.interim); ajouter(masse, "Masse salariale chargée", s.id, a.personnel); ajouter(masse, "ETP moyens", s.id, a.etp); }
     contenu = <>
       <h3>Masse salariale</h3><Croise m={masse} titre="Poste" format={(n) => (n < 100 ? n.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : euros(n))} />
       <h3>Salariés ({salaries.length})</h3>

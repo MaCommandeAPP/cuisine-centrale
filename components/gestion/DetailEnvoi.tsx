@@ -27,7 +27,7 @@ export default async function DetailEnvoi({ u, base, id, sp }: { u: UtilisateurC
         <thead><tr><th>Date</th><th>Fournisseur</th><th>N° facture</th><th>Nature</th><th>Catégorie</th><th>Libellé</th><th>EGalim</th><th className="n">HT</th><th className="n">TVA</th><th className="n">TTC</th></tr></thead>
         <tbody>
           {e.depenses.map((d) => (
-            <tr key={d.id}><td>{jour.format(d.date)}</td><td>{d.fournisseur}</td><td>{d.numeroFacture}</td><td>{d.nature === "DENREES" ? "Denrées" : "Frais"}</td><td>{d.categorie}</td><td className="muted">{d.libelle}</td>
+            <tr key={d.id}><td>{jour.format(d.date)}</td><td>{d.fournisseur}</td><td>{d.pieceId ? <a href={`/pieces/${d.pieceId}`} target="_blank" rel="noreferrer">{d.numeroFacture ?? "Ouvrir"}</a> : d.numeroFacture}</td><td>{d.nature === "DENREES" ? "Denrées" : "Frais"}</td><td>{d.categorie}</td><td className="muted">{d.libelle}</td>
               <td>{d.egalim ? EGALIM.find((x) => x.code === d.egalim)?.libelle.split(" (")[0] : ""}</td>
               <td className="n">{euros(d.montantHT, 2)}</td><td className="n">{d.tauxTva.toLocaleString("fr-FR")} %</td><td className="n">{euros(d.montantHT * (1 + d.tauxTva / 100), 2)}</td></tr>
           ))}

@@ -1193,3 +1193,57 @@ nav.menu .selecteur-site + .marque { padding-top: 8px; }
 .table-commandes tfoot td { font-weight:700; border-top:2px solid var(--bord-2); background:#fbfcfd; }
 .table-commandes .sous-valeur { display:block; white-space:nowrap; font-size:12px; font-weight:400; color:var(--texte-3); }
 .table-commandes .a-venir { color:var(--texte-3); font-weight:400; }
+
+/* ===== Compte du mois ===== */
+.cm-colonnes { display:grid; grid-template-columns:420px minmax(0,1fr); gap:20px; align-items:start; }
+main > .cm, main > .cm-facture { max-width:1500px; }
+.cm-compte { background:var(--blanc); border:1px solid var(--bord); border-radius:4px; overflow:hidden; }
+.cm-mois { display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border-bottom:1px solid var(--bord); font-size:16px; }
+.cm-mois a { color:var(--texte-2); padding:4px 10px; border-radius:4px; } .cm-mois a:hover { background:var(--fond); text-decoration:none; }
+.cm-compte table { font-size:13px; }
+.cm-compte th { background:var(--blanc); text-align:right; padding:8px 8px 6px; }
+.cm-compte td { padding:6px 8px; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; border-bottom:1px solid #eceef1; }
+.cm-compte td:first-child { text-align:left; padding-left:16px; } .cm-compte td:last-child, .cm-compte th:last-child { padding-right:16px; }
+.cm-compte th:nth-child(3), .cm-compte td:nth-child(3) { background:#f6f8fb; }
+.cm-activite td { color:var(--texte-2); border-bottom:0; padding-top:3px; padding-bottom:3px; }
+.cm-activite tr:last-child td { padding-bottom:10px; border-bottom:1px solid var(--bord); }
+.cm-poste td { font-weight:600; } .cm-compte .cm-poste td:first-child { padding:0; }
+.cm-poste a { display:flex; align-items:center; padding:9px 0 9px 16px; color:var(--texte); } .cm-poste a:hover { text-decoration:none; color:var(--primaire-fonce); }
+.cm-poste i { width:8px; height:8px; border-radius:2px; margin-right:9px; flex-shrink:0; }
+.cm-poste svg { width:12px; height:12px; fill:none; stroke:#8a92a0; stroke-width:2.5; margin-left:6px; }
+.cm-ouvert .cm-poste svg { transform:rotate(90deg); }
+.cm-compte .cm-ouvert .cm-poste td { background:var(--primaire-clair); color:var(--primaire-fonce); } .cm-ouvert .cm-poste a { color:var(--primaire-fonce); box-shadow:inset 3px 0 var(--primaire); }
+.cm-ligne td { color:var(--texte-2); font-size:12.5px; } .cm-compte .cm-ligne td:first-child { padding-left:33px; white-space:normal; }
+.cm-total td { font-weight:700; border-top:1px solid var(--bord-2); padding-top:10px; padding-bottom:10px; }
+.cm-compte .cm-resultat td { background:var(--graphite); color:#fff; border:0; font-size:14px; } .cm-resultat small, .cm-compte .cm-resultat .cm-vide { color:var(--graphite-texte); font-weight:400; }
+.cm-compte tbody tr.cm-resultat:hover td { background:var(--graphite); }
+.cm-vide { color:#9aa1ad; font-weight:400; } .cm-cache { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.cm-legende { font-size:11.5px; color:var(--texte-3); margin:0; padding:10px 16px; line-height:1.5; }
+.cm-fond-VENTES { background:#2563d9; } .cm-fond-DENREES { background:#c2352b; } .cm-fond-PERSONNEL { background:#17804d; } .cm-fond-TRANSPORTS { background:#5b6472; }
+.cm-fond-GENERAUX { background:#6d3fc9; } .cm-fond-FINANCIERS { background:#b7791f; } .cm-fond-GESTION { background:#0e7490; }
+.cm-detail .cm-kpis { margin:0 0 16px; align-items:stretch; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); }
+.cm-detail h3 { margin:0 0 10px; } .cm-detail small { display:block; color:var(--texte-3); font-size:12px; font-weight:400; }
+.cm-bloc-titre { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:11px 12px; } .cm-bloc-titre h3 { margin:0; } .cm-bloc-titre strong { font-variant-numeric:tabular-nums; }
+.cm-nombre { background:#eef1f4; color:var(--texte-2); border-radius:999px; padding:1px 8px; font-size:11.5px; font-weight:600; margin-left:4px; }
+.cm-detail .table-gestion td, .cm-detail .table-gestion th { padding-left:9px; padding-right:9px; }
+.cm-actions { display:flex; flex-wrap:wrap; gap:4px 12px; justify-content:flex-end; font-size:13px; } .cm-detail .lien-bouton { white-space:nowrap; font-size:13px; }
+.cm-barre { width:38%; } .cm-barre div { position:relative; height:12px; background:#f1f2f4; border-radius:2px; min-width:90px; }
+.cm-barre i { position:absolute; left:0; top:0; bottom:0; border-radius:2px; } .cm-barre u { position:absolute; top:-4px; bottom:-4px; width:2px; margin-left:-1px; background:var(--texte); }
+.cm-mieux { color:var(--vert); font-weight:600; }
+.cm-deux { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px; }
+.cm-liste { list-style:none; margin:0 0 10px; padding:0; } .cm-liste li { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-top:1px solid #eceef1; } .cm-liste li:first-child { border-top:0; }
+.cm-facture { display:grid; grid-template-columns:minmax(280px, 5fr) 7fr; gap:20px; align-items:start; }
+.cm-piece { background:#e6e8ec; border-radius:4px; padding:16px; display:flex; flex-direction:column; gap:14px; } .cm-piece iframe { width:100%; height:560px; border:0; background:#fff; } .cm-piece img { max-width:100%; }
+.cm-piece p { background:#fff; margin:0; min-height:220px; display:grid; place-items:center; color:var(--texte-3); text-align:center; padding:20px; } .cm-piece input { max-width:100%; background:#fff; }
+.cm-champs { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; } .cm-champs input { width:100%; }
+.cm-repartition select { width:100%; } .cm-repartition .n input { width:100px; text-align:right; } .cm-repartition .n select { width:86px; }
+.cm-ttc { text-align:right; margin:10px 0 0; }
+.cm-remplace { display:flex; gap:12px; border:1px solid var(--bord); border-radius:4px; padding:12px 14px; margin-top:12px; cursor:pointer; } .cm-remplace small { display:block; color:var(--texte-2); margin-top:2px; }
+.cm-remplace.cm-coche { background:var(--primaire-clair); border-color:var(--primaire-moyen); }
+.cm-fin { display:flex; justify-content:flex-end; margin-top:18px; }
+.cm-n1 input { width:100%; min-width:66px; text-align:right; padding:5px 6px; } .cm-n1 td { padding:5px 3px; } .cm-n1 th { padding-left:6px; padding-right:9px; } .cm-n1 td:first-child { padding-left:12px; white-space:nowrap; }
+@media (max-width: 1240px) { .cm-colonnes { grid-template-columns:minmax(0,1fr); } }
+@media (max-width: 960px) { .cm-facture { grid-template-columns:minmax(0,1fr); } .cm-piece iframe { height:340px; } }
+@media (max-width: 600px) { .cm-barre, .cm-ecarts th:nth-child(2) { display:none; } .cm-repartition th { display:none; } .cm-repartition tr { display:flex; flex-wrap:wrap; align-items:center; } .cm-repartition tbody td:first-child { flex:1 0 100%; border-bottom:0; } }
+@media (max-width: 480px) { .cm-compte table { font-size:12px; } .cm-compte td, .cm-compte th { padding-left:4px; padding-right:4px; } .cm-compte td:last-child, .cm-compte th:last-child { padding-right:8px; } .cm-poste svg { display:none; } }
+@media print { .cm-colonnes { grid-template-columns:minmax(0,1fr); } .cm-compte, .cm-detail { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }

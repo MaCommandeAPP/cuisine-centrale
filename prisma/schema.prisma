@@ -696,6 +696,9 @@ model SiteGestion {
   commandesCuisine      CommandeFournisseur[] @relation("CuisineCommandesFournisseurs")
   allotLocal            AllotLocal?           @relation("CuisineAllotLocal")
   allotEtageres         AllotEtagere[]        @relation("CuisineAllotEtageres")
+  pieces                PieceJointe[]
+  provisions            Provision[]
+  comptesReference      CompteReference[]
 }
 
 // Profil de taux de charges (non-cadre, cadre, contrat aidé...) détaillé par cotisation
@@ -730,6 +733,7 @@ model CategorieGestion {
   id      Int     @id @default(autoincrement())
   type    String
   libelle String
+  groupe  String? // FRAIS : ligne du compte du mois (TRANSPORTS, GENERAUX, FINANCIERS, GESTION) ; vide = GENERAUX
   ordre   Int     @default(0)
   actif   Boolean @default(true)
 
@@ -762,6 +766,7 @@ model VariablePaie {
   mois        String // AAAA-MM
   libelle     String
   montantBrut Float
+  interim     Boolean     @default(false) // facture d'agence d'intérim : montant HT repris tel quel, sans charges patronales
 }
 
 model Frequentation {
@@ -779,11 +784,11 @@ model Frequentation {
 
 // Achats de denrées (nature DENREES) et frais généraux (nature FRAIS)
 model Depense {
-  id            Int          @id @default(autoincrement())
+  id            Int              @id @default(autoincrement())
   siteId        Int
-  site          SiteGestion  @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  site          SiteGestion      @relation(fields: [siteId], references: [id], onDelete: Cascade)
   nature        String
-  date          DateTime     @db.Date
+  date          DateTime         @db.Date
   fournisseur   String?
   categorie     String
   libelle       String?
@@ -791,11 +796,69 @@ model Depense {
   tauxTva       Float
   egalim        String? // BIO, SIQO, DURABLE, NON (denrées uniquement)
   numeroFacture String? // n° de la facture fournisseur
+  echeance      DateTime?        @db.Date
+  mois          String? // AAAA-MM : mois du compte, s'il diffère de celui de la facture
+  pieceId       Int? // facture jointe (PDF ou photo), commune à toutes les rubriques de la facture
+  piece         PieceJointe?     @relation(fields: [pieceId], references: [id], onDelete: SetNull)
+  soldes        SoldeProvision[] // provisions que cette facture remplace
   envoiId       Int? // envoi au siège (par décade) qui contient cette facture
-  envoi         EnvoiDecade? @relation(fields: [envoiId], references: [id], onDelete: SetNull)
-  creeLe        DateTime     @default(now())
+  envoi         EnvoiDecade?     @relation(fields: [envoiId], references: [id], onDelete: SetNull)
+  creeLe        DateTime         @default(now())
 
   @@index([siteId, date])
+}
+
+// Facture fournisseur jointe à une ou plusieurs dépenses
+model PieceJointe {
+  id       Int         @id @default(autoincrement())
+  siteId   Int
+  site     SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  nom      String
+  type     String // application/pdf, image/jpeg, image/png
+  contenu  Bytes
+  creeLe   DateTime    @default(now())
+  depenses Depense[]
+}
+
+// Charge estimée tant que la facture n'est pas arrivée : un seul mois, ou répétée chaque mois
+model Provision {
+  id          Int              @id @default(autoincrement())
+  siteId      Int
+  site        SiteGestion      @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  categorie   String // rubrique de frais
+  fournisseur String?
+  libelle     String?
+  montantHT   Float
+  moisDebut   String // AAAA-MM
+  moisFin     String? // AAAA-MM inclus ; égal à moisDebut : ce mois seulement ; vide : sans date de fin
+  creeLe      DateTime         @default(now())
+  soldes      SoldeProvision[]
+
+  @@index([siteId])
+}
+
+// Provision soldée pour un mois : elle ne compte plus dans le compte de ce mois
+model SoldeProvision {
+  id          Int       @id @default(autoincrement())
+  provisionId Int
+  provision   Provision @relation(fields: [provisionId], references: [id], onDelete: Cascade)
+  mois        String // AAAA-MM
+  depenseId   Int? // facture qui la remplace ; si la facture est supprimée, la provision revient
+  depense     Depense?  @relation(fields: [depenseId], references: [id], onDelete: Cascade)
+
+  @@unique([provisionId, mois])
+}
+
+// Chiffres N-1 saisis ou importés, quand l'application n'a pas encore un an d'historique
+model CompteReference {
+  id      Int         @id @default(autoincrement())
+  siteId  Int
+  site    SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  mois    String // AAAA-MM
+  poste   String // JOURS, REPAS, VENTES, DENREES, PERSONNEL, TRANSPORTS, GENERAUX, FINANCIERS, GESTION
+  montant Float // toujours positif, les charges aussi
+
+  @@unique([siteId, mois, poste])
 }
 
 model Vente {

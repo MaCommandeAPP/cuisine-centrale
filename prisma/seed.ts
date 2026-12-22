@@ -271,6 +271,16 @@ async function main() {
   });
   for (const site of [scolaire, rie]) await db.budget.createMany({ data: [["VENTES", site === scolaire ? 270000 : 205000], ["DENREES", site === scolaire ? 100000 : 85000], ["PERSONNEL", site === scolaire ? 160000 : 115000], ["FRAIS", site === scolaire ? 40000 : 36000]].map(([poste, montant]) => ({ siteId: site.id, annee: 2026, poste: poste as string, montant: montant as number })) });
 
+  // Compte du mois du restaurant scolaire : provisions de décembre, intérim et chiffres de décembre 2025
+  await db.provision.createMany({ data: [
+    { siteId: scolaire.id, categorie: "Frais de siège", libelle: "Montant mensuel convenu", montantHT: 900, moisDebut: "2026-09" },
+    { siteId: scolaire.id, categorie: "Location de véhicules", fournisseur: "Auto Location (démo)", libelle: "Camionnette", montantHT: 390, moisDebut: "2026-09" },
+    { siteId: scolaire.id, categorie: "Entretien et maintenance", fournisseur: "Froid Service (démo)", libelle: "Contrat de maintenance", montantHT: 145, moisDebut: "2026-09" },
+    { siteId: scolaire.id, categorie: "Petit matériel et vaisselle", fournisseur: "Vaisselle Pro (démo)", libelle: "Assiettes commandées le 10", montantHT: 320, moisDebut: "2026-12", moisFin: "2026-12" },
+  ] });
+  await db.variablePaie.create({ data: { siteId: scolaire.id, mois: "2026-12", libelle: "Agence Renfort (démo)", montantBrut: 640, interim: true } });
+  await db.compteReference.createMany({ data: ([["JOURS", 11], ["REPAS", 4150], ["VENTES", 18200], ["DENREES", 6350], ["PERSONNEL", 12600], ["TRANSPORTS", 410], ["GENERAUX", 3380], ["FINANCIERS", 0], ["GESTION", 880]] as const).map(([poste, montant]) => ({ siteId: scolaire.id, mois: "2025-12", poste, montant })) });
+
   // Facturation : le restaurant scolaire facture chaque mois les repas à la mairie d'après les effectifs (tarifs par service et convive)
   await db.siteGestion.update({ where: { id: scolaire.id }, data: { clientNom: "Mairie de Saint-Didier", clientAdresse: "Place de la Mairie, 69370 Saint-Didier", clientSiret: "216 902 000 00015" } });
   await db.siteGestion.update({ where: { id: rie.id }, data: { clientNom: "Martin SAS", clientAdresse: "4 avenue de l'Industrie, 69100 Villeurbanne" } });

@@ -49,7 +49,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="gs-kpis">
         <div className="gs-kpi"><span className="gs-kpi-titre">Salaires bruts</span><strong>{euros(paie.brut)}</strong><span className="gs-kpi-detail">{libelleMois(mois)}</span></div>
         <div className="gs-kpi"><span className="gs-kpi-titre">Charges patronales</span><strong>{euros(paie.charges)}</strong><span className="gs-kpi-detail">{pct(paie.brut ? (paie.charges / paie.brut) * 100 : null)} du brut</span></div>
-        <div className="gs-kpi"><span className="gs-kpi-titre">Masse salariale chargée</span><strong>{euros(paie.cout)}</strong></div>
+        <div className="gs-kpi"><span className="gs-kpi-titre">Masse salariale chargée</span><strong>{euros(paie.cout)}</strong>{paie.interim !== 0 && <span className="gs-kpi-detail">dont intérim {euros(paie.interim)}</span>}</div>
         <div className="gs-kpi"><span className="gs-kpi-titre">Effectif</span><strong>{paie.lignes.length} salarié(s)</strong><span className="gs-kpi-detail">{paie.etp.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ETP</span></div>
       </div>
       <div className="tableau"><table className="table-gestion">
@@ -76,16 +76,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <h3 id="variables">Éléments variables · {libelleMois(mois)}</h3>
       <form action={ajouterVariablePaie} className="carte ligne">
         <input type="hidden" name="siteId" value={site.id} /><input type="hidden" name="mois" value={mois} />
-        <label className="champ">Salarié<select name="salarieId"><option value="">Non rattaché (remplaçant, intérim…)</option>{salaries.map((s) => <option key={s.id} value={s.id}>{s.nom}</option>)}</select></label>
+        <label className="champ">Salarié<select name="salarieId"><option value="">Non rattaché (remplaçant…)</option><option value="INTERIM">Intérim : facture d&apos;agence, sans charges</option>{salaries.map((s) => <option key={s.id} value={s.id}>{s.nom}</option>)}</select></label>
         <label className="champ large">Libellé<input name="libelle" required placeholder="Heures supplémentaires, prime, remplacement…" /></label>
-        <label className="champ">Montant brut (€)<input name="montantBrut" inputMode="decimal" required className="moyen" /></label>
+        <label className="champ">Montant brut, ou HT pour l&apos;intérim (€)<input name="montantBrut" inputMode="decimal" required className="moyen" /></label>
         <button className="second">Ajouter</button>
       </form>
       {variables.length > 0 && (
         <div className="tableau"><table className="table-gestion">
-          <thead><tr><th>Salarié</th><th>Libellé</th><th className="n">Montant brut</th><th></th></tr></thead>
+          <thead><tr><th>Salarié</th><th>Libellé</th><th className="n">Montant</th><th></th></tr></thead>
           <tbody>{variables.map((v) => (
-            <tr key={v.id}><td>{v.salarie?.nom ?? "Non rattaché"}</td><td>{v.libelle}</td><td className="n">{euros(v.montantBrut, 2)}</td>
+            <tr key={v.id}><td>{v.interim ? "Intérim" : v.salarie?.nom ?? "Non rattaché"}</td><td>{v.libelle}</td><td className="n">{euros(v.montantBrut, 2)}</td>
               <td><form action={supprimerVariablePaie}><input type="hidden" name="siteId" value={site.id} /><input type="hidden" name="id" value={v.id} /><button className="lien-bouton danger">Supprimer</button></form></td></tr>
           ))}</tbody>
         </table></div>

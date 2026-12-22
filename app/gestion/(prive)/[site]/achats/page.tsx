@@ -60,7 +60,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </section>
 
       <form action={ajouterDepense} className="carte">
-        <input type="hidden" name="siteId" value={site.id} /><input type="hidden" name="nature" value="DENREES" />
+        <input type="hidden" name="siteId" value={site.id} />
         <div className="ligne">
           <label className="champ">Date<input type="date" name="date" defaultValue={dateDefaut} required /></label>
           <label className="champ">Fournisseur<input name="fournisseur" list="fournisseurs" /></label>

@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "./db";
 import { exigerRole } from "./auth";
 import { lireParametres } from "./parametres";
+import { serveurEmailValide } from "./envoi-email";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string) => txt(f, k) || null;
@@ -17,7 +18,7 @@ export async function enregistrerReglagesSociete(f: FormData) {
   await exigerRole("ADMIN");
   const p = await lireParametres();
   const smtpUrl = secret(f, "smtpUrl", p.smtpUrl);
-  if (smtpUrl && !/^smtps?:\/\//i.test(smtpUrl)) redirect(`/admin/parametres?erreur=${encodeURIComponent("L'adresse du serveur d'e-mails doit commencer par smtp:// ou smtps://")}#emails`);
+  if (smtpUrl && !serveurEmailValide(smtpUrl)) redirect(`/admin/parametres?erreur=${encodeURIComponent("L'adresse du serveur d'e-mails doit commencer par smtp://, smtps:// ou brevo:// (suivi de la clé API)")}#emails`);
   const cleIa = secret(f, "cleIa", p.cleIa);
   if (cleIa && !cleIa.startsWith("sk-ant-")) redirect(`/admin/parametres?erreur=${encodeURIComponent("La clé de l'API Claude commence par sk-ant-")}#ia`);
   await db.parametres.update({ where: { id: 1 }, data: { mailFrom: opt(f, "mailFrom"), smtpUrl, cleIa } });

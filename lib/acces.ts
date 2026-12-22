@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { randomBytes } from "node:crypto";
-import nodemailer from "nodemailer";
+import { envoyerMessage } from "./envoi-email";
 import { db } from "./db";
 import { multiSocietes } from "./hote";
 import { reglagesEmail } from "./reglages-societe";
@@ -35,6 +35,5 @@ export async function envoyerEmail(a: string, sujet: string, texte: string, html
     console.log(`\n[e-mail non envoyé : aucun serveur SMTP]\nÀ : ${a}\nSujet : ${sujet}\n${texte}\n`);
     return;
   }
-  const transport = nodemailer.createTransport(smtpUrl);
-  await transport.sendMail({ from: expediteur, to: a, subject: sujet, text: texte, html });
+  await envoyerMessage(smtpUrl, { de: expediteur, a, sujet, texte, html });
 }

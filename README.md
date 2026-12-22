@@ -193,6 +193,8 @@ Dans la fiche d'une société : chiffres d'usage (comptes, codes de gestion, cli
 
 ### E-mails et IA de chaque société
 
+Si l'hébergeur bloque les ports d'envoi (c'est le cas des VPS OVHcloud en « Local Zone », comme Madrid), mettez `brevo://` suivi d'une clé API Brevo à la place de l'adresse SMTP : l'envoi passe alors par HTTPS.
+
 Chaque société renseigne son serveur d'e-mails (SMTP) et sa clé de l'API Claude dans *Administration › Paramètres, e-mails et IA*. Ceux de votre `.env` ne servent à une société que si vous cochez « Peut utiliser mon serveur d'e-mails et ma clé IA » sur sa fiche.
 
 ### Mises à jour et tâches planifiées

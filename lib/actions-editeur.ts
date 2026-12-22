@@ -1,7 +1,7 @@
 "use server";
 // Actions de l'espace éditeur : sociétés clientes, abonnements, liens d'accès, mises à jour
 import { redirect } from "next/navigation";
-import nodemailer from "nodemailer";
+import { envoyerMessage } from "./envoi-email";
 import { identifiantValide, proposerIdentifiant } from "./hote";
 import { registre, listerSocietes, societeParId, oublierCacheSocietes, clientPour, urlNouvelleBase, adresseWeb, type Societe } from "./societes";
 import { connecterEditeur, deconnecterEditeur, preparerCode, activerCode, desactiverCode, exigerEditeur, migrerBase, migrerToutesLesBases } from "./editeur";
@@ -61,10 +61,10 @@ export async function deconnexionEditeur() {
 async function envoyerLienAdmin(s: Societe, a: string, nom: string, lien: string) {
   if (!process.env.SMTP_URL) return false;
   const adresse = await adresseWeb(s);
-  await nodemailer.createTransport(process.env.SMTP_URL).sendMail({
-    from: process.env.MAIL_FROM ?? `${NOM_LOGICIEL} <no-reply@localhost>`, to: a,
-    subject: `Votre espace ${s.nom} est prêt`,
-    text: `Bonjour ${nom},\n\nVotre espace de gestion de la restauration est prêt.\n\n1. Ouvrez ce lien pour choisir votre mot de passe (valable ${JOURS_LIEN} jours, une seule fois) :\n${lien}\n\n2. Ensuite, connectez-vous à tout moment à l'adresse ${adresse}/connexion avec votre adresse e-mail.\n\nÀ la première connexion, un assistant vous guide pour paramétrer votre entreprise.\n`,
+  await envoyerMessage(process.env.SMTP_URL, {
+    de: process.env.MAIL_FROM ?? `${NOM_LOGICIEL} <no-reply@localhost>`, a,
+    sujet: `Votre espace ${s.nom} est prêt`,
+    texte: `Bonjour ${nom},\n\nVotre espace de gestion de la restauration est prêt.\n\n1. Ouvrez ce lien pour choisir votre mot de passe (valable ${JOURS_LIEN} jours, une seule fois) :\n${lien}\n\n2. Ensuite, connectez-vous à tout moment à l'adresse ${adresse}/connexion avec votre adresse e-mail.\n\nÀ la première connexion, un assistant vous guide pour paramétrer votre entreprise.\n`,
   });
   return true;
 }

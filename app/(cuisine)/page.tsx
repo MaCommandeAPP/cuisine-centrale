@@ -1,5 +1,7 @@
-import { exigerModuleVendu } from "@/lib/modules-vendus";
-import { exigerDroit, peut, accueilUtilisateur } from "@/lib/auth";
+import { estVendu, exigerModuleVendu } from "@/lib/modules-vendus";
+import { exigerDroit, peut } from "@/lib/auth";
+import { espaceCourant } from "@/lib/espaces";
+import GrilleApps from "@/components/GrilleApps";
 import { filtreCommandesClients, perimetreLivraisons, cuisineCourante } from "@/lib/contexte";
 import { espaceCuisine } from "@/lib/stock";
 import { redirect } from "next/navigation";
@@ -21,10 +23,20 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ refuse?: string }> }) {
   const u = await exigerDroit();
+  const espace = await espaceCourant(u);
+  // Accueil du compte (ses apps d'abord), ou « Tableau de bord cuisine » d'une app
+  const accueil = espace.accueil === "/";
+  // Compte sans la cuisine centrale (ex. diététicienne) : ses apps seules, sans la journée de la cuisine
+  const sansCuisine = (u.role === "CUISINE" || u.role === "DIRECTEUR") && (!aDroitCuisine(u.droits) || (u.droits.includes("menus") && !u.droits.includes("production")));
+  if (accueil && u.role === "CUISINE" && (sansCuisine || !estVendu(u.vendus, "cuisine"))) return (
+    <>
+      <h2>Bonjour {u.nom.split(" ")[0]}</h2>
+      <p className="sous">Choisissez une app pour commencer.</p>
+      <GrilleApps espace={espace} />
+    </>
+  );
+  if (sansCuisine && !accueil) redirect(espace.accueil);
   await exigerModuleVendu("cuisine");
-  // Compte sans aucun droit sur la cuisine centrale : seulement « Mon compte »
-  if ((u.role === "CUISINE" || u.role === "DIRECTEUR") && !aDroitCuisine(u.droits)) redirect(await accueilUtilisateur(u));
-  if (u.role === "CUISINE" && u.droits.includes("menus") && !u.droits.includes("production")) redirect("/admin/menus");
   const { refuse } = await searchParams;
   const refuseLib = refuse !== undefined ? DROITS.find((d) => d.cle === refuse)?.libelle ?? "cette page" : null;
   await verrouillerCommandesEchues();
@@ -65,6 +77,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
         <Actualisation />
       </div>
       {refuseLib && <div className="erreur">Votre compte n&apos;a pas le droit « {refuseLib} ». Demandez à l&apos;administrateur de l&apos;ajouter si besoin.</div>}
+      {accueil && <GrilleApps espace={espace} />}
       <AlertesIncidents retour="/" />
       {peut(u, "haccp") && (ncHaccp > 0 || lotsDlc > 0) && (
         <div className="alerte">HACCP : {ncHaccp > 0 && <>{ncHaccp} non-conformité(s) à traiter. </>}{lotsDlc > 0 && <>{lotsDlc} lot(s) en stock à DLC dépassée ou du jour. </>}

@@ -3,10 +3,12 @@ import { exigerRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import Icone from "@/components/Icone";
 import BadgesModules from "@/components/BadgesModules";
+import GrilleApps from "@/components/GrilleApps";
+import { espaceAdministration } from "@/lib/espaces";
 
 export const dynamic = "force-dynamic";
 
-// Tableau de bord de l'administrateur : référentiel commun et accès en un clic aux modules de chaque site
+// Accueil de l'administrateur : ses apps, référentiel commun et accès en un clic aux modules de chaque site
 export default async function Page() {
   const u = await exigerRole("ADMIN");
   const [etabs, sites, recettes, incompletes, produitsSansPrix, brouillonsIA] = await Promise.all([
@@ -27,6 +29,8 @@ export default async function Page() {
     <>
       <h2>Bonjour {u.nom.split(" ")[0]}</h2>
       <p className="sous">Administration : clients, codes de gestion, fiches recettes et référentiels. Chaque site s&apos;ouvre ici en un clic, avec les modules prévus par son code de gestion.</p>
+
+      <GrilleApps espace={await espaceAdministration(u)} />
 
       <div className="cartes-kpi">
         {cartes.map((c) => (

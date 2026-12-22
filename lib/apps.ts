@@ -1,0 +1,51 @@
+// Apps de l'écran d'accueil : chaque module est une app, avec son propre menu à gauche une fois ouverte.
+// Fichier sans dépendance serveur : utilisé par les menus, la barre du haut et les onglets (composants client).
+
+/** Une page d'une app. La première page de l'app est celle qui s'ouvre au clic sur sa tuile. */
+export type PageApp = { href: string; titre: string; icone: string; nouvelOnglet?: boolean; chemins?: string[] };
+
+export type AppModule = {
+  cle: string; titre: string; icone: string; detail: string; pages: PageApp[];
+  /** Pastille sur la tuile (ex. « 2 NC ») */
+  badge?: string;
+  /** Proposée d'abord dans la barre du bas sur téléphone */
+  principale?: boolean;
+  /** Ouverte ailleurs que depuis l'accueil (ex. « Mon compte ») : pas de tuile */
+  sansTuile?: boolean;
+};
+
+/** Un espace (administration, direction, équipe, code de gestion) : sa page d'accueil et ses apps. */
+export type EspaceApps = {
+  /** Repris dans le titre de l'onglet du navigateur ; les onglets de travail sont propres à chaque contexte */
+  contexte: string;
+  accueil: string;
+  nom: string; sousTitre: string; sigle: string; logo: string | null;
+  /** Accueil du compte lui-même : « Mon profil » y ramènerait sur place */
+  estProfil: boolean;
+  compte?: string;
+  apps: AppModule[];
+};
+
+const contient = (base: string, chemin: string) => chemin === base || (base !== "/" && chemin.startsWith(`${base}/`));
+
+/** Page du menu qui correspond à l'adresse affichée : la plus précise l'emporte (« Plans enregistrés » plutôt que « Plan de production »). */
+export function trouverPage(apps: AppModule[], chemin: string): { app: AppModule; page: PageApp } | null {
+  let trouve: { app: AppModule; page: PageApp } | null = null;
+  let longueur = 0;
+  for (const app of apps) for (const page of app.pages) {
+    if (page.nouvelOnglet) continue;
+    for (const base of [page.href, ...(page.chemins ?? [])]) {
+      if (base.length > longueur && contient(base, chemin)) { trouve = { app, page }; longueur = base.length; }
+    }
+  }
+  return trouve;
+}
+
+export const appsVisibles = (e: EspaceApps) => e.apps.filter((a) => !a.sansTuile && a.pages.length > 0);
+
+/** Barre du bas sur téléphone : les apps principales d'abord, dans l'ordre de l'accueil. */
+export function appsTelephone(e: EspaceApps, max = 3): AppModule[] {
+  const v = appsVisibles(e);
+  const choisies = new Set([...v.filter((a) => a.principale), ...v.filter((a) => !a.principale)].slice(0, max));
+  return v.filter((a) => choisies.has(a));
+}

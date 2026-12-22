@@ -1,0 +1,33 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect } from "react";
+import { appsVisibles, trouverPage, type EspaceApps } from "@/lib/apps";
+import Icone from "./Icone";
+import LienMenu from "./LienMenu";
+import { publierEspace } from "./espaceOuvert";
+
+// Menu de gauche d'une app ouverte : seulement les pages de cette app.
+// Sur l'accueil, pas de menu : les apps sont dans la page (components/GrilleApps.tsx).
+export default function MenuApps({ espace, entete, children }: { espace: EspaceApps; entete?: React.ReactNode; children: React.ReactNode }) {
+  const chemin = usePathname();
+  useEffect(() => publierEspace(espace), [espace]);
+  if (chemin === espace.accueil) return null;
+  const ici = trouverPage(espace.apps, chemin);
+  return (
+    <nav className="menu" aria-label={ici ? ici.app.titre : "Applications"}>
+      {entete}
+      <div className="marque">
+        <div className="logo logo-app"><Icone nom={ici?.app.icone ?? "accueil"} /></div>
+        <div><strong>{ici?.app.titre ?? "Applications"}</strong>{!entete && <span>{espace.nom}</span>}</div>
+      </div>
+      <Link href={espace.accueil} className="retour-admin">← Toutes les apps</Link>
+      {ici
+        ? ici.app.pages.map((p) => <LienMenu key={p.href} href={p.href} icone={p.icone} nouvelOnglet={p.nouvelOnglet} actif={p === ici.page}>{p.titre}</LienMenu>)
+        // Page qui n'appartient à aucune app de la personne : on lui propose ses apps
+        : appsVisibles(espace).map((a) => <LienMenu key={a.cle} href={a.pages[0].href} icone={a.icone} actif={false}>{a.titre}</LienMenu>)}
+      {children}
+    </nav>
+  );
+}

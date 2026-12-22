@@ -1,0 +1,43 @@
+// Apps de l'accueil : app et page de menu retrouvées d'après l'adresse affichée.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { appsTelephone, appsVisibles, trouverPage, type AppModule, type EspaceApps } from "../lib/apps";
+
+const page = (href: string, plus = {}) => ({ href, titre: href, icone: "accueil", ...plus });
+const app = (cle: string, pages: AppModule["pages"], plus = {}): AppModule => ({ cle, titre: cle, icone: "accueil", detail: "", pages, ...plus });
+const apps = [
+  app("production", [page("/"), page("/commandes"), page("/production"), page("/conditionnement"), page("/production/historique")], { principale: true }),
+  app("conditionnement", [page("/conditionnement/contenants"), page("/conditionnement/formats", { chemins: ["/conditionnement/regles"] })]),
+  app("clients", [page("/admin/etablissements"), page("/client", { nouvelOnglet: true })], { principale: true }),
+  app("haccp", [page("/haccp/3"), page("/haccp/3/receptions")]),
+  app("compte", [page("/compte")], { sansTuile: true }),
+];
+const ici = (chemin: string) => { const t = trouverPage(apps, chemin); return t && `${t.app.cle} ${t.page.href}`; };
+
+test("la page la plus précise l'emporte", () => {
+  assert.equal(ici("/production"), "production /production");
+  assert.equal(ici("/production/historique/12"), "production /production/historique");
+  assert.equal(ici("/conditionnement"), "production /conditionnement");
+  assert.equal(ici("/conditionnement/contenants"), "conditionnement /conditionnement/contenants");
+  assert.equal(ici("/conditionnement/regles"), "conditionnement /conditionnement/formats");
+  assert.equal(ici("/haccp/3/receptions"), "haccp /haccp/3/receptions");
+});
+
+test("une fiche ouverte reste dans l'app de sa liste", () => {
+  assert.equal(ici("/admin/etablissements/8"), "clients /admin/etablissements");
+  assert.equal(ici("/commandes/4/2026-12-23/MIDI"), "production /commandes");
+});
+
+test("« / » ne vaut que pour elle-même, et les liens vers un autre site ne comptent pas", () => {
+  assert.equal(ici("/"), "production /");
+  assert.equal(ici("/inconnue"), null);
+  assert.equal(ici("/client"), null);
+  assert.equal(ici("/haccp/30"), null);
+});
+
+test("tuiles de l'accueil et barre du téléphone", () => {
+  const e: EspaceApps = { contexte: "", accueil: "/x", nom: "", sousTitre: "", sigle: "", logo: null, estProfil: true, apps };
+  assert.deepEqual(appsVisibles(e).map((a) => a.cle), ["production", "conditionnement", "clients", "haccp"]);
+  assert.deepEqual(appsTelephone(e).map((a) => a.cle), ["production", "conditionnement", "clients"]);
+  assert.deepEqual(appsTelephone(e, 2).map((a) => a.cle), ["production", "clients"]);
+});

@@ -10,6 +10,8 @@ const chemins: Record<string, string> = {
   convives: "M9 11a4 4 0 100-8 4 4 0 000 8zM2 21v-1a6 6 0 0112 0v1M17 11a3 3 0 100-6M22 21v-1a5 5 0 00-4-4.9",
   etablissements: "M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01",
   utilisateurs: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21v-1a7 7 0 0114 0v1M19 8v6M22 11h-6",
+  personne: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6",
+  sortie: "M9 21H4V3h5M15 17l5-5-5-5M20 12H9",
   client: "M14 3h7v7M10 14L21 3M21 14v7H3V3h7",
   repas: "M4 13h16a8 8 0 01-16 0zM12 5v3M8 6l1 2M16 6l-1 2",
   historique: "M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5M12 7v5l3 3",

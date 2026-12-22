@@ -3,7 +3,7 @@ import { exigerSiteGestion } from "@/lib/gestion";
 import { exigerModuleVendu, moduleDePageGestion } from "@/lib/modules-vendus";
 import MenuGestion from "@/components/MenuGestion";
 
-// Espace d'un site : menu latéral unique avec tous les modules ouverts par le code
+// Espace d'un site : ses apps, une par module ouvert par le code
 export default async function Layout({ children, params }: { children: React.ReactNode; params: Promise<{ site: string }> }) {
   const { site: id } = await params;
   const { u, site } = await exigerSiteGestion(Number(id) || 0);

@@ -53,7 +53,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
       {verrou && <div className="alerte">{verrou}</div>}
       <div className="cm-colonnes">
-        <PanneauCompte c={c} mois={mois} poste={poste} base={`${b}/compte`} />
+        <PanneauCompte siteId={site.id} c={c} mois={mois} poste={poste} base={`${b}/compte`} />
         <section className="cm-detail">
           {!poste ? <VueEnsemble />
             : groupe ? <><DetailFrais siteId={site.id} mois={mois} groupe={groupe.code} modifiable={ouvert("frais") && !verrou} /><ListeCessions siteId={site.id} mois={mois} poste={groupe.code} ouvert={ouvert} masquerVide /></>

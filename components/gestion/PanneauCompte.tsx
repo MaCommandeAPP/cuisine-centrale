@@ -1,12 +1,16 @@
 import Link from "next/link";
-import { euros, libelleMois, moisSuivant } from "@/lib/gestion";
+import { db } from "@/lib/db";
+import { euros, joursDuMois, libelleMois, moisSuivant } from "@/lib/gestion";
+import { moisVerrouille } from "@/lib/cloture";
+import ChampJours from "./ChampJours";
 import type { Compte } from "@/lib/compte-calcul";
 
 const n = (v: number | null) => (v === null ? <span className="cm-vide">—</span> : euros(v));
 const nb = (v: number | null) => (v === null ? <span className="cm-vide">—</span> : v.toLocaleString("fr-FR", { maximumFractionDigits: 0 }));
 
 /** Le compte, toujours visible à gauche : un clic sur une ligne ouvre ses pièces, un second la referme. */
-export default function PanneauCompte({ c, mois, poste, base }: { c: Compte; mois: string; poste: string | null; base: string }) {
+export default async function PanneauCompte({ siteId, c, mois, poste, base }: { siteId: number; c: Compte; mois: string; poste: string | null; base: string }) {
+  const [saisie, verrou] = await Promise.all([db.joursServis.findUnique({ where: { siteId_mois: { siteId, mois } } }), moisVerrouille(siteId, mois)]);
   const lien = (m: string, p: string | null) => `${base}?mois=${m}${p ? `&poste=${p}` : ""}`;
   const parJour = (repas: number | null, jours: number | null) => (repas !== null && jours ? repas / jours : null);
   return (
@@ -19,7 +23,7 @@ export default function PanneauCompte({ c, mois, poste, base }: { c: Compte; moi
       <table>
         <thead><tr><th><span className="cm-cache">Poste</span></th><th>N-1</th><th>FDM</th><th>Compte</th></tr></thead>
         <tbody className="cm-activite">
-          <tr><td>Jours servis</td><td>{nb(c.jours.n1)}</td><td>{nb(c.jours.fdm)}</td><td></td></tr>
+          <tr><td>Jours servis</td><td>{nb(c.jours.n1)}</td><td className={verrou ? undefined : "cm-case-verte"}>{verrou ? nb(c.jours.fdm) : <ChampJours siteId={siteId} mois={mois} poste={poste} saisie={saisie?.jours ?? null} compte={c.jours.fdm} max={joursDuMois(mois)} />}</td><td></td></tr>
           <tr><td>Repas</td><td>{nb(c.repas.n1)}</td><td>{nb(c.repas.fdm)}</td><td></td></tr>
           <tr><td>Repas par jour</td><td>{nb(parJour(c.repas.n1, c.jours.n1))}</td><td>{nb(parJour(c.repas.fdm, c.jours.fdm))}</td><td></td></tr>
         </tbody>

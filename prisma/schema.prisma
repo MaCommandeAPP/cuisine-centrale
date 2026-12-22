@@ -673,6 +673,7 @@ model SiteGestion {
   clientSiret           String?
   clientTva             String?
   tarifs                TarifRepas[]
+  joursServis           JoursServis[]
   coutDenreeCible       Float? // objectif de coût denrées par repas (€ HT)
   actif                 Boolean               @default(true)
   creeLe                DateTime              @default(now())
@@ -969,6 +970,17 @@ model CompteReference {
   montant Float // toujours positif, les charges aussi
 
   @@unique([siteId, mois, poste])
+}
+
+// Jours servis d'un mois saisis à la main ; sans saisie, les jours où des repas figurent dans les effectifs
+model JoursServis {
+  id     Int         @id @default(autoincrement())
+  siteId Int
+  site   SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  mois   String // AAAA-MM
+  jours  Int
+
+  @@unique([siteId, mois])
 }
 
 model Vente {

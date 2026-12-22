@@ -203,7 +203,7 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
   const debut = debutMois(mDebut), fin = debutMois(moisSuivant(mFin));
   const mois = listeMois(mDebut, mFin);
   const periode = { gte: debut, lt: fin };
-  const [freq, depenses, ventes, inventaires, salaries, variables, budgets, factures, toutesProvisions, missions, paiesReelles, rubriquesPersonnel, toutesCessions, clotures] = await Promise.all([
+  const [freq, depenses, ventes, inventaires, salaries, variables, budgets, factures, toutesProvisions, missions, paiesReelles, rubriquesPersonnel, toutesCessions, clotures, joursSaisis] = await Promise.all([
     db.frequentation.findMany({ where: { siteId, date: periode } }),
     db.depense.findMany({ where: { siteId, ...depensesDesMois(mois) } }),
     db.vente.findMany({ where: { siteId, date: periode } }),
@@ -220,6 +220,7 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
     db.cession.findMany({ where: { mois: { in: mois }, statut: "ACCEPTEE", OR: [{ deSiteId: siteId }, { versSiteId: siteId }] } }),
     // Mois terminé par le site : sa paie est figée, une augmentation ou un départ ne la change plus
     db.clotureMois.findMany({ where: { siteId, mois: { in: mois }, statut: { not: "A_CORRIGER" } }, select: { mois: true, paie: true } }),
+    db.joursServis.findMany({ where: { siteId, mois: { in: mois } } }),
   ]);
   const cessions = toutesCessions.map((c) => ({ mois: c.mois, nature: c.nature, categorie: c.categorie, montantHT: montantCession(c, siteId) }));
   const paieFigee = (m: string) => (clotures.find((c) => c.mois === m)?.paie ?? null) as PaieCalculee | null;
@@ -228,7 +229,9 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
   const somme = <T,>(l: T[], f: (x: T) => number) => l.reduce((t, x) => t + f(x), 0);
 
   const repas = somme(freq, (f) => f.nbRepas);
-  const jours = new Set(freq.filter((f) => f.nbRepas > 0).map((f) => f.date.getTime())).size;
+  // Jours servis : ceux saisis pour le mois, sinon les jours où des repas sont saisis
+  const datesServies = [...new Set(freq.filter((f) => f.nbRepas > 0).map((f) => f.date.toISOString().slice(0, 10)))];
+  const jours = somme(mois, (m) => joursSaisis.find((x) => x.mois === m)?.jours ?? datesServies.filter((d) => d.startsWith(m)).length);
   const parCategorie = new Map<string, number>(); const parService = new Map<string, number>();
   for (const f of freq) { parCategorie.set(f.categorie, (parCategorie.get(f.categorie) ?? 0) + f.nbRepas); parService.set(f.service, (parService.get(f.service) ?? 0) + f.nbRepas); }
 
@@ -376,6 +379,8 @@ export async function repasAFacturer(site: { id: number; services: string[]; con
 // ---------- Factures des clients livrés par une cuisine centrale : commandes du mois × tarifs du code ----------
 // Commandes confirmées (envoyées ou plus loin), pas encore facturées, dont le jour de consommation est passé ou arrivé
 export const STATUTS_FACTURABLES = ["ENVOYEE", "VERROUILLEE", "EN_PRODUCTION", "PREPAREE", "EN_LIVRAISON", "LIVREE"] as const;
+/** Clients dont les commandes donnent les effectifs : ceux que livre la cuisine centrale, ou ceux rattachés au code d'un site livré. */
+export const clientsDesEffectifs = (site: { id: number; accesCuisineCentrale: boolean }) => (site.accesCuisineCentrale ? { cuisineId: site.id } : { siteId: site.id });
 /** Commandes d'un client qu'une facture de repas livrés couvre : celles du mois, non facturées, jusqu'à la date de la facture. */
 export const commandesAFacturer = (etablissementId: number, mois: string, jusquau: Date) => ({
   etablissementId, factureId: null, statut: { in: [...STATUTS_FACTURABLES] },

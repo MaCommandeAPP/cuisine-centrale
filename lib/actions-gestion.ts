@@ -9,7 +9,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { exigerRole, hacherMotDePasse, verifierMotDePasse, ouvrirSession, motDePasseValide, sitesAttribues } from "./auth";
 import { cookies } from "next/headers";
-import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, livraisonsAFacturer, commandesAFacturer, repasDeCommande, SERVICE_DU_REPAS, libelleMois, moisSuivant, envoiBloquant, bornesDecade, decadeTerminee, decadeDuJour, produitsAInventorier } from "./gestion";
+import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, livraisonsAFacturer, commandesAFacturer, repasDeCommande, SERVICE_DU_REPAS, clientsDesEffectifs, libelleMois, moisSuivant, envoiBloquant, bornesDecade, decadeTerminee, decadeDuJour, produitsAInventorier } from "./gestion";
 import { pageDuGroupe, rubriquesFrais } from "./compte";
 import { groupeValide } from "./compte-calcul";
 import { moisVerrouille } from "./cloture";
@@ -292,6 +292,21 @@ export async function enregistrerFrequentation(f: FormData) {
   await db.$transaction(ops);
   revalidatePath(`/gestion/${siteId}`, "layout");
   redirect(`/gestion/${siteId}/effectifs?mois=${mois}&service=${encodeURIComponent(service)}&ok=1`);
+}
+
+/** Jours servis du mois (case verte du compte) ; vide : repris des effectifs. */
+export async function enregistrerJoursServis(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  await exigerSiteGestion(siteId);
+  const mois = moisValide(txt(f, "mois")), poste = txt(f, "poste"), max = joursDuMois(mois);
+  const retour = `/gestion/${siteId}/compte?mois=${mois}${poste ? `&poste=${encodeURIComponent(poste)}` : ""}`;
+  await exigerMoisOuvert(siteId, retour, mois);
+  const brut = txt(f, "jours"), jours = dec(brut);
+  if (brut && (jours === null || !Number.isInteger(jours) || jours < 1 || jours > max)) err(retour, `Indiquez un nombre de jours servis entre 1 et ${max}.`);
+  if (jours === null) await db.joursServis.deleteMany({ where: { siteId, mois } });
+  else await db.joursServis.upsert({ where: { siteId_mois: { siteId, mois } }, update: { jours }, create: { siteId, mois, jours } });
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(retour);
 }
 
 /** Achat de denrées ; les autres factures passent par le compte du mois (lib/actions-compte.ts). */
@@ -726,18 +741,17 @@ export async function genererFacturesClients(f: FormData) {
   redirect(`${retour}&ok=clients&n=${prets.length}#clients-livres`);
 }
 
-// Cuisine centrale : effectifs du mois repris des repas commandés par les clients qu'elle livre (jusqu'à aujourd'hui)
+// Effectifs du mois repris des commandes (jusqu'à aujourd'hui) : clients livrés par la cuisine centrale, ou clients rattachés au code d'un site
 export async function reprendreEffectifsCommandes(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
   const { site } = await exigerSiteGestion(siteId, "effectifs");
   const mois = moisValide(txt(f, "mois"));
   const retour = `/gestion/${siteId}/effectifs?mois=${mois}`;
-  if (!site.accesCuisineCentrale) redirect(retour);
   await exigerMoisOuvert(siteId, retour, mois);
   const demain = new Date(versDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date())).getTime() + 86400000);
   const finMois = versDate(`${moisSuivant(mois)}-01`);
   const commandes = await db.commande.findMany({
-    where: { date: { gte: versDate(`${mois}-01`), lt: finMois < demain ? finMois : demain }, statut: { notIn: ["BROUILLON"] }, etablissement: { cuisineId: siteId } },
+    where: { date: { gte: versDate(`${mois}-01`), lt: finMois < demain ? finMois : demain }, statut: { notIn: ["BROUILLON"] }, etablissement: clientsDesEffectifs(site) },
     include: { lignes: { include: { recette: { select: { composante: true } }, typeConvive: { select: { nom: true } } } } },
   });
   const total = new Map<string, { date: Date; service: string; categorie: string; nbRepas: number }>();
@@ -746,7 +760,7 @@ export async function reprendreEffectifsCommandes(f: FormData) {
     const x = total.get(cle) ?? { date: c.date, service, categorie, nbRepas: 0 };
     x.nbRepas += n; total.set(cle, x);
   }
-  if (!total.size) err(retour, `Aucun repas commandé par les clients livrés en ${libelleMois(mois).toLowerCase()}.`);
+  if (!total.size) err(retour, `Aucun repas commandé par ${site.accesCuisineCentrale ? "les clients livrés" : "ce site"} en ${libelleMois(mois).toLowerCase()}.`);
   const services = [...new Set([...site.services, ...[...total.values()].map((x) => x.service)])];
   await db.$transaction([
     ...[...total.values()].map((x) => db.frequentation.upsert({

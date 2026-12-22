@@ -1241,6 +1241,10 @@ main > .cm, main > .cm-facture { max-width:1500px; }
 .cm-compte td { padding:6px 8px; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; border-bottom:1px solid #eceef1; }
 .cm-compte td:first-child { text-align:left; padding-left:16px; } .cm-compte td:last-child, .cm-compte th:last-child { padding-right:16px; }
 .cm-compte th:nth-child(3), .cm-compte td:nth-child(3) { background:#f6f8fb; }
+/* Case à saisir du compte (jours servis) */
+.cm-compte td.cm-case-verte { background:var(--vert-clair); padding:3px 4px; } .cm-jours { margin:0; }
+.cm-jours input[type=number] { width:58px; padding:3px 6px; text-align:right; font-weight:600; color:var(--vert); background:var(--blanc); border-color:#8ccba6; -moz-appearance:textfield; appearance:textfield; } .cm-jours input::placeholder { color:var(--vert); opacity:.75; }
+.cm-jours input::-webkit-inner-spin-button { display:none; }
 .cm-activite td { color:var(--texte-2); border-bottom:0; padding-top:3px; padding-bottom:3px; }
 .cm-activite tr:last-child td { padding-bottom:10px; border-bottom:1px solid var(--bord); }
 .cm-poste td { font-weight:600; } .cm-compte .cm-poste td:first-child { padding:0; }

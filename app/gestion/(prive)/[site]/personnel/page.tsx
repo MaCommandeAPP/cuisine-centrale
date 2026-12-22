@@ -81,7 +81,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {sp.ok && OK[sp.ok] && <div className="ok">{OK[sp.ok]}</div>}
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
       {compte ? (
-        <div className="cm-colonnes"><PanneauCompte c={compte} mois={mois} poste="PERSONNEL" base={`${b}/compte`} /><section className="cm-detail"><Verrou siteId={site.id} mois={mois}>{contenu}</Verrou></section></div>
+        <div className="cm-colonnes"><PanneauCompte siteId={site.id} c={compte} mois={mois} poste="PERSONNEL" base={`${b}/compte`} /><section className="cm-detail"><Verrou siteId={site.id} mois={mois}>{contenu}</Verrou></section></div>
       ) : <><SelecteurMois mois={mois} base={`${b}/personnel`} /><section className="cm-detail"><Verrou siteId={site.id} mois={mois}>{contenu}</Verrou></section></>}
     </div>
   );

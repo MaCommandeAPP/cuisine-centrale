@@ -135,7 +135,7 @@ const FICHES_APPLICATION: FicheAide[] = [
 
   /* ----- Gestion d'un site ----- */
   { id: "effectifs", publics: equipe, question: "Comment saisir les effectifs ?", mots: "convives repas servis nombre jour service déjeuner reprendre", page: "/gestion/:id/effectifs",
-    reponse: "Dans Ma gestion › Saisies › Effectifs, il y a un onglet par service et une colonne par type de convive. Laissez vides les jours sans service, puis enregistrez. « Reprendre depuis les commandes » remplit les cases d'après les commandes quand le site en a. Les effectifs servent au coût du repas et à la facture mensuelle." },
+    reponse: "Dans Ma gestion › Saisies › Effectifs, il y a un onglet par service et une colonne par type de convive. Laissez vides les jours sans service, puis enregistrez. « Reprendre depuis les commandes » remplit les cases d'après les commandes quand le site en a. Dans le compte du mois, la case verte « Jours servis » se modifie : le total des repas est divisé par ce nombre pour donner les repas par jour. Les effectifs servent au coût du repas et à la facture mensuelle." },
   { id: "corriger-facture", publics: equipe, question: "Comment corriger une facture déjà envoyée ?", mots: "trompé erreur modifier supprimer rouvrir période close décade renvoyer", page: "/gestion/:id/achats",
     reponse: "Une fois la décade envoyée, ses factures ne se modifient plus. Demandez à votre directeur ou au siège de la renvoyer pour correction : elle se rouvre, vous corrigez dans Achats, puis vous l'envoyez de nouveau." },
   { id: "achats", publics: equipe, question: "Comment saisir et envoyer mes factures de denrées ?", mots: "achat facture fournisseur décade siège envoyer egalim bio ht ttc envoi", page: "/gestion/:id/achats",

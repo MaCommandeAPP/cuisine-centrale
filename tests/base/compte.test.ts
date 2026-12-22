@@ -124,3 +124,14 @@ test("cuisine centrale : un mois facturé client par client ne compte pas ses re
   await db.facture.create({ data: { siteId: site.id, type: "LIVRAISONS", mois: "2031-01", numero: "ESSAI-1", statut: "EMISE", date: versDate("2031-01-31"), clientNom: "Essai", lignes: { create: { designation: "Repas", quantite: 100, prixHT: 5, tauxTva: 10 } } } });
   assert.deepEqual(await ventes(), [500, 500]);
 });
+
+test("jours servis : ceux des effectifs, puis ceux saisis à la main pour le mois", async () => {
+  const site = await nouveauSite();
+  await db.frequentation.createMany({ data: ["2031-01-06", "2031-01-07", "2031-02-03"].map((d) => ({ siteId: site.id, date: versDate(d), service: "Déjeuner", categorie: "Adultes", nbRepas: 100 })) });
+  assert.equal((await compteDuMois(site, "2031-01")).jours.fdm, 2);
+  await db.joursServis.create({ data: { siteId: site.id, mois: "2031-01", jours: 4 } });
+  assert.equal((await compteDuMois(site, "2031-01")).jours.fdm, 4);
+  const a = await analyseSite(site.id, "2031-01", "2031-02");
+  assert.deepEqual([a.jours, a.moyenneJour], [5, 60]);
+  assert.equal((await compteDuMois(site, "2032-01")).jours.n1, 4);
+});

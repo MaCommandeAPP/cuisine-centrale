@@ -143,7 +143,7 @@ export async function espaceAdministration(u: UtilisateurConnecte): Promise<Espa
   // Plusieurs sociétés : seuls les modules vendus à la société apparaissent
   const v = (cle: string) => estVendu(u.vendus, cle);
   return {
-    contexte: `${u.nom} · Administration`, accueil: "/admin", nom: "Administration", sousTitre: u.nom, sigle: "A", logo: await adresseLogo(), estProfil: true, compte: "/compte",
+    contexte: `${u.nom} · Administration`, accueil: "/admin", nom: "Administration", sousTitre: u.nom, sigle: null, logo: await adresseLogo(), estProfil: true, compte: "/compte",
     apps: [
       ...(v("cuisine") ? [clients] : []),
       {
@@ -189,7 +189,7 @@ export async function espaceDirection(u: UtilisateurConnecte): Promise<EspaceApp
     adresseLogo(),
   ]);
   return {
-    contexte: `${u.nom} · Direction`, accueil: "/direction", nom: "Direction", sousTitre: `${u.nom} · ${moi?.secteur ?? "Mon secteur"}`, sigle: "D", logo, estProfil: true, compte: "/direction/compte",
+    contexte: `${u.nom} · Direction`, accueil: "/direction", nom: "Direction", sousTitre: `${u.nom} · ${moi?.secteur ?? "Mon secteur"}`, sigle: null, logo, estProfil: true, compte: "/direction/compte",
     apps: [
       {
         cle: "codes", titre: "Codes de gestion", icone: "cle", detail: "Codes, modules, factures des sites", badge: aViser ? `${aViser} à viser` : undefined, principale: true,
@@ -211,7 +211,7 @@ export async function espaceEquipe(u: UtilisateurConnecte): Promise<EspaceApps> 
   const cuisine = param?.nomCuisine ?? "Cuisine centrale";
   return {
     contexte: sites.length ? `${u.nom} · Mon profil` : `${u.nom} · ${cuisine}`, accueil,
-    ...(sites.length ? { nom: u.nom, sousTitre: fonctionDe(u), sigle: sigleDe(u.nom), logo: null } : { nom: cuisine, sousTitre: `${u.nom} · ${fonctionDe(u)}`, sigle: "CC", logo }),
+    ...(sites.length ? { nom: u.nom, sousTitre: fonctionDe(u), sigle: sigleDe(u.nom), logo: null } : { nom: cuisine, sousTitre: `${u.nom} · ${fonctionDe(u)}`, sigle: null, logo }),
     estProfil: u.role !== "ADMIN", compte: "/compte",
     apps: [...appsCuisine(u, accueil !== "/"), ...(sites.length ? [mesGestions(sites, accueil !== "/gestion")] : []), monCompte("/compte")],
   };

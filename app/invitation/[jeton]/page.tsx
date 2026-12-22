@@ -4,6 +4,8 @@ import { activerInvitation } from "@/lib/actions-auth";
 import { invitationValide } from "@/lib/invitations";
 import { libelleFonction } from "@/lib/droits";
 import { formatDateHeure } from "@/lib/dates";
+import { db } from "@/lib/db";
+import { NOM_LOGICIEL } from "@/lib/logiciel";
 
 export const dynamic = "force-dynamic";
 
@@ -11,11 +13,12 @@ export const dynamic = "force-dynamic";
 export default async function Page({ params, searchParams }: { params: Promise<{ jeton: string }>; searchParams: Promise<{ erreur?: string }> }) {
   const { jeton } = await params;
   const { erreur } = await searchParams;
-  const inv = await invitationValide(jeton);
+  const [inv, prm] = await Promise.all([invitationValide(jeton), db.parametres.findUnique({ where: { id: 1 }, select: { nomSociete: true } })]);
+  const nom = prm?.nomSociete || NOM_LOGICIEL;
   return (
     <div className="page-connexion">
       <div className="visuel">
-        <div className="marque" style={{ padding: 0 }}><LogoSociete repli="CC" /><strong style={{ color: "#fff" }}>Cuisine centrale</strong></div>
+        <div className="marque" style={{ padding: 0 }}><LogoSociete repli="logiciel" /><strong style={{ color: "#fff" }}>{nom}</strong></div>
         <div>
           <h1>Bienvenue dans l&apos;équipe.</h1>
           <p>Votre compte a été préparé par l&apos;administrateur. Choisissez votre mot de passe : vous entrerez directement dans votre espace.</p>

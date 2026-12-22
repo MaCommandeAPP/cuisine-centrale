@@ -1,9 +1,10 @@
 import type { MetadataRoute } from "next";
+import { NOM_LOGICIEL } from "@/lib/logiciel";
 
 // Application installable sur le téléphone du chauffeur (écran d'accueil)
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Livraisons · Cuisine centrale",
+    name: `Livraisons · ${NOM_LOGICIEL}`,
     short_name: "Livraisons",
     description: "Tournées de livraison du chauffeur",
     start_url: "/chauffeur",

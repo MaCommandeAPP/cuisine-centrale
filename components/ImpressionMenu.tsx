@@ -80,7 +80,7 @@ export default async function ImpressionMenu({ u, base, carteId, sp, site }: {
         return (
           <article key={repas} className="feuille-menu">
             <header className="fm-tete">
-              <div className="fm-marque"><LogoSociete repli="CC" className="fm-logo" /><div><strong>{nomSociete}</strong><span>{carte.nom}{carte.typeConvive && !carte.nom.includes(carte.typeConvive.nom) ? ` · ${carte.typeConvive.nom}` : ""}</span></div></div>
+              <div className="fm-marque"><LogoSociete repli="logiciel" className="fm-logo" /><div><strong>{nomSociete}</strong><span>{carte.nom}{carte.typeConvive && !carte.nom.includes(carte.typeConvive.nom) ? ` · ${carte.typeConvive.nom}` : ""}</span></div></div>
               <div className="fm-titre"><span>Menus · {repas === "MIDI" ? "Déjeuner" : "Dîner"}</span><h2>Semaine {titreSemaine}</h2></div>
             </header>
             {menusRepas.every((m) => m.plats.length === 0) ? <p className="fm-vide">Aucun plat pour cette semaine.</p> : (

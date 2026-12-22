@@ -1,4 +1,4 @@
-# Cuisine centrale : gestion des commandes
+# Repasto : gestion des commandes de cuisine centrale
 
 Application web organisée en espaces :
 

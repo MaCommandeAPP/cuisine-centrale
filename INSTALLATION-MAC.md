@@ -1,4 +1,4 @@
-# Installer l'application sur un Mac
+# Installer Repasto sur un Mac
 
 Comptez environ 30 minutes la première fois. Toutes les commandes se tapent dans l'application **Terminal** (Applications > Utilitaires > Terminal), une ligne à la fois.
 

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import nodemailer from "nodemailer";
 import { identifiantValide, proposerIdentifiant } from "./hote";
 import { registre, listerSocietes, societeParId, oublierCacheSocietes, clientPour, urlNouvelleBase, adresseWeb, type Societe } from "./societes";
-import { connecterEditeur, deconnecterEditeur, exigerEditeur, migrerBase, migrerToutesLesBases } from "./editeur";
+import { connecterEditeur, deconnecterEditeur, preparerCode, activerCode, desactiverCode, exigerEditeur, migrerBase, migrerToutesLesBases } from "./editeur";
 import { empreinteJeton } from "./auth";
 import { nouveauJeton } from "./acces";
 import { lancerMiseAJour } from "./mise-a-jour";
@@ -24,12 +24,32 @@ export async function connexionEditeur(f: FormData) {
   const email = txt(f, "email").toLowerCase();
   const e = essais.get(email);
   if (e && e.n >= 5 && e.jusqua > Date.now()) err("/editeur/connexion", "Trop d'essais. Réessayez dans 15 minutes.");
-  if (!(await connecterEditeur(email, txt(f, "motDePasse")))) {
+  if (!(await connecterEditeur(email, txt(f, "motDePasse"), txt(f, "code")))) {
     essais.set(email, { n: (e && e.jusqua > Date.now() ? e.n : 0) + 1, jusqua: Date.now() + 15 * 60 * 1000 });
-    err("/editeur/connexion", "Adresse e-mail ou mot de passe incorrect.");
+    err("/editeur/connexion", "Adresse e-mail, mot de passe ou code incorrect.");
   }
   essais.delete(email);
   redirect("/editeur");
+}
+
+export async function preparerCodeTelephone() {
+  await exigerEditeur();
+  await preparerCode();
+  redirect("/editeur/securite");
+}
+
+/** Active ou retire le code du téléphone, avec la même limite d'essais que la connexion. */
+export async function changerCodeTelephone(f: FormData) {
+  await exigerEditeur();
+  const retirer = f.get("retirer") === "1";
+  const e = essais.get("code");
+  if (e && e.n >= 5 && e.jusqua > Date.now()) err("/editeur/securite", "Trop d'essais. Réessayez dans 15 minutes.");
+  if (!(await (retirer ? desactiverCode : activerCode)(txt(f, "code")))) {
+    essais.set("code", { n: (e && e.jusqua > Date.now() ? e.n : 0) + 1, jusqua: Date.now() + 15 * 60 * 1000 });
+    err("/editeur/securite", "Code incorrect. Attendez le suivant sur votre téléphone et réessayez.");
+  }
+  essais.delete("code");
+  redirect("/editeur/securite");
 }
 
 export async function deconnexionEditeur() {

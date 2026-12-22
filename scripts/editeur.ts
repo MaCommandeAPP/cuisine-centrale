@@ -33,7 +33,7 @@ async function main() {
       const pb = motDePasseValide(mdp);
       if (!/^[^@\s]+@[^@\s]+$/.test(email) || pb) throw new Error(pb ?? "Adresse e-mail invalide.");
       await definirCompteEditeur(email, mdp);
-      console.log("Accès éditeur enregistré. Connectez-vous sur l'adresse editeur.<votre domaine>.");
+      console.log("Accès éditeur enregistré. Connectez-vous sur l'adresse editeur.<votre domaine>, puis activez le code sur téléphone dans « Sécurité ».");
     } else if (commande === "migrer") {
       for (const r of await migrerToutesLesBases()) console.log(`${r.ok ? "✔" : "✖"} ${r.societe.nom} : ${r.ok ? "à jour" : r.message}`);
     } else if (commande === "liste") {

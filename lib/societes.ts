@@ -60,6 +60,8 @@ export function preparerRegistre(): Promise<void> {
     await r.$executeRawUnsafe(`ALTER TABLE "Societe" ADD COLUMN IF NOT EXISTS "modules" TEXT[]`);
     await r.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "Editeur" ("id" INT PRIMARY KEY, "email" TEXT NOT NULL, "motDePasse" TEXT NOT NULL)`);
     await r.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "SessionEditeur" ("id" TEXT PRIMARY KEY, "expireLe" TIMESTAMPTZ NOT NULL)`);
+    // Code à 6 chiffres du téléphone : secret actif, secret en cours d'activation, dernier code utilisé
+    await r.$executeRawUnsafe(`ALTER TABLE "Editeur" ADD COLUMN IF NOT EXISTS "secretCode" TEXT, ADD COLUMN IF NOT EXISTS "secretEnAttente" TEXT, ADD COLUMN IF NOT EXISTS "dernierPas" BIGINT NOT NULL DEFAULT 0`);
   })().catch((e) => { g.registrePret = undefined; throw e; });
   return g.registrePret;
 }

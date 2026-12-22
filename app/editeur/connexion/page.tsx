@@ -25,6 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             {erreur && <div className="erreur">{erreur}</div>}
             <label className="champ">Adresse e-mail<input name="email" type="email" required autoComplete="username" autoFocus /></label>
             <label className="champ">Mot de passe<input name="motDePasse" type="password" required autoComplete="current-password" /></label>
+            {compte.secretCode && <label className="champ">Code à 6 chiffres de votre téléphone<input name="code" required inputMode="numeric" autoComplete="one-time-code" maxLength={7} /></label>}
             <button>Se connecter</button>
           </form>
         ) : (

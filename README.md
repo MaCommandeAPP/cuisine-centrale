@@ -167,10 +167,10 @@ Votre installation actuelle peut devenir une société comme les autres : *Nouve
 
 ### Le site du logiciel
 
-Le domaine principal (`https://macommande.fr`, pour essayer : `http://localhost:3000`) affiche le site du logiciel, en une seule page : présentation, modules et deux accès.
+Le domaine principal (`https://macommande.fr`, pour essayer : `http://localhost:3000`) affiche le site du logiciel, en une seule page : présentation, modules et un bouton « Se connecter ».
 
 - **Espace client** : le client tape l'identifiant (ou l'adresse) de sa société et arrive sur sa page de connexion, ou sur celle des codes de gestion.
-- **Espace créateur** : lien vers votre espace éditeur, protégé par votre mot de passe.
+- **Vous (propriétaire du logiciel)** : aucun lien n'est affiché. Tapez `editeur` dans le même champ (ou ouvrez `editeur.<domaine>`), puis votre e-mail, votre mot de passe et, une fois activé dans *Sécurité*, le code à 6 chiffres de votre téléphone. Téléphone perdu : `npm run editeur -- acces` sur le serveur recrée l'accès sans code.
 
 Le nom du logiciel se change dans `lib/logiciel.ts` (site et application), les textes du site dans `lib/site-vitrine.ts`, la page dans `components/SiteVitrine.tsx`, le logo et les images dans `public/site/`. Sans le mode plusieurs sociétés, le site n'apparaît pas.
 

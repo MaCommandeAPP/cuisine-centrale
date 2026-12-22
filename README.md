@@ -227,6 +227,17 @@ Chaque société renseigne son serveur d'e-mails (SMTP) et sa clé de l'API Clau
 - `npm run verrouillage` (tâche cron) verrouille les commandes de toutes les sociétés actives.
 - `npm run db:seed` refuse de tourner en mode plusieurs sociétés (sauf `-- --demo-confirmee`), pour ne jamais mettre de démonstration chez un client.
 
+### Données de test dans une société
+
+`npm run donnees-test -- <identifiant>` ajoute à une société, pour des essais ou une démonstration :
+
+- 18 clients fictifs, 4 menus, trois tournées et un an de commandes (plus trois semaines à venir) ;
+- le code de gestion `TEST-CC`, « Cuisine centrale (test) », avec un an de gestion : salariés, intérim, effectifs, inventaires de fin de mois, achats, frais, factures clients, budget, stock, bons de commande et 30 jours de HACCP. Il n'a pas de mot de passe : l'administrateur l'ouvre depuis *Codes de gestion*.
+
+Rien n'est effacé, et aucun client n'a d'adresse e-mail. Seuls les produits sans prix en reçoivent un. Le mois dernier reste à facturer et l'inventaire du mois en cours reste à faire, pour s'exercer.
+
+`npm run donnees-test -- <identifiant> --retirer` retire tout cela, y compris ce que vous avez saisi pour ces clients et dans ce code ; les fiches recettes, produits, prix, fournisseurs et types de convives restent.
+
 ## Vider la base (repartir d'une application vierge)
 
 Administration › Réglages › **Vider la base** : tapez `VIDER` puis validez. Tout est supprimé (clients, recettes, produits, fournisseurs, menus, commandes, tournées, codes de gestion, HACCP, comptes non administrateur), sauf les comptes administrateur (même mot de passe) et les taux de TVA / charges par défaut.

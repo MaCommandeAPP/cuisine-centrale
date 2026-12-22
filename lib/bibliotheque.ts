@@ -56,14 +56,15 @@ export async function installerFournisseurs() {
   return { fournisseurs: (await db.fournisseur.count()) - avant, produits: crees, rattaches };
 }
 
-/** Importe les fiches modèles qui n'existent pas encore (même nom). */
-export async function importerBibliotheque() {
+/** Importe les fiches modèles qui n'existent pas encore (même nom) : toutes, ou seulement celles de la liste. */
+export async function importerBibliotheque(noms?: string[]) {
   const fourn = await fournisseurs(false);
   const { ids, crees } = await produits(fourn, false);
   const convives = await db.typeConvive.findMany({ where: { actif: true } });
   const deja = new Set((await db.recette.findMany({ select: { nom: true } })).map((r) => cle(r.nom)));
   let n = 0;
   for (const f of bibliothequeFiches()) {
+    if (noms && !noms.includes(f.nom)) continue;
     if (deja.has(cle(f.nom))) continue;
     await db.recette.create({
       data: {

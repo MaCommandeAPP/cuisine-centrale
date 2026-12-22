@@ -343,7 +343,7 @@ export function alertes(a: Analyse, site: { coutDenreeCible: number | null }) {
   const l: string[] = [];
   if (!a.saisies.frequentation) l.push("Aucun effectif saisi.");
   if (!a.saisies.achats) l.push("Aucun achat de denrées saisi.");
-  if (!a.saisies.ventes) l.push("Aucune vente saisie.");
+  if (!a.saisies.ventes && !a.facturesHT) l.push("Aucune vente saisie.");
   if (!a.saisies.inventaire) l.push("Inventaire de fin de période manquant : la consommation de denrées est estimée sur les achats.");
   if (site.coutDenreeCible && a.denreeRepas && a.denreeRepas > site.coutDenreeCible) l.push(`Coût denrées ${euros(a.denreeRepas, 2)} par repas, au-dessus de l'objectif de ${euros(site.coutDenreeCible, 2)}.`);
   if (a.repas && a.resultat < 0) l.push(`Résultat négatif : ${euros(a.resultat)}.`);

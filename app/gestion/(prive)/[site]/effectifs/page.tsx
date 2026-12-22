@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { exigerSiteGestion, referentielsGestion, moisValide, joursDuMois, debutMois, moisSuivant } from "@/lib/gestion";
 import { enregistrerFrequentation, reprendreEffectifsCommandes } from "@/lib/actions-gestion";
 import SelecteurMois from "@/components/gestion/SelecteurMois";
+import Verrou from "@/components/gestion/Verrou";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <h2>Effectifs</h2>
       <p className="sous">Nombre de convives servis par jour, pour chaque type de convive du site. Un onglet par service. Laissez vide les jours sans service ; Tabulation pour passer d'une case à l'autre.</p>
       <SelecteurMois mois={mois} base={b} extra={`&service=${encodeURIComponent(service)}`} />
+      <Verrou siteId={site.id} mois={mois} compte={site.modules.includes("frais") || site.modules.includes("pilotage")}>
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
       {site.accesCuisineCentrale && (
         <form action={reprendreEffectifsCommandes} className="carte ligne">
@@ -70,6 +72,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </div>
         <div className="barre-actions"><button>Enregistrer les effectifs · {service}</button></div>
       </form>
+      </Verrou>
     </>
   );
 }

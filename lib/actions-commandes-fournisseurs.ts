@@ -11,6 +11,7 @@ import { envoyerEmail, smtpConfigure, urlBase } from "./acces";
 import { baseDe } from "./previsionnel-calcul";
 import { nouveauNumero, premiereLivraison, propositionsCommande, totalLignes, euros, contexteCommandes } from "./commandes-fournisseurs";
 import { ouvrirNonConformite } from "./haccp";
+import { familleAchat } from "./compte-calcul";
 
 const B = "/commandes-fournisseurs";
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -243,11 +244,10 @@ export async function receptionnerCommande(f: FormData) {
 
   // 4. Gestion du site : facture d'achat de denrées (module Achats), par famille de produits
   if (site?.modules.includes("achats")) {
-    const categories = await db.categorieGestion.findMany({ where: { type: "DENREES", actif: true }, orderBy: { ordre: "asc" } });
+    const categories = await db.categorieGestion.findMany({ where: { type: "ACHAT", actif: true }, orderBy: { ordre: "asc" } });
     const groupes = new Map<string, { montant: number; tva: number; egalim: string }>();
     for (const y of lignes.filter((z) => z.qte > 0)) {
-      const fam = y.l.produit.famille?.toLowerCase() ?? "";
-      const cat = categories.find((k) => fam && (k.libelle.toLowerCase().includes(fam) || fam.includes(k.libelle.toLowerCase().split(" ")[0])))?.libelle ?? categories[0]?.libelle ?? "Denrées";
+      const cat = familleAchat(y.l.produit.famille, categories.map((k) => k.libelle));
       const egalim = EGALIM(y.l.produit.labels);
       const cle = `${cat}|${y.l.produit.tauxTva}|${egalim}`;
       const g = groupes.get(cle) ?? { montant: 0, tva: y.l.produit.tauxTva, egalim };

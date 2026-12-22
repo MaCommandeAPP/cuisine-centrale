@@ -5,12 +5,14 @@ import { randomInt } from "node:crypto";
 import { TOUS_MODULES } from "./modules";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { exigerRole, hacherMotDePasse, verifierMotDePasse, ouvrirSession, motDePasseValide, sitesAttribues } from "./auth";
 import { cookies } from "next/headers";
 import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, livraisonsAFacturer, commandesAFacturer, repasDeCommande, SERVICE_DU_REPAS, libelleMois, moisSuivant, envoiBloquant, bornesDecade, decadeTerminee, decadeDuJour, produitsAInventorier } from "./gestion";
 import { pageDuGroupe, rubriquesFrais } from "./compte";
 import { groupeValide } from "./compte-calcul";
+import { moisVerrouille } from "./cloture";
 import { versDate } from "./dates";
 import { geocoder } from "./geo";
 import { livraisonsParDefaut } from "./parametres";
@@ -24,6 +26,10 @@ const decf = (f: FormData, k: string) => dec(txt(f, k));
 const dateOk = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 const err = (chemin: string, m: string): never => redirect(`${chemin}${chemin.includes("?") ? "&" : "?"}erreur=${encodeURIComponent(m)}`);
 const arrondi = (n: number) => Math.round(n * 100) / 100;
+/** Refuse la saisie si le site a terminé ce mois (ou un mois entre les deux). */
+const exigerMoisOuvert = async (siteId: number, retour: string, debut: string, fin?: string | null) => { const m = await moisVerrouille(siteId, debut, fin); if (m) err(retour, m); };
+/** Le stock de fin d'un mois est aussi celui de début du suivant. */
+const exigerStockOuvert = (siteId: number, mois: string) => exigerMoisOuvert(siteId, `/gestion/${siteId}/stocks?mois=${mois}`, mois, moisSuivant(mois));
 
 // ---------- Connexion par code de gestion ----------
 const echecs = new Map<string, { n: number; jusqua: number }>();
@@ -271,6 +277,7 @@ export async function enregistrerFrequentation(f: FormData) {
   const mois = moisValide(txt(f, "mois"));
   const service = txt(f, "service");
   const categories = f.getAll("categorie").map(String);
+  await exigerMoisOuvert(siteId, `/gestion/${siteId}/effectifs?mois=${mois}&service=${encodeURIComponent(service)}`, mois);
   const ops = [];
   for (let j = 1; j <= joursDuMois(mois); j++) {
     const date = versDate(`${mois}-${String(j).padStart(2, "0")}`);
@@ -298,6 +305,7 @@ export async function ajouterDepense(f: FormData) {
   if (ht === null && ttcSaisi !== null) ht = ttcSaisi / (1 + taux / 100);
   if (!dateOk(date) || ht === null || !txt(f, "categorie")) err(retour, "Date, catégorie et montant (HT ou TTC) sont obligatoires.");
   if (await envoiBloquant(siteId, date)) err(retour, `Les factures du ${decadeDuJour(Number(date.slice(8, 10)))}${decadeDuJour(Number(date.slice(8, 10))) === 1 ? "re" : "e"} décade ont déjà été envoyées au siège : cette période est close.`);
+  await exigerMoisOuvert(siteId, retour, date.slice(0, 7));
   await db.depense.create({
     data: {
       siteId, nature: "DENREES", date: versDate(date), fournisseur: opt(f, "fournisseur"), categorie: txt(f, "categorie"), libelle: opt(f, "libelle"), numeroFacture: opt(f, "numeroFacture"),
@@ -313,15 +321,30 @@ export async function supprimerDepense(f: FormData) {
   await exigerSiteGestion(siteId);
   const d = await db.depense.findFirst({ where: { id: ent(f, "id") ?? 0, siteId } });
   if (d && await envoiBloquant(siteId, d.date.toISOString().slice(0, 10))) err(`/gestion/${siteId}/${d.nature === "FRAIS" ? "compte" : "achats"}?mois=${d.date.toISOString().slice(0, 7)}`, "Cette facture a déjà été envoyée au siège : elle ne peut plus être supprimée.");
+  const moisDepense = d ? d.mois ?? d.date.toISOString().slice(0, 7) : "";
+  if (d) await exigerMoisOuvert(siteId, d.nature === "FRAIS" ? pageDuGroupe(siteId, (await rubriquesFrais()).groupeDe(d.categorie), moisDepense) : `/gestion/${siteId}/achats?mois=${moisDepense}`, moisDepense);
   if (d) {
     await db.depense.delete({ where: { id: d.id } });
     // La pièce jointe part avec la dernière rubrique de la facture
     if (d.pieceId) await db.pieceJointe.deleteMany({ where: { id: d.pieceId, depenses: { none: {} } } });
   }
   revalidatePath(`/gestion/${siteId}`, "layout");
-  const mois = d ? d.mois ?? d.date.toISOString().slice(0, 7) : "";
-  if (d?.nature === "FRAIS") redirect(pageDuGroupe(siteId, (await rubriquesFrais()).groupeDe(d.categorie), mois));
-  redirect(`/gestion/${siteId}/achats?mois=${mois}`);
+  if (d?.nature === "FRAIS") redirect(pageDuGroupe(siteId, (await rubriquesFrais()).groupeDe(d.categorie), moisDepense));
+  redirect(txt(f, "retour") === "compte" ? `/gestion/${siteId}/compte?mois=${moisDepense}&poste=DENREES` : `/gestion/${siteId}/achats?mois=${moisDepense}`);
+}
+
+/** Range un achat dans une autre famille (réceptions enregistrées sous « Denrées ») ; le montant ne change pas. */
+export async function changerFamilleAchat(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  await exigerSiteGestion(siteId, "achats");
+  const d = await db.depense.findFirst({ where: { id: ent(f, "id") ?? 0, siteId, nature: "DENREES" } });
+  const mois = d ? d.mois ?? d.date.toISOString().slice(0, 7) : "", retour = `/gestion/${siteId}/compte?mois=${mois}&poste=DENREES`;
+  if (d) {
+    await exigerMoisOuvert(siteId, retour, mois);
+    if (await db.categorieGestion.count({ where: { type: "ACHAT", actif: true, libelle: txt(f, "categorie") } })) await db.depense.update({ where: { id: d.id }, data: { categorie: txt(f, "categorie") } });
+  }
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(retour);
 }
 
 export async function ajouterVente(f: FormData) {
@@ -335,6 +358,7 @@ export async function ajouterVente(f: FormData) {
   const total = decf(f, "montantTTC");
   const montantTTC = total ?? (nb !== null && prix !== null ? nb * prix : null);
   if (!dateOk(date) || montantTTC === null || !txt(f, "categorie")) err(retour, "Indiquez la date, la catégorie et soit le nombre de repas et le prix unitaire, soit le montant TTC.");
+  await exigerMoisOuvert(siteId, retour, date.slice(0, 7));
   await db.vente.create({
     data: { siteId, date: versDate(date), categorie: txt(f, "categorie"), libelle: opt(f, "libelle"), nbRepas: nb, tauxTva: taux, montantHT: arrondi(montantTTC! / (1 + taux / 100)) },
   });
@@ -346,7 +370,11 @@ export async function supprimerVente(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
   await exigerSiteGestion(siteId);
   const v = await db.vente.findFirst({ where: { id: ent(f, "id") ?? 0, siteId } });
-  if (v) await db.vente.delete({ where: { id: v.id } });
+  if (v) {
+    const mois = v.date.toISOString().slice(0, 7);
+    await exigerMoisOuvert(siteId, `/gestion/${siteId}/ventes?mois=${mois}`, mois);
+    await db.vente.delete({ where: { id: v.id } });
+  }
   revalidatePath(`/gestion/${siteId}`, "layout");
   redirect(`/gestion/${siteId}/ventes?mois=${v ? v.date.toISOString().slice(0, 7) : ""}`);
 }
@@ -376,7 +404,10 @@ export async function enregistrerSalarie(f: FormData) {
 export async function supprimerSalarie(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
   await exigerSiteGestion(siteId);
-  await db.salarie.deleteMany({ where: { id: ent(f, "id") ?? 0, siteId } });
+  const s = await db.salarie.findFirst({ where: { id: ent(f, "id") ?? 0, siteId } });
+  if (s && await moisVerrouille(siteId, s.entreeLe.toISOString().slice(0, 7), s.sortieLe?.toISOString().slice(0, 7) ?? null))
+    err(`/gestion/${siteId}/personnel?mois=${moisValide(txt(f, "mois"))}`, `${s.nom} figure dans un mois terminé ou clôturé : indiquez plutôt sa date de sortie.`);
+  if (s) await db.salarie.delete({ where: { id: s.id } });
   revalidatePath(`/gestion/${siteId}`, "layout");
   redirect(`/gestion/${siteId}/personnel?mois=${moisValide(txt(f, "mois"))}&ok=1`);
 }
@@ -390,6 +421,7 @@ export async function ajouterVariablePaie(f: FormData) {
   const retour = `/gestion/${siteId}/personnel?mois=${mois}&onglet=variables`;
   if (montant === null || !txt(f, "libelle")) err(retour, "Libellé et montant obligatoires.");
   if (salarieId && !(await db.salarie.findFirst({ where: { id: salarieId, siteId } }))) err(retour, "Salarié introuvable.");
+  await exigerMoisOuvert(siteId, retour, mois);
   await db.variablePaie.create({ data: { siteId, salarieId, mois, libelle: txt(f, "libelle"), montantBrut: montant!, nature } });
   revalidatePath(`/gestion/${siteId}`, "layout");
   redirect(`${retour}&ok=1`);
@@ -399,7 +431,10 @@ export async function supprimerVariablePaie(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
   await exigerSiteGestion(siteId);
   const v = await db.variablePaie.findFirst({ where: { id: ent(f, "id") ?? 0, siteId } });
-  if (v) await db.variablePaie.delete({ where: { id: v.id } });
+  if (v) {
+    await exigerMoisOuvert(siteId, `/gestion/${siteId}/personnel?mois=${v.mois}&onglet=${v.interim ? "interim" : "variables"}`, v.mois);
+    await db.variablePaie.delete({ where: { id: v.id } });
+  }
   revalidatePath(`/gestion/${siteId}`, "layout");
   redirect(`/gestion/${siteId}/personnel?mois=${v?.mois ?? ""}&onglet=${v?.interim ? "interim" : "variables"}`);
 }
@@ -409,6 +444,7 @@ export async function enregistrerInventaire(f: FormData) {
   await exigerSiteGestion(siteId);
   const mois = moisValide(txt(f, "mois"));
   const valeur = decf(f, "valeurHT");
+  await exigerStockOuvert(siteId, mois);
   if (valeur === null) await db.inventaire.deleteMany({ where: { siteId, mois } });
   else await db.inventaire.upsert({ where: { siteId_mois: { siteId, mois } }, update: { valeurHT: valeur }, create: { siteId, mois, valeurHT: valeur } });
   revalidatePath(`/gestion/${siteId}`, "layout");
@@ -523,6 +559,7 @@ export async function emettreFacture(f: FormData) {
   const { site, facture, retour } = await factureModifiable(f);
   const nbLignes = await db.ligneFacture.count({ where: { factureId: facture.id } });
   if (!nbLignes) err(retour, "Ajoutez au moins une ligne avant d'émettre la facture.");
+  await exigerMoisOuvert(site.id, retour, facture.date.toISOString().slice(0, 7));
   await db.$transaction(async (tx) => {
     // Verrou par site : deux émissions simultanées ne peuvent pas prendre le même numéro
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${site.id})`;
@@ -662,6 +699,7 @@ export async function reprendreEffectifsCommandes(f: FormData) {
   const mois = moisValide(txt(f, "mois"));
   const retour = `/gestion/${siteId}/effectifs?mois=${mois}`;
   if (!site.accesCuisineCentrale) redirect(retour);
+  await exigerMoisOuvert(siteId, retour, mois);
   const demain = new Date(versDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date())).getTime() + 86400000);
   const finMois = versDate(`${moisSuivant(mois)}-01`);
   const commandes = await db.commande.findMany({
@@ -728,6 +766,12 @@ async function traiterEnvoi(f: FormData, aCorriger: boolean) {
   // Le directeur vise les envois de son secteur ; le siège contrôle ensuite (ou directement si le site n'a pas de directeur)
   if (directeur && envoi.statut !== "ENVOYE") redirect(`${base}/${envoi.id}`);
   if (aCorriger && !txt(f, "commentaire")) err(`${base}/${envoi.id}`, "Indiquez au site ce qu'il doit corriger.");
+  if (aCorriger) {
+    // Le site doit pouvoir corriger : un mois terminé lui est rendu avec la décade, un mois clôturé doit d'abord être rouvert
+    const cle = { siteId: envoi.siteId, mois: envoi.mois };
+    if (await db.clotureMois.count({ where: { ...cle, statut: "CLOTURE" } })) err(`${base}/${envoi.id}`, `${libelleMois(envoi.mois)} est clôturé pour ce site. L'administrateur doit d'abord le rouvrir.`);
+    await db.clotureMois.updateMany({ where: { ...cle, statut: { in: ["SOUMIS", "VALIDE"] } }, data: { statut: "A_CORRIGER", commentaire: `Factures à corriger : ${txt(f, "commentaire")}`, valideLe: null, validePar: null, paie: Prisma.DbNull } });
+  }
   await db.envoiDecade.update({
     where: { id: envoi.id },
     data: aCorriger ? { statut: "A_CORRIGER", commentaire: `${directeur ? "Directeur" : "Siège"} : ${txt(f, "commentaire")}`, controleLe: null, viseLe: null, visePar: null }
@@ -753,6 +797,7 @@ export async function reprendreProduitsInventaire(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
   await exigerSiteGestion(siteId);
   const mois = moisValide(txt(f, "mois"));
+  await exigerStockOuvert(siteId, mois);
   const produits = await produitsAInventorier(siteId, mois);
   const retour = `/gestion/${siteId}/stocks?mois=${mois}`;
   if (!produits.length) err(retour, "Aucun produit à reprendre : ajoutez vos produits un par un, ils seront proposés automatiquement les mois suivants.");
@@ -773,6 +818,7 @@ export async function ajouterLigneInventaire(f: FormData) {
   const retour = `/gestion/${siteId}/stocks?mois=${mois}`;
   const produit = txt(f, "produit");
   if (!produit) err(retour, "Indiquez le produit.");
+  await exigerStockOuvert(siteId, mois);
   const inv = await inventaireDuMois(siteId, mois);
   const n = await db.ligneInventaire.count({ where: { inventaireId: inv.id } });
   await db.ligneInventaire.create({ data: { inventaireId: inv.id, produit, famille: opt(f, "famille"), unite: txt(f, "unite") || "kg", quantite: decf(f, "quantite") ?? 0, prixUnitaireHT: decf(f, "prixUnitaireHT") ?? 0, ordre: n + 1 } });
@@ -786,6 +832,7 @@ export async function enregistrerLignesInventaire(f: FormData) {
   await exigerSiteGestion(siteId);
   const mois = moisValide(txt(f, "mois"));
   const inv = await db.inventaire.findUnique({ where: { siteId_mois: { siteId, mois } }, include: { lignes: true } });
+  await exigerStockOuvert(siteId, mois);
   if (inv) {
     await db.$transaction(inv.lignes.map((l) => db.ligneInventaire.update({ where: { id: l.id }, data: { quantite: Math.max(0, decf(f, `q_${l.id}`) ?? 0), prixUnitaireHT: Math.max(0, decf(f, `pu_${l.id}`) ?? l.prixUnitaireHT) } })));
     await recalculerInventaire(inv.id);
@@ -799,6 +846,7 @@ export async function supprimerLigneInventaire(ligneId: number, f: FormData) {
   await exigerSiteGestion(siteId);
   const l = await db.ligneInventaire.findFirst({ where: { id: Number(ligneId) || 0, inventaire: { siteId } }, include: { inventaire: true } });
   if (l) {
+    await exigerStockOuvert(siteId, l.inventaire.mois);
     await db.ligneInventaire.delete({ where: { id: l.id } });
     const reste = await db.ligneInventaire.count({ where: { inventaireId: l.inventaireId } });
     if (reste) await recalculerInventaire(l.inventaireId); else await db.inventaire.update({ where: { id: l.inventaireId }, data: { valeurHT: 0 } });

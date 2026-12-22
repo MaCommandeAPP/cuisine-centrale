@@ -1,7 +1,7 @@
 // Compte du mois : provisions, colonnes N-1 / FDM / Compte, import N-1, type des pièces jointes, intérim sans charges.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { construireCompte, decouperMission, ecartATraiter, ecartMission, lireReference, montantMission, provisionActive, provisionCouvre, typePiece, type Mouvements } from "../lib/compte-calcul";
+import { construireCompte, decouperMission, ecartATraiter, ecartMission, lireReference, montantMission, provisionActive, provisionCouvre, typePiece, type Mouvements, familleAchat, STOCK_NON_REPARTI, tableauDenrees } from "../lib/compte-calcul";
 import { paieDuMois } from "../lib/gestion";
 
 test("provision : ce mois seulement, chaque mois, avec un dernier mois, soldée", () => {
@@ -98,4 +98,25 @@ test("mission d'intérim : prévu jusqu'à la facture, puis heures facturées et
   assert.equal(ecartATraiter(m), true);
   assert.equal(ecartATraiter({ ...m, ecartAccepte: true }), false);
   assert.equal(ecartATraiter({ ...m, depenseId: null }), false);
+});
+
+test("denrées par famille : le stock ne compte qu'avec deux inventaires, et par famille s'ils sont détaillés", () => {
+  const achats = [{ categorie: "Épicerie", montantHT: 100 }, { categorie: "Boissons", montantHT: 40 }], cessions = [{ categorie: "Épicerie", montantHT: -10 }];
+  const inv = (q: number) => ({ valeurHT: q * 2, lignes: [{ famille: "Épicerie", quantite: q, prixUnitaireHT: 2 }] });
+  const base = { familles: ["Boissons", "Épicerie"], achats, cessions, jours: 10 };
+  const d = tableauDenrees({ ...base, debut: inv(30), fin: inv(20) });
+  assert.deepEqual(d.lignes.map((l) => [l.famille, l.consomme]), [["Boissons", 40], ["Épicerie", 110]]);
+  assert.equal(d.total.consomme, 150);
+  assert.ok(Math.abs(d.lignes[1].joursStock! - 40 / 11) < 1e-9);
+  assert.equal(tableauDenrees({ ...base, debut: null, fin: inv(20) }).total.consomme, 130);
+  const global = tableauDenrees({ ...base, debut: { valeurHT: 60, lignes: [] }, fin: inv(20) });
+  assert.deepEqual(global.lignes.map((l) => [l.famille, l.consomme]), [["Boissons", 40], ["Épicerie", 90], [STOCK_NON_REPARTI, 20]]);
+});
+
+test("famille d'achat d'un produit du catalogue", () => {
+  const c = ["Viandes et poissons", "Fruits et légumes", "Produits laitiers et œufs", "Épicerie", "Pain et viennoiseries", "Surgelés", "Boissons", "Autres denrées"];
+  const attendu: Record<string, string> = { "Produits de la mer": c[0], Viande: c[0], Volailles: c[0], "Légumes": c[1], "Légumes surgelés": c[5], Ovoproduits: c[2], "Œufs": c[2], "Fromages": c[2], "Épicerie": c[3], "Aides culinaires": c[3], Boulangerie: c[4], "Pâtisserie": c[4], Surgelés: c[5], "Boissons fraîches": c[6], Divers: c[7] };
+  for (const [f, r] of Object.entries(attendu)) assert.equal(familleAchat(f, c), r, f);
+  assert.equal(familleAchat(null, c), c[7]);
+  assert.equal(familleAchat("Viande", []), "Autres denrées");
 });

@@ -1,14 +1,17 @@
 // Compte du mois avec la base (DATABASE_URL) : provisions, factures qui les soldent, contrôle du siège, N-1.
-// Les données créées appartiennent au code de gestion « ESSAI-COMPTE », supprimé à la fin.
+// Les données créées appartiennent aux codes de gestion « ESSAI-COMPTE » et « ESSAI-COMPTE-2 », supprimés à la fin.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { db } from "../../lib/db";
 import { compteDuMois } from "../../lib/compte";
 import { analyseSite } from "../../lib/gestion";
 import { versDate } from "../../lib/dates";
+import { mouvementsDuMois, rubriquesFrais } from "../../lib/compte";
+import { paieAFiger } from "../../lib/gestion";
+import { etatDuMois, moisVerrouille } from "../../lib/cloture";
 
-const CODE = "ESSAI-COMPTE", EMAIL = "essai-compte@code-gestion";
-const nettoyer = async () => { await db.siteGestion.deleteMany({ where: { code: CODE } }); await db.utilisateur.deleteMany({ where: { email: EMAIL } }); };
+const CODE = "ESSAI-COMPTE", EMAIL = "essai-compte@code-gestion", CODE2 = "ESSAI-COMPTE-2", EMAIL2 = "essai-compte-2@code-gestion";
+const nettoyer = async () => { await db.siteGestion.deleteMany({ where: { code: { in: [CODE, CODE2] } } }); await db.utilisateur.deleteMany({ where: { email: { in: [EMAIL, EMAIL2] } } }); };
 after(async () => { await nettoyer(); await db.$disconnect(); });
 
 const nouveauSite = async () => {
@@ -64,4 +67,49 @@ test("intérim : la mission compte jusqu'à la facture ; formation et paie réel
 
   await db.depense.delete({ where: { id: facture.id } });
   assert.equal((await analyseSite(site.id, "2031-01", "2031-01")).interim, 700);
+});
+
+test("une cession acceptée passe d'un compte à l'autre, du même montant", async () => {
+  const a = await nouveauSite();
+  const b = await db.siteGestion.create({ data: { code: CODE2, nom: "Essai 2", utilisateur: { create: { email: EMAIL2, nom: "Essai 2", role: "GESTION" } } } });
+  const col = async (site: typeof a, code: string) => { const p = (await compteDuMois(site, "2031-01")).postes.find((x) => x.code === code)!; return [p.fdm, p.compte]; };
+  const c = await db.cession.create({ data: { deSiteId: a.id, versSiteId: b.id, mois: "2031-01", nature: "DENREES", categorie: "Épicerie", description: "Essai", montantHT: 64.8 } });
+  assert.equal((await col(a, "DENREES"))[0], 0); // en attente : rien ne bouge
+  assert.equal((await etatDuMois(a, "2031-01", false)).site.length, 1);
+  assert.equal((await etatDuMois(b, "2031-01", false)).site.length, 1);
+  await db.cession.update({ where: { id: c.id }, data: { statut: "ACCEPTEE" } });
+  assert.deepEqual(await col(a, "DENREES"), [64.8, 64.8]);
+  assert.deepEqual(await col(b, "DENREES"), [-64.8, -64.8]);
+  await db.cession.createMany({ data: [
+    { deSiteId: a.id, versSiteId: b.id, mois: "2031-01", nature: "FRAIS", categorie: "Personnel prêté ou reçu", description: "Essai", montantHT: 200, statut: "ACCEPTEE" },
+    { versSiteId: b.id, mois: "2031-01", nature: "FRAIS", categorie: "Télécoms et informatique", description: "Siège", montantHT: 30, statut: "ACCEPTEE" },
+  ] });
+  assert.deepEqual(await col(a, "PERSONNEL"), [200, 200]);
+  assert.deepEqual(await col(b, "PERSONNEL"), [-200, -200]);
+  assert.deepEqual(await col(b, "GENERAUX"), [-30, -30]);
+  const [x, y] = await Promise.all([a, b].map((s) => analyseSite(s.id, "2031-01", "2031-01")));
+  assert.equal(Math.round((x.coutTotal + y.coutTotal) * 100) / 100, 30); // seule la charge du siège s'ajoute au total des sites
+});
+
+test("mois clôturé : saisies refusées, chiffres figés, et repris en N-1", async () => {
+  const site = await nouveauSite();
+  const profil = await db.profilCharges.findFirstOrThrow();
+  const s = await db.salarie.create({ data: { siteId: site.id, nom: "Essai", poste: "Cuisinier", salaireBrut: 2000, profilId: profil.id, entreeLe: versDate("2030-01-01") } });
+  await db.depense.create({ data: { siteId: site.id, nature: "FRAIS", date: versDate("2031-01-05"), categorie: "Eau", montantHT: 100, tauxTva: 5.5 } });
+  const avant = await compteDuMois(site, "2031-01"), resultat = (await analyseSite(site.id, "2031-01", "2031-01")).resultat;
+  const { groupeDe } = await rubriquesFrais();
+  const json = (x: unknown) => JSON.parse(JSON.stringify(x));
+  const c = await db.clotureMois.create({ data: { siteId: site.id, mois: "2031-01", statut: "CLOTURE", paie: json(await paieAFiger(site.id, "2031-01")), compte: json(await mouvementsDuMois(site, "2031-01", groupeDe)) } });
+  await db.compteReference.create({ data: { siteId: site.id, mois: "2031-01", poste: "GENERAUX", montant: 5 } });
+  await db.salarie.update({ where: { id: s.id }, data: { salaireBrut: 9000 } });
+  assert.ok(Math.abs((await compteDuMois(site, "2031-01")).resultat.fdm - avant.resultat.fdm) < 0.001);
+  assert.equal((await analyseSite(site.id, "2031-01", "2031-01")).resultat, resultat);
+  assert.equal((await compteDuMois(site, "2032-01")).postes.find((p) => p.code === "GENERAUX")!.n1, -100);
+
+  assert.match((await moisVerrouille(site.id, "2031-01"))!, /clôturé/);
+  assert.equal(await moisVerrouille(site.id, "2031-02"), null);
+  assert.ok(await moisVerrouille(site.id, "2030-12", null)); // provision sans fin commencée avant
+  await db.clotureMois.update({ where: { id: c.id }, data: { statut: "A_CORRIGER", paie: undefined } });
+  assert.equal(await moisVerrouille(site.id, "2031-01"), null);
+  assert.notEqual((await analyseSite(site.id, "2031-01", "2031-01")).resultat, resultat);
 });

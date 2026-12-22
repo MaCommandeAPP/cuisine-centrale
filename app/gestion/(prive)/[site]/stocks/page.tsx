@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { exigerSiteGestion, referentielsGestion, moisValide, moisSuivant, analyseSite, euros, libelleMois, produitsAInventorier } from "@/lib/gestion";
 import { enregistrerInventaire, reprendreProduitsInventaire, ajouterLigneInventaire, enregistrerLignesInventaire, supprimerLigneInventaire } from "@/lib/actions-gestion";
 import SelecteurMois from "@/components/gestion/SelecteurMois";
+import Verrou from "@/components/gestion/Verrou";
 
 export const dynamic = "force-dynamic";
 const virgule = (n: number) => (n ? String(n).replace(".", ",") : "");
@@ -27,6 +28,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <h2>Stocks et inventaire</h2>
       <p className="sous">Inventaire de fin de mois, produit par produit. La valeur du stock sert à calculer les denrées réellement consommées : stock au début + achats − stock à la fin.</p>
       <SelecteurMois mois={mois} base={`/gestion/${site.id}/stocks`} />
+      <Verrou siteId={site.id} mois={mois} compte={site.modules.includes("frais") || site.modules.includes("pilotage")}>
       {sp.ok && <div className="ok">Inventaire enregistré.</div>}
       {sp.repris && <div className="ok">{sp.repris} produit(s) repris. Saisissez les quantités comptées puis enregistrez.</div>}
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
@@ -35,7 +37,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="gs-kpi"><span className="gs-kpi-titre">Stock au début du mois</span><strong>{a.stockDebut !== null ? euros(a.stockDebut, 2) : "—"}</strong><span className="gs-kpi-detail">inventaire fin {libelleMois(moisSuivant(mois, -1)).toLowerCase()}</span></div>
         <div className="gs-kpi"><span className="gs-kpi-titre">Achats de denrées</span><strong>{euros(a.achatsHT, 2)}</strong><span className="gs-kpi-detail"><Link href={`/gestion/${site.id}/achats?mois=${mois}`}>voir les factures</Link></span></div>
         <div className="gs-kpi"><span className="gs-kpi-titre">Stock à la fin du mois</span><strong>{a.stockFin !== null ? euros(a.stockFin, 2) : "—"}</strong><span className="gs-kpi-detail">{lignes.length ? `${lignes.length} produit(s) inventorié(s)` : "non saisi"}</span></div>
-        <div className="gs-kpi"><span className="gs-kpi-titre">Denrées consommées</span><strong>{euros(a.denrees, 2)}</strong><span className="gs-kpi-detail">{a.stockComplet ? "stock début + achats − stock fin" : "inventaires incomplets : achats seuls"}</span></div>
+        <div className="gs-kpi"><span className="gs-kpi-titre">Denrées consommées</span><strong>{euros(a.denrees, 2)}</strong><span className="gs-kpi-detail">{a.stockComplet ? `stock début + achats${a.cessionsDenrees ? ` ${a.cessionsDenrees > 0 ? "+" : "−"} cessions (${euros(Math.abs(a.cessionsDenrees), 2)})` : ""} − stock fin` : "inventaires incomplets : achats seuls"}</span></div>
       </div>
 
       <section className="carte">
@@ -87,6 +89,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </form>
         </details>
       )}
+      </Verrou>
     </>
   );
 }

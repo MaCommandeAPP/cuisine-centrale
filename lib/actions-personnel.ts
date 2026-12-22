@@ -7,6 +7,7 @@ import { db } from "./db";
 import { versDate } from "./dates";
 import { exigerSiteGestion, moisValide } from "./gestion";
 import { decouperMission } from "./compte-calcul";
+import { moisVerrouille } from "./cloture";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const ent = (f: FormData, k: string) => { const n = parseInt(txt(f, k), 10); return Number.isFinite(n) ? n : null; };
@@ -19,6 +20,8 @@ async function ouvrir(f: FormData, onglet: string) {
   await exigerSiteGestion(siteId, "personnel");
   const mois = moisValide(txt(f, "mois"));
   const page = (m = mois) => `/gestion/${siteId}/personnel?mois=${m}&onglet=${onglet}`;
+  const verrou = await moisVerrouille(siteId, mois);
+  if (verrou) redirect(`${page()}&erreur=${encodeURIComponent(verrou)}`);
   return {
     siteId, mois, page,
     erreur: (m: string, suite = ""): never => redirect(`${page()}${suite}&erreur=${encodeURIComponent(m)}`),
@@ -35,7 +38,9 @@ export async function enregistrerMission(f: FormData) {
   if (!dateOk(debut) || !dateOk(fin) || fin < debut) erreur("Vérifiez les dates : la fin doit suivre le début.", suite);
   if (Date.parse(fin) - Date.parse(debut) > 366 * 86400000) erreur("Une mission dure un an au plus.", suite);
   if (!heures || heures <= 0 || !taux || taux <= 0) erreur("Indiquez les heures prévues et le taux horaire HT de l'agence.", suite);
-  if (id && !(await db.missionInterim.findFirst({ where: { id, siteId, depenseId: null } }))) erreur("Cette mission a déjà sa facture : supprimez d'abord la facture pour la modifier.");
+  const ancienne = id ? await db.missionInterim.findFirst({ where: { id, siteId, depenseId: null } }) : null;
+  if (id && !ancienne) erreur("Cette mission a déjà sa facture : supprimez d'abord la facture pour la modifier.");
+  for (const [de, a] of [[debut.slice(0, 7), fin.slice(0, 7)], ...(ancienne ? [[ancienne.mois, ancienne.mois]] : [])]) { const m = await moisVerrouille(siteId, de, a); if (m) erreur(m, suite); }
   const commun = { nom: txt(f, "nom"), poste: txt(f, "poste") || null, agence: txt(f, "agence"), motif: txt(f, "motif") || null, tauxHT: arrondi(taux!), heuresFacturees: null, ecartAccepte: false };
   const parts = decouperMission(versDate(debut), versDate(fin), heures!).map((p) => ({ ...commun, mois: p.mois, debut: p.debut, fin: p.fin, heuresPrevues: p.heures }));
   await db.$transaction(parts.map((data, i) => (id && i === 0 ? db.missionInterim.update({ where: { id }, data }) : db.missionInterim.create({ data: { siteId, ...data } }))));
@@ -43,16 +48,16 @@ export async function enregistrerMission(f: FormData) {
 }
 
 export async function supprimerMission(f: FormData) {
-  const { siteId, erreur, fin } = await ouvrir(f, "interim");
-  const { count } = await db.missionInterim.deleteMany({ where: { id: ent(f, "id") ?? 0, siteId, depenseId: null } });
+  const { siteId, mois, erreur, fin } = await ouvrir(f, "interim");
+  const { count } = await db.missionInterim.deleteMany({ where: { id: ent(f, "id") ?? 0, siteId, mois, depenseId: null } });
   if (!count) erreur("Cette mission a déjà sa facture : supprimez d'abord la facture.");
   fin();
 }
 
 /** Les heures facturées diffèrent du prévu et le site est d'accord. */
 export async function accepterEcart(f: FormData) {
-  const { siteId, fin } = await ouvrir(f, "interim");
-  await db.missionInterim.updateMany({ where: { id: ent(f, "id") ?? 0, siteId, depenseId: { not: null } }, data: { ecartAccepte: true } });
+  const { siteId, mois, fin } = await ouvrir(f, "interim");
+  await db.missionInterim.updateMany({ where: { id: ent(f, "id") ?? 0, siteId, mois, depenseId: { not: null } }, data: { ecartAccepte: true } });
   fin();
 }
 

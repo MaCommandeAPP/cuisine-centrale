@@ -9,23 +9,26 @@ import BoutonImprimer from "@/components/BoutonImprimer";
 import Kpi from "@/components/gestion/Kpi";
 import PanneauCompte from "@/components/gestion/PanneauCompte";
 import DetailFrais from "@/components/gestion/DetailFrais";
+import DetailDenrees from "@/components/gestion/DetailDenrees";
+import ListeCessions from "@/components/gestion/ListeCessions";
+import CarteCloture from "@/components/gestion/CarteCloture";
+import { moisVerrouille } from "@/lib/cloture";
 
 export const dynamic = "force-dynamic";
-const OK: Record<string, string> = { facture: "Facture enregistrée.", provision: "Provision enregistrée." };
+const OK: Record<string, string> = { facture: "Facture enregistrée.", provision: "Provision enregistrée.", termine: "C'est noté : votre mois part en contrôle." };
 // Pages de saisie des lignes qui ne se saisissent pas dans le compte
 const SAISIES: Record<string, { module: string; page: string; titre: string }[]> = {
   VENTES: [{ module: "ventes", page: "ventes", titre: "Ventes" }, { module: "factures", page: "factures", titre: "Factures et MAD" }],
-  DENREES: [{ module: "achats", page: "achats", titre: "Achats (factures)" }, { module: "achats", page: "stocks", titre: "Stocks et inventaire" }],
-  PERSONNEL: [],
+  DENREES: [], PERSONNEL: [],
 };
 
-export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ mois?: string; poste?: string; ok?: string; erreur?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ mois?: string; poste?: string; onglet?: string; ok?: string; erreur?: string }> }) {
   const { site, ouvert } = await exigerCompte(Number((await params).site) || 0);
   const sp = await searchParams;
   const mois = moisValide(sp.mois);
   const poste = POSTES_COMPTE.find((p) => p.code === sp.poste)?.code ?? null;
   if (poste === "PERSONNEL" && ouvert("personnel")) redirect(`/gestion/${site.id}/personnel?mois=${mois}`);
-  const c = await compteDuMois(site, mois);
+  const [c, verrou] = await Promise.all([compteDuMois(site, mois), moisVerrouille(site.id, mois)]);
   const b = `/gestion/${site.id}`, q = `mois=${mois}`;
   const groupe = GROUPES_FRAIS.find((g) => g.code === poste);
   const titre = POSTES_COMPTE.find((p) => p.code === poste)?.libelle ?? "Compte du mois";
@@ -35,7 +38,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div><h2>{titre}</h2><p className="sous">{site.nom} · {libelleMois(mois)}</p></div>
         <div className="ligne no-print" style={{ margin: 0 }}>
           {!poste && <BoutonImprimer libelle="Imprimer / PDF" />}
-          {ouvert("frais") && (groupe || !poste) && <>
+          {!verrou && ouvert("achats") && poste === "DENREES" && <>
+            <Link className="bouton second" href={`${b}/cessions?${q}&poste=DENREES`}>Céder à un site</Link>
+            <Link className="bouton second" href={`${b}/stocks?${q}`}>Saisir l&apos;inventaire</Link>
+            <Link className="bouton" href={`${b}/achats?${q}`}>Ajouter un achat</Link>
+          </>}
+          {!verrou && ouvert("frais") && (groupe || !poste) && <>
             <Link className="bouton second" href={`${b}/compte/provision?${q}&poste=${poste ?? "GENERAUX"}`}>Ajouter une provision</Link>
             <Link className="bouton" href={`${b}/compte/facture?${q}&poste=${poste ?? "GENERAUX"}`}>Ajouter une facture</Link>
           </>}
@@ -43,11 +51,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
       {sp.ok && OK[sp.ok] && <div className="ok">{OK[sp.ok]}</div>}
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
+      {verrou && <div className="alerte">{verrou}</div>}
       <div className="cm-colonnes">
         <PanneauCompte c={c} mois={mois} poste={poste} base={`${b}/compte`} />
         <section className="cm-detail">
           {!poste ? <VueEnsemble />
-            : groupe ? <DetailFrais siteId={site.id} mois={mois} groupe={groupe.code} modifiable={ouvert("frais")} />
+            : groupe ? <><DetailFrais siteId={site.id} mois={mois} groupe={groupe.code} modifiable={ouvert("frais") && !verrou} /><ListeCessions siteId={site.id} mois={mois} poste={groupe.code} ouvert={ouvert} masquerVide /></>
+            : poste === "DENREES" && ouvert("achats") ? <DetailDenrees site={site} a={await analyseSite(site.id, mois, mois)} onglet={sp.onglet} ouvert={ouvert} modifiable={!verrou} />
             : <DetailSimple poste={poste} />}
         </section>
       </div>
@@ -122,6 +132,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {!rappels.length && !attendues.length && !agences.size && !a.ecartsInterim.length && <li>Rien à signaler.</li>}
             </ul>
           </div>
+          <CarteCloture site={site} mois={mois} ouvert={ouvert} aFacturer={c.postes[0].lignes.some((l) => l.libelle.startsWith("Repas à facturer") && !!l.fdm)} />
           <div className="carte">
             <h3>Factures envoyées au siège</h3>
             <ul className="cm-liste">{DECADES.map((d) => {

@@ -17,7 +17,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   return new Response(new Uint8Array(piece.contenu), {
     headers: {
       "Content-Type": piece.type,
-      "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(piece.nom)}`,
+      // Un fichier XML se télécharge : ouvert dans la page, il pourrait exécuter du code
+      "Content-Disposition": `${piece.type === "application/xml" ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(piece.nom)}`,
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },

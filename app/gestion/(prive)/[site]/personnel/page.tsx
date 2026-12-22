@@ -12,6 +12,7 @@ import ListeCessions from "@/components/gestion/ListeCessions";
 import SelecteurMois from "@/components/gestion/SelecteurMois";
 import Kpi from "@/components/gestion/Kpi";
 import PanneauCompte from "@/components/gestion/PanneauCompte";
+import ImportPaie from "@/components/gestion/ImportPaie";
 import DetailFrais from "@/components/gestion/DetailFrais";
 
 export const dynamic = "force-dynamic";
@@ -124,10 +125,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <div className="cm-parts">{parts.map(([nom, v], i) => <span key={nom}><i className={`cm-part-${i}`} />{nom} <strong>{euros(v)}</strong></span>)}</div>
           </div>
         )}
+        <ImportPaie key={`import-${mois}-${sp.ok ?? ""}`} siteId={site.id} mois={mois} nomMois={nomMois} salaries={salaries.filter((s) => s.contrat !== CONTRAT_INTERIM).map((s) => ({ id: s.id, nom: s.nom, brut: paie.lignes.find((l) => l.id === s.id)?.brut ?? null }))} />
         <form action={enregistrerPaieReelle} className="carte" key={`${mois}-${paie.reelle?.brut}-${paie.reelle?.charges}`}>
           <h3>Total du journal de paie de {nomMois}</h3>
           <Caches />
-          <p className="muted">{paie.reelle ? "Ces totaux remplacent le calcul de l'application et remplissent la colonne Compte. Videz les deux cases pour revenir au calcul." : "Une fois la paie faite, reportez ses totaux : ils remplacent le calcul de l'application et remplissent la colonne Compte."} L&apos;intérim n&apos;en fait pas partie.</p>
+          <p className="muted">{paie.reelle ? "Ces totaux remplacent le calcul de l'application et remplissent la colonne Compte. Videz les deux cases pour revenir au calcul." : "Une fois la paie faite, importez le journal ou reportez ses totaux : ils remplacent le calcul de l'application et remplissent la colonne Compte."} L&apos;intérim n&apos;en fait pas partie.</p>
           <div className="ligne" style={{ margin: 0 }}>
             <label className="champ">Total brut<input name="brut" inputMode="decimal" className="moyen" defaultValue={saisie(paie.reelle?.brut)} /></label>
             <label className="champ">Charges patronales<input name="charges" inputMode="decimal" className="moyen" defaultValue={saisie(paie.reelle?.charges)} /></label>

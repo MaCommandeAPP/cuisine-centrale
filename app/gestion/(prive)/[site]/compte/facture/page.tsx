@@ -25,7 +25,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <>
       <Link href={pageDuGroupe(site.id, poste, mois, "interim")}>← {poste === "PERSONNEL" ? "Personnel et intérim" : "Compte du mois"}</Link>
       <h2>Ajouter une facture</h2>
-      <p className="sous">Toutes les factures sauf les denrées, qui se saisissent dans Achats.</p>
+      <p className="sous">Toutes les factures sauf les denrées, qui se saisissent dans Achats. Choisissez le fichier : une facture électronique remplit les cases toute seule.</p>
       <FormFacture siteId={site.id} mois={mois} date={aujourdhuiISO().startsWith(mois) ? aujourdhuiISO() : `${mois}-01`}
         rubriques={rubriques} rubrique={p?.categorie ?? rubriques.find((r) => r.groupe === poste)?.libelle ?? rubriques[0]?.libelle ?? ""}
         tva={tva.map((t) => t.taux)} missions={missions.map((m) => ({ id: m.id, mois: m.mois, nom: m.nom, agence: m.agence, debut: m.debut.toISOString().slice(0, 10), fin: m.fin.toISOString().slice(0, 10), heuresPrevues: m.heuresPrevues, tauxHT: m.tauxHT }))} missionId={mission?.id ?? null}

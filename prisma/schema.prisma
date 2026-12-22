@@ -919,7 +919,7 @@ model PieceJointe {
   siteId   Int
   site     SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
   nom      String
-  type     String // application/pdf, image/jpeg, image/png
+  type     String // application/pdf, image/jpeg, image/png, application/xml (facture électronique)
   contenu  Bytes
   creeLe   DateTime    @default(now())
   depenses Depense[]

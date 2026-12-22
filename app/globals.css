@@ -1268,3 +1268,7 @@ main > .cm, main > .cm-facture { max-width:1500px; }
 .cm-classer { display:flex; gap:6px; } .cm-classer select { max-width:190px; padding:5px 6px; } .cm-classer button { padding:5px 10px; }
 .cm-repartir { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:6px 24px; margin:4px 0 16px; } .cm-repartir label { display:flex; justify-content:space-between; align-items:center; gap:12px; } .cm-repartir input { width:120px; text-align:right; }
 .cm-familles th { white-space:normal; vertical-align:bottom; } .cm-detail .cm-familles td, .cm-detail .cm-familles th { padding-left:7px; padding-right:7px; } .cm-familles td.n { white-space:nowrap; }
+.cm-lecture { background:#fff; border-radius:4px; padding:12px; display:grid; gap:8px; justify-items:start; } .cm-lecture small { color:var(--texte-3); }
+.cm-xml { background:#fff; padding:14px; display:grid; gap:10px; overflow-x:auto; }
+.cm-colonnes-paie { margin:14px 0; } .cm-colonnes-paie select, .cm-import-paie select { width:100%; } .cm-import-paie select { min-width:170px; }
+.cm-detail .cm-import-paie th, .cm-detail .cm-import-paie td { padding-left:8px; padding-right:8px; } .cm-import-paie th { white-space:normal; vertical-align:bottom; } .cm-import-paie td.n { white-space:nowrap; }

@@ -11,7 +11,7 @@ import { DESCRIPTION_SITE, NOM_LOGICIEL } from "@/lib/site-vitrine";
 import { etatAdresse } from "@/lib/societes";
 
 export async function generateMetadata(): Promise<Metadata> {
-  if ((await etatAdresse()).type !== "racine") return { title: "Restauration collective" };
+  if ((await etatAdresse()).type !== "racine") return { title: NOM_LOGICIEL };
   return { title: `${NOM_LOGICIEL} · Logiciel de restauration collective`, description: DESCRIPTION_SITE };
 }
 export const viewport = { width: "device-width", initialScale: 1 };

@@ -1,7 +1,7 @@
 // Textes du site du logiciel (page unique du domaine principal, voir components/SiteVitrine.tsx).
 
 /** Nom du logiciel affiché sur le site : à changer ici seulement. */
-export const NOM_LOGICIEL = "Cuisine centrale";
+export const NOM_LOGICIEL = "Repasto";
 
 export const DESCRIPTION_SITE = "Le logiciel des cuisines centrales et de la restauration collective : commandes des établissements, production, allotissement, livraisons, HACCP et gestion des sites.";
 

@@ -11,9 +11,9 @@
 .entete { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 8px max(var(--marge), calc((100% - 1240px) / 2)); background: var(--bleu-site); color: #fff; }
 .entete a { color: #fff; font-size: 15px; font-weight: 500; padding: 10px 12px; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
 .entete nav { display: flex; margin-left: 20px; }
-.entete .nom { font-size: 20px; font-weight: 700; letter-spacing: -.02em; padding-left: 0; }
-.nom svg { width: 30px; height: 30px; flex: none; margin-right: 10px; }
-.entete .nom:hover { text-decoration: none; }
+.entete .nom { padding: 0; }
+.site .logo { width: auto; height: 44px; }
+.entete .logo { margin-left: -7px; }
 .entete .createur { margin-left: auto; }
 .entete .connexion { background: #fff; color: var(--primaire-fonce); font-weight: 600; border-radius: 6px; padding-inline: 16px; }
 .entete .connexion:hover { background: var(--primaire-clair); text-decoration: none; }
@@ -66,7 +66,7 @@
 .acces .secondaire:hover { background: var(--primaire-clair); color: var(--primaire-fonce); }
 
 .pied { background: var(--nuit); color: #fff; padding: 28px max(var(--marge), calc((100% - 1240px) / 2)); display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: center; }
-.pied strong { margin-right: auto; }
+.pied .logo { margin-right: auto; }
 .pied a { color: #dfe3ea; font-size: 15px; padding: 10px 0; }
 
 @media (max-width: 860px) {
@@ -79,8 +79,7 @@
 }
 @media (max-width: 480px) {
   .entete { gap: 0; }
-  .entete .nom { font-size: 16px; padding-inline: 0; white-space: normal; line-height: 1.1; }
-  .nom svg { width: 28px; height: 28px; margin-right: 8px; }
+  .entete .logo { height: 36px; }
   .entete a { font-size: 14px; padding-inline: 8px; }
   .entete .connexion { padding-inline: 12px; }
 }

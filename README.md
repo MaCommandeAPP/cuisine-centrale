@@ -172,7 +172,7 @@ Le domaine principal (`https://macommande.fr`, pour essayer : `http://localhost:
 - **Espace client** : le client tape l'identifiant (ou l'adresse) de sa société et arrive sur sa page de connexion, ou sur celle des codes de gestion.
 - **Espace créateur** : lien vers votre espace éditeur, protégé par votre mot de passe.
 
-Le nom du logiciel et les textes des modules se changent dans `lib/site-vitrine.ts`, la page dans `components/SiteVitrine.tsx`, les images dans `public/site/`. Sans le mode plusieurs sociétés, le site n'apparaît pas.
+Le nom du logiciel et les textes des modules se changent dans `lib/site-vitrine.ts`, la page dans `components/SiteVitrine.tsx`, le logo et les images dans `public/site/`. Sans le mode plusieurs sociétés, le site n'apparaît pas.
 
 ### Donner l'accès à une nouvelle société
 

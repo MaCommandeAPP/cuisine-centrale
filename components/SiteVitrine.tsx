@@ -9,13 +9,10 @@ import s from "./SiteVitrine.module.css";
 // Site du logiciel : une seule page, servie sur le domaine principal (mode plusieurs sociétés).
 // Deux accès seulement : l'espace de chaque société cliente et l'espace du créateur (éditeur).
 
-/** Signe du logo du logiciel (C et fourchette), en blanc sur le bleu de l'en-tête. */
-function Signe() {
-  return (
-    <svg viewBox="80 80 352 352" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path strokeWidth="48" d="M353.99 156.97A148 148 0 1 0 353.99 355.03" /><path strokeWidth="30" d="M186 206h54a50 50 0 0 1 0 100h-54M186 256h240" />
-    </svg>
-  );
+/** Logo pour fond sombre ou bleu : le carré de l'icône se fond dans le bleu de l'en-tête. */
+function Logo() {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/site/logo.svg" width={1586} height={512} alt={NOM_LOGICIEL} className={s.logo} />;
 }
 
 function Capture({ nom, l, h, alt, className }: { nom: string; l: number; h: number; alt: string; className?: string }) {
@@ -28,7 +25,7 @@ export default async function SiteVitrine() {
   return (
     <div className={s.site}>
       <header className={s.entete}>
-        <a href="#haut" className={s.nom}><Signe />{NOM_LOGICIEL}</a>
+        <a href="#haut" className={s.nom}><Logo /></a>
         <nav aria-label="Sections de la page"><a href="#journee">Le logiciel</a><a href="#modules">Modules</a></nav>
         <a href={createur} className={s.createur}>Espace créateur</a>
         <a href="#connexion" className={s.connexion}>Espace client</a>
@@ -111,7 +108,7 @@ export default async function SiteVitrine() {
       </div>
 
       <footer className={s.pied}>
-        <strong>{NOM_LOGICIEL}</strong>
+        <Logo />
         <a href="#connexion">Espace client</a>
         <a href={createur}>Espace créateur</a>
       </footer>

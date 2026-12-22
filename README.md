@@ -170,7 +170,26 @@ Sans réglage, rien ne change : l'application reste une installation pour une se
 4. Relancez l'application (`npm run demarrer`, ou `npm run demarrer -- --prod` en production : elle est recompilée).
 5. Ouvrez l'espace éditeur : `https://editeur.macommande.fr` (pour essayer : `http://editeur.localhost:3000`).
 
-Pour servir des clients sur Internet, il faut un serveur et un nom de domaine dont **tous les sous-domaines** pointent vers ce serveur (enregistrement DNS `*.macommande.fr`) avec un certificat HTTPS « wildcard » (Caddy ou nginx en frontal, qui transmet l'en-tête `Host`).
+Pour servir des clients sur Internet, il faut un serveur et un nom de domaine dont **tous les sous-domaines** pointent vers ce serveur (enregistrement DNS `*.macommande.fr`) avec Caddy ou nginx en frontal, qui transmet l'en-tête `Host`. Avec Caddy, chaque nouvelle société obtient son certificat HTTPS toute seule, à la première visite : Caddy demande d'abord à l'application si l'adresse est connue (`/certificat`).
+
+```
+{
+    on_demand_tls {
+        ask http://localhost:3000/certificat
+    }
+}
+macommande.fr, editeur.macommande.fr {
+    reverse_proxy localhost:3000
+}
+https:// {
+    tls {
+        on_demand
+    }
+    reverse_proxy localhost:3000
+}
+```
+
+Avec nginx, il faut un certificat « wildcard » (`*.macommande.fr`).
 
 Votre installation actuelle peut devenir une société comme les autres : *Nouvelle société › Avancé : brancher une base qui existe déjà*, avec l'adresse `DATABASE_URL` actuelle. Ses données sont gardées.
 

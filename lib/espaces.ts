@@ -258,18 +258,25 @@ export async function espaceGestion(u: UtilisateurConnecte, site: SiteGestion): 
   const NOMS: Record<string, string> = { effectifs: "effectifs", achats: "achats", personnel: "paie", ventes: "ventes", factures: "factures" };
   const ouvertes = Object.keys(NOMS).filter((x) => m(x) && saisies.some(([cle]) => cle === x));
   const reglages = p(`${b}/reglages`, "parametres", "Réglages du site");
+  // Une seule app pour le compte, le pilotage et les saisies : un sous-onglet pour chacun
+  const sous = (onglet: string, pages: PageApp[]) => pages.map((page) => ({ ...page, onglet }));
+  const pagesGestion = [
+    ...(compteOuvert ? sous("Compte du mois", [p(`${b}/compte`, "analyse", "Compte du mois"), ...(m("personnel") ? [personnel] : []), ...(cessionsOuvertes ? [cessions] : []), p(`${b}/compte/n-1`, "historique", "Chiffres N-1")]) : []),
+    ...(m("pilotage") ? sous("Pilotage", [p(`${b}/budget`, "budget", "Budget"), p(`${b}/rapport`, "recettes", "Rapport et EGalim"), reglages]) : []),
+    ...(ouvertes.length ? sous("Saisies", saisies.filter(([cle]) => m(cle)).map(([, page]) => page)) : []),
+    ...(m("pilotage") ? [] : sous("Réglages", [reglages])),
+  ];
+  const maGestion: AppModule = pagesGestion.length === 1
+    ? { cle: "gestion", titre: "Réglages du site", icone: "parametres", detail: "Modules et paramètres du site", pages: pagesGestion }
+    : {
+      cle: "gestion", titre: "Ma gestion", icone: "analyse", principale: true, badge: compteOuvert && aAccepter && cessionsOuvertes ? `${aAccepter} à accepter` : undefined,
+      detail: [compteOuvert ? "compte du mois" : "", m("pilotage") ? "pilotage" : "", ...ouvertes.map((x) => NOMS[x])].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()), pages: pagesGestion,
+    };
   return {
     contexte: `${site.code} · ${site.nom}`, accueil: b, nom: site.code, sousTitre: site.nom, sigle: sigleDe(site.nom), logo,
     estProfil: u.role === "GESTION", compte: equipe ? "/compte" : undefined,
     apps: [
-      ...(compteOuvert ? [{
-        cle: "compte-mois", titre: "Compte du mois", icone: "analyse", principale: true, badge: aAccepter && cessionsOuvertes ? `${aAccepter} à accepter` : undefined, detail: m("frais") ? "Résultat, factures hors denrées, provisions" : "Résultat du mois, comparé à N-1",
-        pages: [p(`${b}/compte`, "analyse", "Compte du mois"), ...(m("personnel") ? [personnel] : []), ...(cessionsOuvertes ? [cessions] : []), p(`${b}/compte/n-1`, "historique", "Chiffres N-1")],
-      }] : []),
-      m("pilotage")
-        ? { cle: "pilotage", titre: "Pilotage", icone: "budget", detail: "Budget, rapport EGalim, réglages", pages: [p(`${b}/budget`, "budget", "Budget"), p(`${b}/rapport`, "recettes", "Rapport et EGalim"), reglages] }
-        : { cle: "pilotage", titre: "Réglages du site", icone: "parametres", detail: "Modules et paramètres du site", pages: [reglages] },
-      ...(ouvertes.length ? [{ cle: "saisies", titre: "Saisies", icone: "euro", detail: ouvertes.map((x) => NOMS[x]).join(", ").replace(/^./, (c) => c.toUpperCase()), principale: true, pages: saisies.filter(([cle]) => m(cle)).map(([, page]) => page) }] : []),
+      maGestion,
       ...((m("menus") || nbMenus > 0) && !cuisine ? [{ cle: "menus", titre: "Menus", icone: "menus", detail: "Menus du site", principale: true, pages: [p(`${b}/menus`, "menus", "Menus du site")] }] : []),
       ...(cuisine ? [
         ...(d("production") ? [production("Cuisine centrale", true), conditionnement] : []),

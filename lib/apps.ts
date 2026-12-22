@@ -2,7 +2,11 @@
 // Fichier sans dépendance serveur : utilisé par les menus, la barre du haut et les onglets (composants client).
 
 /** Une page d'une app. La première page de l'app est celle qui s'ouvre au clic sur sa tuile. */
-export type PageApp = { href: string; titre: string; icone: string; nouvelOnglet?: boolean; chemins?: string[] };
+export type PageApp = {
+  href: string; titre: string; icone: string; nouvelOnglet?: boolean; chemins?: string[];
+  /** Sous-onglet de l'app qui contient la page (ex. « Saisies » dans « Ma gestion ») */
+  onglet?: string;
+};
 
 export type AppModule = {
   cle: string; titre: string; icone: string; detail: string; pages: PageApp[];
@@ -39,6 +43,13 @@ export function trouverPage(apps: AppModule[], chemin: string): { app: AppModule
     }
   }
   return trouve;
+}
+
+/** Sous-onglets d'une app, chacun avec sa première page ; vide si l'app n'en a pas au moins deux. */
+export function sousOnglets(app: AppModule): { titre: string; href: string }[] {
+  const premieres = new Map<string, string>();
+  for (const p of app.pages) if (p.onglet && !premieres.has(p.onglet)) premieres.set(p.onglet, p.href);
+  return premieres.size > 1 ? [...premieres].map(([titre, href]) => ({ titre, href })) : [];
 }
 
 export const appsVisibles = (e: EspaceApps) => e.apps.filter((a) => !a.sansTuile && a.pages.length > 0);

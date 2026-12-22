@@ -1,7 +1,7 @@
 // Apps de l'accueil : app et page de menu retrouvées d'après l'adresse affichée.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appsTelephone, appsVisibles, trouverPage, type AppModule, type EspaceApps } from "../lib/apps";
+import { appsTelephone, appsVisibles, sousOnglets, trouverPage, type AppModule, type EspaceApps } from "../lib/apps";
 
 const page = (href: string, plus = {}) => ({ href, titre: href, icone: "accueil", ...plus });
 const app = (cle: string, pages: AppModule["pages"], plus = {}): AppModule => ({ cle, titre: cle, icone: "accueil", detail: "", pages, ...plus });
@@ -40,4 +40,11 @@ test("tuiles de l'accueil et barre du téléphone", () => {
   assert.deepEqual(appsVisibles(e).map((a) => a.cle), ["production", "conditionnement", "clients", "haccp"]);
   assert.deepEqual(appsTelephone(e).map((a) => a.cle), ["production", "conditionnement", "clients"]);
   assert.deepEqual(appsTelephone(e, 2).map((a) => a.cle), ["production", "clients"]);
+});
+
+test("sous-onglets : un par groupe de pages, avec sa première page", () => {
+  const gestion = app("gestion", [page("/g/compte", { onglet: "Compte" }), page("/g/compte/n-1", { onglet: "Compte" }), page("/g/budget", { onglet: "Pilotage" })]);
+  assert.deepEqual(sousOnglets(gestion), [{ titre: "Compte", href: "/g/compte" }, { titre: "Pilotage", href: "/g/budget" }]);
+  assert.deepEqual(sousOnglets(app("un", [page("/a", { onglet: "Seul" })])), []);
+  assert.deepEqual(sousOnglets(apps[0]), []);
 });

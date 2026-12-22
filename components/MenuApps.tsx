@@ -8,7 +8,7 @@ import Icone from "./Icone";
 import LienMenu from "./LienMenu";
 import { publierEspace } from "./espaceOuvert";
 
-// Menu de gauche d'une app ouverte : seulement les pages de cette app.
+// Menu de gauche d'une app ouverte : seulement les pages de cette app (et du sous-onglet choisi, components/SousOnglets.tsx).
 // Sur l'accueil, pas de menu : les apps sont dans la page (components/GrilleApps.tsx).
 export default function MenuApps({ espace, entete, children }: { espace: EspaceApps; entete?: React.ReactNode; children: React.ReactNode }) {
   const chemin = usePathname();
@@ -24,7 +24,7 @@ export default function MenuApps({ espace, entete, children }: { espace: EspaceA
       </div>
       <Link href={espace.accueil} className="retour-admin">← Toutes les apps</Link>
       {ici
-        ? ici.app.pages.map((p) => <LienMenu key={p.href} href={p.href} icone={p.icone} nouvelOnglet={p.nouvelOnglet} actif={p === ici.page}>{p.titre}</LienMenu>)
+        ? ici.app.pages.filter((p) => p.onglet === ici.page.onglet).map((p) => <LienMenu key={p.href} href={p.href} icone={p.icone} nouvelOnglet={p.nouvelOnglet} actif={p === ici.page}>{p.titre}</LienMenu>)
         // Page qui n'appartient à aucune app de la personne : on lui propose ses apps
         : appsVisibles(espace).map((a) => <LienMenu key={a.cle} href={a.pages[0].href} icone={a.icone} actif={false}>{a.titre}</LienMenu>)}
       {children}

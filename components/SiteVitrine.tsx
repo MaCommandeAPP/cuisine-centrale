@@ -3,7 +3,6 @@ import { domainePrincipal } from "@/lib/hote";
 import { NOM_LOGICIEL } from "@/lib/logiciel";
 import { MODULES_VENDABLES } from "@/lib/modules-vendus";
 import { AVANTAGES, METIERS, QUESTIONS, SOLUTIONS, type Solution } from "@/lib/site-vitrine";
-import { adresseEditeur } from "@/lib/societes";
 import Carrousel from "./Carrousel";
 import FormEspaceClient from "./FormEspaceClient";
 import Icone from "./Icone";
@@ -11,7 +10,7 @@ import { LignePlateaux, SceneFournisseurs, SceneGestion, SceneHaccp, SceneLivrai
 import s from "./SiteVitrine.module.css";
 
 // Site du logiciel : une seule page, servie sur le domaine principal (mode plusieurs sociétés).
-// Deux accès seulement : l'espace de chaque société cliente et l'espace du créateur (éditeur).
+// Un seul bouton « Se connecter » : l'espace de chaque société cliente (et, sans lien affiché, celui de l'éditeur).
 // Les textes sont dans lib/site-vitrine.ts.
 
 const SCENES: Record<Solution["cle"], ReactNode> = {
@@ -42,7 +41,6 @@ function Capture({ nom, l, h, alt, className }: { nom: string; l: number; h: num
 }
 
 export default async function SiteVitrine() {
-  const createur = await adresseEditeur();
   return (
     <div className={s.site}>
       <svg width="0" height="0" aria-hidden="true" className={s.defs}>
@@ -53,7 +51,6 @@ export default async function SiteVitrine() {
         <div className={s.hautEntete}>
           <a href="#haut" className={s.nom}><Logo /></a>
           <div className={s.acces2}>
-            <a href={createur} className={s.lien}>Espace créateur</a>
             <a href="#connexion" className={s.plein}>Se connecter</a>
           </div>
         </div>
@@ -165,7 +162,7 @@ export default async function SiteVitrine() {
         <div><Logo /><p><strong>Le logiciel de gestion</strong><br />de la restauration collective</p></div>
         <nav aria-label="Solutions"><h2>Solutions</h2>{SOLUTIONS.map((x) => <a key={x.cle} href="#solutions">{x.nom}</a>)}</nav>
         <nav aria-label="Vos métiers"><h2>Métiers</h2>{METIERS.map((m) => <a key={m.nom} href="#metiers">{m.nom}</a>)}</nav>
-        <nav aria-label="Accès"><h2>Accès</h2><a href="#connexion">Espace client</a><a href={createur}>Espace créateur</a></nav>
+        <nav aria-label="Accès"><h2>Accès</h2><a href="#connexion">Espace client</a></nav>
         <p className={s.note}>{NOM_LOGICIEL}. Écrans présentés avec des données d&apos;exemple.</p>
       </footer>
     </div>

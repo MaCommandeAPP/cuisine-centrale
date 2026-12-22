@@ -15,6 +15,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         <LienMenu href="/editeur" icone="etablissements" exact>Sociétés</LienMenu>
         <LienMenu href="/editeur/nouvelle" icone="cle">Nouvelle société</LienMenu>
         <LienMenu href="/editeur/mise-a-jour" icone="historique">Mise à jour</LienMenu>
+        <LienMenu href="/editeur/securite" icone="cle">Sécurité</LienMenu>
         <div className="pied">
           <div className="nom">Éditeur</div>
           <div className="actions">

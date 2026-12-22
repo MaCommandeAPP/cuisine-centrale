@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
+import { compteEditeur } from "@/lib/editeur";
 import { listerSocietes, adresseSociete, hoteRequete } from "@/lib/societes";
 import { statsSociete } from "@/lib/editeur-stats";
 import { domainePrincipal } from "@/lib/hote";
@@ -25,6 +26,7 @@ export default async function Page() {
         </div>
         <Link href="/editeur/nouvelle" className="bouton">+ Nouvelle société</Link>
       </div>
+      {!(await compteEditeur())?.secretCode && <div className="carte"><p><strong>Protégez votre accès.</strong> <Link href="/editeur/securite">Activez le code sur votre téléphone</Link> : un mot de passe volé ne suffira plus.</p></div>}
       {societes.length === 0 ? (
         <div className="carte"><p>Aucune société pour l&apos;instant. <Link href="/editeur/nouvelle">Créez la première</Link> : sa base vierge est prête en quelques secondes et vous obtenez le lien à envoyer à son administrateur.</p></div>
       ) : (

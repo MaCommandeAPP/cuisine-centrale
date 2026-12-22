@@ -91,6 +91,8 @@ async function resteAFacturer(site: SiteGestion, mois: string) {
   if (site.accesCuisineCentrale) {
     const livraisons = (await livraisonsAFacturer(site, mois)).clients.reduce((t, c) => t + c.totalHT, 0);
     if (livraisons) return livraisons;
+    // Mois déjà facturé client par client : les effectifs repris des mêmes commandes ne se facturent pas une seconde fois
+    if (await db.facture.count({ where: { siteId: site.id, type: "LIVRAISONS", mois, statut: { in: ["EMISE", "PAYEE"] } } })) return 0;
   }
   // Repas déjà saisis dans les ventes : ne pas les compter une seconde fois
   if (await db.vente.count({ where: { siteId: site.id, nbRepas: { gt: 0 }, date: { gte: new Date(`${mois}-01T00:00:00Z`), lt: new Date(`${moisSuivant(mois)}-01T00:00:00Z`) } } })) return 0;

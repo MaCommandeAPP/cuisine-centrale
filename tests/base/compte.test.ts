@@ -113,3 +113,14 @@ test("mois clôturé : saisies refusées, chiffres figés, et repris en N-1", as
   assert.equal(await moisVerrouille(site.id, "2031-01"), null);
   assert.notEqual((await analyseSite(site.id, "2031-01", "2031-01")).resultat, resultat);
 });
+
+test("cuisine centrale : un mois facturé client par client ne compte pas ses repas deux fois", async () => {
+  const site = await nouveauSite();
+  const cuisine = await db.siteGestion.update({ where: { id: site.id }, data: { accesCuisineCentrale: true } });
+  await db.tarifRepas.create({ data: { siteId: site.id, service: "Déjeuner", convive: "Adultes", prixHT: 5 } });
+  await db.frequentation.create({ data: { siteId: site.id, date: versDate("2031-01-06"), service: "Déjeuner", categorie: "Adultes", nbRepas: 100 } });
+  const ventes = async () => { const p = (await compteDuMois(cuisine, "2031-01")).postes.find((x) => x.code === "VENTES")!; return [p.fdm, p.compte]; };
+  assert.deepEqual(await ventes(), [500, null]); // à facturer
+  await db.facture.create({ data: { siteId: site.id, type: "LIVRAISONS", mois: "2031-01", numero: "ESSAI-1", statut: "EMISE", date: versDate("2031-01-31"), clientNom: "Essai", lignes: { create: { designation: "Repas", quantite: 100, prixHT: 5, tauxTva: 10 } } } });
+  assert.deepEqual(await ventes(), [500, 500]);
+});

@@ -1,6 +1,6 @@
 import { exigerRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { GROUPES_FRAIS, groupeValide } from "@/lib/compte-calcul";
+import { GROUPES_RUBRIQUES, groupeValide } from "@/lib/compte-calcul";
 import { enregistrerProfilCharges, enregistrerTauxTva, ajouterCategorieGestion, basculerCategorieGestion, changerGroupeCategorie } from "@/lib/actions-gestion";
 import { initialiserParametresGestion, tauxPatronal, tauxSalarial, pct } from "@/lib/gestion";
 
@@ -84,12 +84,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
               {categories.filter((c) => c.type === t.type).map((c) => (
                 <li key={c.id} className={c.actif ? "" : "inactif"}>
                   <span>{c.libelle}</span>
-                  {c.type === "FRAIS" && <form action={changerGroupeCategorie} className="ligne" style={{ margin: "0 12px 0 auto", flexWrap: "nowrap", alignItems: "center" }}><input type="hidden" name="id" value={c.id} /><select name="groupe" key={c.groupe} defaultValue={groupeValide(c.groupe)} aria-label={`Ligne du compte pour ${c.libelle}`}>{GROUPES_FRAIS.map((g) => <option key={g.code} value={g.code}>{g.libelle}</option>)}</select><button className="lien-bouton">Changer</button></form>}
+                  {c.type === "FRAIS" && <form action={changerGroupeCategorie} className="ligne" style={{ margin: "0 12px 0 auto", flexWrap: "nowrap", alignItems: "center" }}><input type="hidden" name="id" value={c.id} /><select name="groupe" key={c.groupe} defaultValue={groupeValide(c.groupe)} aria-label={`Ligne du compte pour ${c.libelle}`}>{GROUPES_RUBRIQUES.map((g) => <option key={g.code} value={g.code}>{g.libelle}</option>)}</select><button className="lien-bouton">Changer</button></form>}
                   <form action={basculerCategorieGestion}><input type="hidden" name="id" value={c.id} /><button className="lien-bouton">{c.actif ? "Masquer" : "Rétablir"}</button></form>
                 </li>
               ))}
             </ul>
-            <form action={ajouterCategorieGestion} className="ligne"><input type="hidden" name="type" value={t.type} /><input name="libelle" placeholder="Nouvelle catégorie" required />{t.type === "FRAIS" && <select name="groupe" defaultValue="GENERAUX" aria-label="Ligne du compte">{GROUPES_FRAIS.map((g) => <option key={g.code} value={g.code}>{g.libelle}</option>)}</select>}<button className="second">Ajouter</button></form>
+            <form action={ajouterCategorieGestion} className="ligne"><input type="hidden" name="type" value={t.type} /><input name="libelle" placeholder="Nouvelle catégorie" required />{t.type === "FRAIS" && <select name="groupe" defaultValue="GENERAUX" aria-label="Ligne du compte">{GROUPES_RUBRIQUES.map((g) => <option key={g.code} value={g.code}>{g.libelle}</option>)}</select>}<button className="second">Ajouter</button></form>
           </div>
         ))}
       </div>

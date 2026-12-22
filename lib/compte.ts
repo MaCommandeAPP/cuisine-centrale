@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import type { SiteGestion } from "@prisma/client";
 import { db } from "./db";
 import { analyseSite, depensesDesMois, exigerSiteGestion, livraisonsAFacturer, moisSuivant, repasAFacturer } from "./gestion";
-import { construireCompte, groupeValide, provisionActive, GROUPES_FRAIS, type GroupeFrais, type LigneCompte, type Mouvements } from "./compte-calcul";
+import { construireCompte, groupeValide, provisionActive, GROUPES_FRAIS, RUBRIQUE_INTERIM, type GroupeFrais, type LigneCompte, type Mouvements } from "./compte-calcul";
 import { estVendu } from "./modules-vendus";
 
 /** Le compte s'ouvre avec le module « Frais généraux » ou « Budget et rapport » ; les saisies demandent « Frais généraux ». */
@@ -14,11 +14,26 @@ export async function exigerCompte(siteId: number) {
   return { ...r, ouvert };
 }
 
+/** Saisie d'une facture ou d'une provision : frais généraux, personnel, ou les deux. */
+export async function exigerSaisie(siteId: number) {
+  const r = await exigerSiteGestion(siteId);
+  const ouvert = (m: string) => r.site.modules.includes(m) && estVendu(r.u.vendus, m);
+  if (!ouvert("frais") && !ouvert("personnel")) redirect(`/gestion/${siteId}?module=ferme`);
+  return { ...r, ouvert };
+}
+
+/** Droit de saisir dans une ligne du compte : module « Personnel » pour le personnel, « Frais généraux » pour les autres. */
+export const moduleDuGroupe = (g: GroupeFrais) => (g === "PERSONNEL" ? "personnel" : "frais");
+
+/** Page où se voient les factures et provisions d'une ligne du compte. */
+export const pageDuGroupe = (siteId: number, g: string, mois: string, onglet = "factures") =>
+  g === "PERSONNEL" ? `/gestion/${siteId}/personnel?mois=${mois}&onglet=${onglet}` : `/gestion/${siteId}/compte?mois=${mois}&poste=${g}`;
+
 /** Rubriques de frais (masquées comprises) avec leur ligne du compte. */
 export async function rubriquesFrais() {
   const l = await db.categorieGestion.findMany({ where: { type: "FRAIS" }, orderBy: { ordre: "asc" } });
   const groupes = new Map(l.map((c) => [c.libelle, groupeValide(c.groupe)]));
-  return { rubriques: l.filter((c) => c.actif).map((c) => ({ libelle: c.libelle, groupe: groupeValide(c.groupe) })), groupeDe: (rubrique: string): GroupeFrais => groupes.get(rubrique) ?? "GENERAUX" };
+  return { rubriques: l.filter((c) => c.actif).map((c) => ({ libelle: c.libelle, groupe: groupeValide(c.groupe) })), groupeDe: (rubrique: string): GroupeFrais => groupes.get(rubrique) ?? (rubrique === RUBRIQUE_INTERIM ? "PERSONNEL" : "GENERAUX") };
 }
 
 async function mouvements(site: SiteGestion, mois: string, groupeDe: (r: string) => GroupeFrais): Promise<Mouvements> {
@@ -31,7 +46,10 @@ async function mouvements(site: SiteGestion, mois: string, groupeDe: (r: string)
   const controlees = depenses.filter((d) => d.envoi?.statut === "CONTROLE");
   const achatsControles = controlees.filter((d) => d.nature === "DENREES");
   const p = a.paies[0];
-  const fixe = p.lignes.reduce((t, l) => t + (l.cout - l.variable * (l.brut ? l.cout / l.brut : 1)), 0);
+  // Le total du journal de paie, une fois saisi, vaut pour l'estimation et pour le Compte
+  const salaires = p.brut + p.charges - p.primes - p.autresVariables, reel = p.reelle !== null;
+
+  const controle = (rubrique: string) => { const l = controlees.filter((d) => d.nature === "FRAIS" && d.categorie === rubrique); return l.length ? -l.reduce((t, d) => t + d.montantHT, 0) : null; };
 
   const ventes: LigneCompte[] = [];
   if (a.ventesRepasHT) ventes.push({ libelle: "Ventes saisies", fdm: a.ventesRepasHT, compte: null });
@@ -45,9 +63,11 @@ async function mouvements(site: SiteGestion, mois: string, groupeDe: (r: string)
       { libelle: "Variation de stock", fdm: a.achatsHT - a.denrees, compte: null },
     ],
     PERSONNEL: [
-      { libelle: "Salaires chargés", fdm: -fixe, compte: null },
-      { libelle: "Primes et éléments variables", fdm: -(p.brut + p.charges - fixe), compte: null },
-      { libelle: "Intérim", fdm: -p.interim, compte: null },
+      { libelle: "Salaires chargés", fdm: -salaires, compte: reel ? -salaires : null },
+      { libelle: "Primes chargées", fdm: -p.primes, compte: reel ? -p.primes : null },
+      { libelle: "Heures supplémentaires et variables", fdm: -p.autresVariables, compte: reel ? -p.autresVariables : null },
+      { libelle: "Intérim", fdm: -p.interim, compte: controle(RUBRIQUE_INTERIM) },
+      ...[...p.autres].map(([libelle, montant]) => ({ libelle, fdm: -montant, compte: controle(libelle) })),
     ],
     TRANSPORTS: [], GENERAUX: [], FINANCIERS: [], GESTION: [],
   };
@@ -59,7 +79,7 @@ async function mouvements(site: SiteGestion, mois: string, groupeDe: (r: string)
   for (const g of GROUPES_FRAIS) postes[g.code] = [...rubriques].filter(([r]) => groupeDe(r) === g.code).map(([libelle, l]) => ({ libelle, ...l })).sort((x, y) => x.fdm - y.fdm);
 
   const s = a.saisies;
-  return { jours: a.jours, repas: a.repas, postes, vide: !(s.frequentation || s.achats || s.frais || s.ventes || a.facturesHT) };
+  return { jours: a.jours, repas: a.repas, postes, vide: !(s.frequentation || s.achats || s.frais || s.ventes || a.facturesHT || p.interim) };
 }
 
 /** Repas servis ou livrés, au tarif du site, dont la facture n'est pas encore émise. */

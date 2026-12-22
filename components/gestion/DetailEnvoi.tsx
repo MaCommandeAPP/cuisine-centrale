@@ -3,15 +3,17 @@ import { notFound } from "next/navigation";
 import type { UtilisateurConnecte } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { euros, bornesDecade, libelleMois, LIBELLE_ENVOI, COULEUR_ENVOI, EGALIM } from "@/lib/gestion";
+import { ecartMission, heuresMission } from "@/lib/compte-calcul";
 import { controlerEnvoi, renvoyerEnvoi } from "@/lib/actions-gestion";
 
+const heures = (n: number) => `${n.toLocaleString("fr-FR")} h`;
 export const dynamic = "force-dynamic";
 const jour = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC" });
 const heure = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" });
 
 export default async function DetailEnvoi({ u, base, id, sp }: { u: UtilisateurConnecte; base: string; id: string; sp: { erreur?: string } }) {
   const directeur = u.role === "DIRECTEUR";
-  const e = await db.envoiDecade.findFirst({ where: { id: Number(id) || 0, ...(directeur ? { site: { directeurId: u.id } } : {}) }, include: { site: true, depenses: { orderBy: [{ date: "asc" }, { id: "asc" }] } } });
+  const e = await db.envoiDecade.findFirst({ where: { id: Number(id) || 0, ...(directeur ? { site: { directeurId: u.id } } : {}) }, include: { site: true, depenses: { include: { missions: true }, orderBy: [{ date: "asc" }, { id: "asc" }] } } });
   if (!e) notFound();
   const tva = e.depenses.reduce((t, d) => t + d.montantHT * d.tauxTva / 100, 0);
   return (
@@ -27,7 +29,7 @@ export default async function DetailEnvoi({ u, base, id, sp }: { u: UtilisateurC
         <thead><tr><th>Date</th><th>Fournisseur</th><th>N° facture</th><th>Nature</th><th>Catégorie</th><th>Libellé</th><th>EGalim</th><th className="n">HT</th><th className="n">TVA</th><th className="n">TTC</th></tr></thead>
         <tbody>
           {e.depenses.map((d) => (
-            <tr key={d.id}><td>{jour.format(d.date)}</td><td>{d.fournisseur}</td><td>{d.pieceId ? <a href={`/pieces/${d.pieceId}`} target="_blank" rel="noreferrer">{d.numeroFacture ?? "Ouvrir"}</a> : d.numeroFacture}</td><td>{d.nature === "DENREES" ? "Denrées" : "Frais"}</td><td>{d.categorie}</td><td className="muted">{d.libelle}</td>
+            <tr key={d.id}><td>{jour.format(d.date)}</td><td>{d.fournisseur}</td><td>{d.pieceId ? <a href={`/pieces/${d.pieceId}`} target="_blank" rel="noreferrer">{d.numeroFacture ?? "Ouvrir"}</a> : d.numeroFacture}</td><td>{d.nature === "DENREES" ? "Denrées" : "Frais"}</td><td>{d.categorie}</td><td className="muted">{d.libelle}{d.missions.filter((m) => ecartMission(m) !== 0).map((m) => <div key={m.id} className="depasse">{m.nom} : {heures(heuresMission(m))} facturées pour {heures(m.heuresPrevues)} prévues{m.ecartAccepte ? " (accepté par le site)" : ""}</div>)}</td>
               <td>{d.egalim ? EGALIM.find((x) => x.code === d.egalim)?.libelle.split(" (")[0] : ""}</td>
               <td className="n">{euros(d.montantHT, 2)}</td><td className="n">{d.tauxTva.toLocaleString("fr-FR")} %</td><td className="n">{euros(d.montantHT * (1 + d.tauxTva / 100), 2)}</td></tr>
           ))}

@@ -278,7 +278,13 @@ async function main() {
     { siteId: scolaire.id, categorie: "Entretien et maintenance", fournisseur: "Froid Service (démo)", libelle: "Contrat de maintenance", montantHT: 145, moisDebut: "2026-09" },
     { siteId: scolaire.id, categorie: "Petit matériel et vaisselle", fournisseur: "Vaisselle Pro (démo)", libelle: "Assiettes commandées le 10", montantHT: 320, moisDebut: "2026-12", moisFin: "2026-12" },
   ] });
-  await db.variablePaie.create({ data: { siteId: scolaire.id, mois: "2026-12", libelle: "Agence Renfort (démo)", montantBrut: 640, interim: true } });
+  // Intérim de décembre : une mission facturée avec une heure de trop, une autre en attente de facture
+  await db.depense.create({ data: { siteId: scolaire.id, nature: "FRAIS", date: versDate("2026-12-14"), fournisseur: "Agence Renfort (démo)", numeroFacture: "AR-1207", categorie: "Intérim", montantHT: 440.3, tauxTva: 20,
+    missions: { create: { siteId: scolaire.id, mois: "2026-12", nom: "Karim D.", poste: "Plongeur", agence: "Agence Renfort (démo)", motif: "Congés", debut: versDate("2026-12-07"), fin: versDate("2026-12-11"), heuresPrevues: 17.5, heuresFacturees: 18.5, tauxHT: 23.8 } } } });
+  await db.missionInterim.create({ data: { siteId: scolaire.id, mois: "2026-12", nom: "Léa P.", poste: "Agente de restauration", agence: "Agence Renfort (démo)", motif: "Surcroît d'activité", debut: versDate("2026-12-14"), fin: versDate("2026-12-18"), heuresPrevues: 35, tauxHT: 24.1 } });
+  const salariesDemo = await db.salarie.findMany({ where: { siteId: scolaire.id }, orderBy: { id: "asc" } });
+  for (const [i, s] of salariesDemo.entries()) await db.heuresSalarie.create({ data: { siteId: scolaire.id, salarieId: s.id, mois: "2026-11", heures: Math.round((s.etp * 151.67 - (i === 1 ? 7 : 0)) * 100) / 100 } });
+  await db.variablePaie.create({ data: { siteId: scolaire.id, salarieId: salariesDemo[1].id, mois: "2026-12", nature: "PRIME", libelle: "Prime de fin d'année", montantBrut: 300 } });
   await db.compteReference.createMany({ data: ([["JOURS", 11], ["REPAS", 4150], ["VENTES", 18200], ["DENREES", 6350], ["PERSONNEL", 12600], ["TRANSPORTS", 410], ["GENERAUX", 3380], ["FINANCIERS", 0], ["GESTION", 880]] as const).map(([poste, montant]) => ({ siteId: scolaire.id, mois: "2025-12", poste, montant })) });
 
   // Facturation : le restaurant scolaire facture chaque mois les repas à la mairie d'après les effectifs (tarifs par service et convive)

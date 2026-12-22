@@ -699,6 +699,9 @@ model SiteGestion {
   pieces                PieceJointe[]
   provisions            Provision[]
   comptesReference      CompteReference[]
+  missionsInterim       MissionInterim[]
+  heuresSalaries        HeuresSalarie[]
+  paiesReelles          PaieReelle[]
 }
 
 // Profil de taux de charges (non-cadre, cadre, contrat aidé...) détaillé par cotisation
@@ -733,7 +736,7 @@ model CategorieGestion {
   id      Int     @id @default(autoincrement())
   type    String
   libelle String
-  groupe  String? // FRAIS : ligne du compte du mois (TRANSPORTS, GENERAUX, FINANCIERS, GESTION) ; vide = GENERAUX
+  groupe  String? // FRAIS : ligne du compte du mois (PERSONNEL, TRANSPORTS, GENERAUX, FINANCIERS, GESTION) ; vide = GENERAUX
   ordre   Int     @default(0)
   actif   Boolean @default(true)
 
@@ -741,19 +744,20 @@ model CategorieGestion {
 }
 
 model Salarie {
-  id          Int            @id @default(autoincrement())
+  id          Int             @id @default(autoincrement())
   siteId      Int
-  site        SiteGestion    @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  site        SiteGestion     @relation(fields: [siteId], references: [id], onDelete: Cascade)
   nom         String
   poste       String
-  contrat     String         @default("CDI")
+  contrat     String          @default("CDI")
   profilId    Int
-  profil      ProfilCharges  @relation(fields: [profilId], references: [id])
-  etp         Float          @default(1) // équivalent temps plein (0,5 = mi-temps)
+  profil      ProfilCharges   @relation(fields: [profilId], references: [id])
+  etp         Float           @default(1) // équivalent temps plein (0,5 = mi-temps)
   salaireBrut Float // salaire brut mensuel réel (€)
-  entreeLe    DateTime       @db.Date
-  sortieLe    DateTime?      @db.Date
+  entreeLe    DateTime        @db.Date
+  sortieLe    DateTime?       @db.Date
   variables   VariablePaie[]
+  heures      HeuresSalarie[]
 }
 
 // Éléments variables de paie d'un mois : heures supplémentaires, primes, remplacements...
@@ -766,7 +770,56 @@ model VariablePaie {
   mois        String // AAAA-MM
   libelle     String
   montantBrut Float
-  interim     Boolean     @default(false) // facture d'agence d'intérim : montant HT repris tel quel, sans charges patronales
+  nature      String      @default("AUTRE") // PRIME, HEURES (supplémentaires) ou AUTRE
+  interim     Boolean     @default(false) // ancienne saisie d'une facture d'agence d'intérim : montant HT repris tel quel, sans charges patronales
+}
+
+// Heures réellement faites par un salarié dans le mois (sans effet sur le salaire)
+model HeuresSalarie {
+  id        Int         @id @default(autoincrement())
+  siteId    Int
+  site      SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  salarieId Int
+  salarie   Salarie     @relation(fields: [salarieId], references: [id], onDelete: Cascade)
+  mois      String // AAAA-MM
+  heures    Float
+
+  @@unique([salarieId, mois])
+  @@index([siteId, mois])
+}
+
+// Total du journal de paie d'un mois : il remplace le calcul de l'application (hors intérim)
+model PaieReelle {
+  id      Int         @id @default(autoincrement())
+  siteId  Int
+  site    SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  mois    String // AAAA-MM
+  brut    Float
+  charges Float // charges patronales
+
+  @@unique([siteId, mois])
+}
+
+// Mission d'intérim, toujours dans un seul mois : elle compte pour heures prévues × taux jusqu'à la facture de l'agence
+model MissionInterim {
+  id              Int         @id @default(autoincrement())
+  siteId          Int
+  site            SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  mois            String // AAAA-MM
+  nom             String
+  poste           String?
+  agence          String
+  motif           String?
+  debut           DateTime    @db.Date
+  fin             DateTime    @db.Date
+  heuresPrevues   Float
+  tauxHT          Float // taux horaire facturé par l'agence
+  heuresFacturees Float? // connues avec la facture
+  ecartAccepte    Boolean     @default(false)
+  depenseId       Int? // si la facture est supprimée, la mission redevient une provision
+  depense         Depense?    @relation(fields: [depenseId], references: [id], onDelete: SetNull)
+
+  @@index([siteId, mois])
 }
 
 model Frequentation {
@@ -801,6 +854,7 @@ model Depense {
   pieceId       Int? // facture jointe (PDF ou photo), commune à toutes les rubriques de la facture
   piece         PieceJointe?     @relation(fields: [pieceId], references: [id], onDelete: SetNull)
   soldes        SoldeProvision[] // provisions que cette facture remplace
+  missions      MissionInterim[] // missions d'intérim que cette facture règle
   envoiId       Int? // envoi au siège (par décade) qui contient cette facture
   envoi         EnvoiDecade?     @relation(fields: [envoiId], references: [id], onDelete: SetNull)
   creeLe        DateTime         @default(now())

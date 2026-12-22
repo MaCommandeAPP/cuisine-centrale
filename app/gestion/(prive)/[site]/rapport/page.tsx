@@ -14,7 +14,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (debut > fin) debut = fin;
   const [a, prm] = await Promise.all([analyseSite(site.id, debut, fin), lireParametres()]);
   const lignes = [
-    ["Denrées consommées", a.denrees], ["Salaires bruts", a.masseBrute], ["Charges patronales", a.chargesPatronales], ...(a.interim ? [["Intérim", a.interim] as const] : []), ["Frais (provisions comprises)", a.fraisHT],
+    ["Denrées consommées", a.denrees], ["Salaires bruts", a.masseBrute], ["Charges patronales", a.chargesPatronales], ...(a.interim ? [["Intérim", a.interim] as const] : []), ...(a.autresPersonnel ? [["Médecine du travail, formation, primes à verser", a.autresPersonnel] as const] : []), ["Frais (provisions comprises)", a.fraisHT],
   ] as const;
   return (
     <div className="rapport">

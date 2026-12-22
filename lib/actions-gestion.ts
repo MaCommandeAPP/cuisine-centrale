@@ -9,7 +9,7 @@ import { db } from "./db";
 import { exigerRole, hacherMotDePasse, verifierMotDePasse, ouvrirSession, motDePasseValide, sitesAttribues } from "./auth";
 import { cookies } from "next/headers";
 import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, livraisonsAFacturer, commandesAFacturer, repasDeCommande, SERVICE_DU_REPAS, libelleMois, moisSuivant, envoiBloquant, bornesDecade, decadeTerminee, decadeDuJour, produitsAInventorier } from "./gestion";
-import { rubriquesFrais } from "./compte";
+import { pageDuGroupe, rubriquesFrais } from "./compte";
 import { groupeValide } from "./compte-calcul";
 import { versDate } from "./dates";
 import { geocoder } from "./geo";
@@ -320,7 +320,7 @@ export async function supprimerDepense(f: FormData) {
   }
   revalidatePath(`/gestion/${siteId}`, "layout");
   const mois = d ? d.mois ?? d.date.toISOString().slice(0, 7) : "";
-  if (d?.nature === "FRAIS") redirect(`/gestion/${siteId}/compte?mois=${mois}&poste=${(await rubriquesFrais()).groupeDe(d.categorie)}`);
+  if (d?.nature === "FRAIS") redirect(pageDuGroupe(siteId, (await rubriquesFrais()).groupeDe(d.categorie), mois));
   redirect(`/gestion/${siteId}/achats?mois=${mois}`);
 }
 
@@ -355,7 +355,7 @@ export async function enregistrerSalarie(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
   await exigerSiteGestion(siteId);
   const id = ent(f, "id");
-  const retour = `/gestion/${siteId}/personnel`;
+  const retour = `/gestion/${siteId}/personnel?mois=${moisValide(txt(f, "mois"))}`;
   const entree = txt(f, "entreeLe"), sortie = txt(f, "sortieLe");
   const data = {
     nom: txt(f, "nom"), poste: txt(f, "poste") || "Agent de restauration", contrat: txt(f, "contrat") || "CDI", profilId: ent(f, "profilId") ?? 0,
@@ -370,7 +370,7 @@ export async function enregistrerSalarie(f: FormData) {
     if (s) await db.salarie.update({ where: { id }, data });
   } else await db.salarie.create({ data: { ...data, siteId } });
   revalidatePath(`/gestion/${siteId}`, "layout");
-  redirect(`${retour}?ok=1`);
+  redirect(`${retour}&ok=1`);
 }
 
 export async function supprimerSalarie(f: FormData) {
@@ -378,7 +378,7 @@ export async function supprimerSalarie(f: FormData) {
   await exigerSiteGestion(siteId);
   await db.salarie.deleteMany({ where: { id: ent(f, "id") ?? 0, siteId } });
   revalidatePath(`/gestion/${siteId}`, "layout");
-  redirect(`/gestion/${siteId}/personnel?ok=1`);
+  redirect(`/gestion/${siteId}/personnel?mois=${moisValide(txt(f, "mois"))}&ok=1`);
 }
 
 export async function ajouterVariablePaie(f: FormData) {
@@ -386,15 +386,13 @@ export async function ajouterVariablePaie(f: FormData) {
   await exigerSiteGestion(siteId);
   const mois = moisValide(txt(f, "mois"));
   const montant = decf(f, "montantBrut");
-  // « INTERIM » : facture d'agence, reprise telle quelle dans la masse salariale
-  const interim = txt(f, "salarieId") === "INTERIM";
-  const salarieId = interim ? null : ent(f, "salarieId");
-  const retour = `/gestion/${siteId}/personnel?mois=${mois}`;
+  const salarieId = ent(f, "salarieId"), nature = ["PRIME", "HEURES"].includes(txt(f, "nature")) ? txt(f, "nature") : "AUTRE";
+  const retour = `/gestion/${siteId}/personnel?mois=${mois}&onglet=variables`;
   if (montant === null || !txt(f, "libelle")) err(retour, "Libellé et montant obligatoires.");
   if (salarieId && !(await db.salarie.findFirst({ where: { id: salarieId, siteId } }))) err(retour, "Salarié introuvable.");
-  await db.variablePaie.create({ data: { siteId, salarieId, mois, libelle: txt(f, "libelle"), montantBrut: montant!, interim } });
+  await db.variablePaie.create({ data: { siteId, salarieId, mois, libelle: txt(f, "libelle"), montantBrut: montant!, nature } });
   revalidatePath(`/gestion/${siteId}`, "layout");
-  redirect(`${retour}&ok=1#variables`);
+  redirect(`${retour}&ok=1`);
 }
 
 export async function supprimerVariablePaie(f: FormData) {
@@ -403,7 +401,7 @@ export async function supprimerVariablePaie(f: FormData) {
   const v = await db.variablePaie.findFirst({ where: { id: ent(f, "id") ?? 0, siteId } });
   if (v) await db.variablePaie.delete({ where: { id: v.id } });
   revalidatePath(`/gestion/${siteId}`, "layout");
-  redirect(`/gestion/${siteId}/personnel?mois=${v?.mois ?? ""}#variables`);
+  redirect(`/gestion/${siteId}/personnel?mois=${v?.mois ?? ""}&onglet=${v?.interim ? "interim" : "variables"}`);
 }
 
 export async function enregistrerInventaire(f: FormData) {

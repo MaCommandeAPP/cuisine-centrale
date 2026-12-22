@@ -1,7 +1,7 @@
 // Compte du mois : provisions, colonnes N-1 / FDM / Compte, import N-1, type des pièces jointes, intérim sans charges.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { construireCompte, lireReference, provisionActive, provisionCouvre, typePiece, type Mouvements } from "../lib/compte-calcul";
+import { construireCompte, decouperMission, ecartATraiter, ecartMission, lireReference, montantMission, provisionActive, provisionCouvre, typePiece, type Mouvements } from "../lib/compte-calcul";
 import { paieDuMois } from "../lib/gestion";
 
 test("provision : ce mois seulement, chaque mois, avec un dernier mois, soldée", () => {
@@ -61,7 +61,7 @@ test("pièce jointe : reconnue par son contenu", () => {
 });
 
 test("intérim : compté au montant de l'agence, sans charges patronales", () => {
-  const salarie = { id: 1, salaireBrut: 2000, etp: 1, entreeLe: new Date("2025-01-01"), sortieLe: null, profil: { lignes: [{ tauxPatronal: 40, actif: true }] } };
+  const salarie = { id: 1, contrat: "CDI", salaireBrut: 2000, etp: 1, entreeLe: new Date("2025-01-01"), sortieLe: null, profil: { lignes: [{ tauxPatronal: 40, actif: true }] } };
   const v = (interim: boolean) => [{ salarieId: null, mois: "2026-12", montantBrut: 1000, interim }];
   const calcul = (interim: boolean) => paieDuMois([salarie] as never, v(interim), "2026-12");
   const sans = paieDuMois([salarie] as never, [], "2026-12");
@@ -69,4 +69,33 @@ test("intérim : compté au montant de l'agence, sans charges patronales", () =>
   assert.equal(calcul(true).cout, sans.cout + 1000);
   assert.equal(calcul(true).brut, sans.brut);
   assert.ok(calcul(false).cout > sans.cout + 1000);
+});
+
+test("contrat « Intérim » : dans l'intérim, sans charges, hors des ETP salariés", () => {
+  const s = (id: number, contrat: string) => ({ id, contrat, salaireBrut: 2000, etp: 1, entreeLe: new Date("2025-01-01"), sortieLe: null, profil: { lignes: [{ tauxPatronal: 40 }] } });
+  const p = paieDuMois([s(1, "CDI"), s(2, "Intérim")] as never, [{ salarieId: 1, mois: "2026-12", montantBrut: 100, nature: "PRIME" }, { salarieId: null, mois: "2026-12", montantBrut: 50, nature: "HEURES" }], "2026-12");
+  assert.deepEqual([p.brut, p.interim, p.etp, p.etpInterim].map(Math.round), [2150, 2000, 1, 1]);
+  assert.equal(Math.round(p.primes), 140);
+  assert.equal(Math.round(p.autresVariables), 70);
+  assert.equal(Math.round(p.cout), 2150 * 1.4 + 2000);
+});
+
+test("mission d'intérim : découpée par mois, heures conservées", () => {
+  const d = (x: string) => new Date(`${x}T00:00:00Z`);
+  // du lundi 28/12 au vendredi 08/01 : 4 jours ouvrés en décembre, 6 en janvier
+  const parts = decouperMission(d("2026-12-28"), d("2027-01-08"), 70);
+  assert.deepEqual(parts.map((p) => [p.mois, p.debut.toISOString().slice(0, 10), p.fin.toISOString().slice(0, 10), p.heures]), [["2026-12", "2026-12-28", "2026-12-31", 28], ["2027-01", "2027-01-01", "2027-01-08", 42]]);
+  assert.deepEqual(decouperMission(d("2026-12-05"), d("2026-12-06"), 10).map((p) => p.heures), [10]); // un week-end
+  const trois = decouperMission(d("2026-10-15"), d("2026-12-15"), 100);
+  assert.equal(Math.round(trois.reduce((t, p) => t + p.heures, 0) * 100) / 100, 100);
+});
+
+test("mission d'intérim : prévu jusqu'à la facture, puis heures facturées et écart", () => {
+  const m = { heuresPrevues: 17.5, tauxHT: 23.8, heuresFacturees: 18.5, ecartAccepte: false, depenseId: 4 };
+  assert.equal(montantMission({ ...m, depenseId: null }), 416.5);
+  assert.equal(montantMission(m), 440.3);
+  assert.equal(ecartMission(m), 1);
+  assert.equal(ecartATraiter(m), true);
+  assert.equal(ecartATraiter({ ...m, ecartAccepte: true }), false);
+  assert.equal(ecartATraiter({ ...m, depenseId: null }), false);
 });

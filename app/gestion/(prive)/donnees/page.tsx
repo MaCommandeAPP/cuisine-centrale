@@ -189,9 +189,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   } else {
     const analyses = await Promise.all(sites.map(async (s) => ({ s, a: await analyseSite(s.id, debut, mois) })));
     const st: Somme = new Map();
-    for (const { s, a } of analyses) { if (a.stockDebut !== null) ajouter(st, "Stock de début", s.id, a.stockDebut); ajouter(st, "Achats de denrées", s.id, a.achatsHT); if (a.stockFin !== null) ajouter(st, `Stock fin ${libelleMois(mois).toLowerCase()}`, s.id, a.stockFin); ajouter(st, "Consommation de denrées", s.id, a.denrees); }
+    for (const { s, a } of analyses) { if (a.stockDebut !== null) ajouter(st, "Stock de début", s.id, a.stockDebut); ajouter(st, "Achats de denrées", s.id, a.achatsHT); if (a.cessionsDenrees) ajouter(st, "Cessions entre sites", s.id, a.cessionsDenrees); if (a.stockFin !== null) ajouter(st, `Stock fin ${libelleMois(mois).toLowerCase()}`, s.id, a.stockFin); ajouter(st, "Consommation de denrées", s.id, a.denrees); }
     contenu = <><h3>Stocks et consommation (HT)</h3><Croise m={st} titre="Poste" format={(n) => euros(n)} />
-      <p className="muted">Consommation = stock de début + achats − stock de fin. Ratio denrées / CA : {pct(analyses.reduce((t, x) => t + x.a.ventesHT, 0) ? (analyses.reduce((t, x) => t + x.a.denrees, 0) / analyses.reduce((t, x) => t + x.a.ventesHT, 0)) * 100 : null)}.</p></>;
+      <p className="muted">Consommation = stock de début + achats + cessions − stock de fin. Ratio denrées / CA : {pct(analyses.reduce((t, x) => t + x.a.ventesHT, 0) ? (analyses.reduce((t, x) => t + x.a.denrees, 0) / analyses.reduce((t, x) => t + x.a.ventesHT, 0)) * 100 : null)}.</p></>;
   }
 
   const menu = u.role === "ADMIN" ? <MenuAdmin u={u} /> : u.role === "DIRECTEUR" ? <MenuDirection u={u} /> : <MenuCuisine u={u} profil />;

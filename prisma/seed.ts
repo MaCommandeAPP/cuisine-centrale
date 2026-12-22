@@ -19,7 +19,7 @@ async function main() {
   }
   await db.$transaction([
     db.ligneCommandeFournisseur.deleteMany(), db.commandeFournisseur.deleteMany(), db.prixProduit.deleteMany(),
-    db.siteGestion.deleteMany(), db.profilCharges.deleteMany(), db.tauxTva.deleteMany(), db.categorieGestion.deleteMany(),
+    db.siteGestion.deleteMany(), db.dateCloture.deleteMany(), db.profilCharges.deleteMany(), db.tauxTva.deleteMany(), db.categorieGestion.deleteMany(),
     db.arretLivraison.deleteMany(), db.tourneeJour.deleteMany(), db.planProduction.deleteMany(), db.session.deleteMany(), db.utilisateur.deleteMany(), db.jetonConnexion.deleteMany(), db.accesEtablissement.deleteMany(),
     db.ligneCommande.deleteMany(), db.commande.deleteMany(), db.platMenu.deleteMany(), db.menu.deleteMany(), db.carteMenu.deleteMany(),
     db.haccpUtilisation.deleteMany(), db.haccpLot.deleteMany(), db.haccpReception.deleteMany(), db.haccpReleve.deleteMany(), db.haccpEquipement.deleteMany(),
@@ -286,6 +286,14 @@ async function main() {
   for (const [i, s] of salariesDemo.entries()) await db.heuresSalarie.create({ data: { siteId: scolaire.id, salarieId: s.id, mois: "2026-11", heures: Math.round((s.etp * 151.67 - (i === 1 ? 7 : 0)) * 100) / 100 } });
   await db.variablePaie.create({ data: { siteId: scolaire.id, salarieId: salariesDemo[1].id, mois: "2026-12", nature: "PRIME", libelle: "Prime de fin d'année", montantBrut: 300 } });
   await db.compteReference.createMany({ data: ([["JOURS", 11], ["REPAS", 4150], ["VENTES", 18200], ["DENREES", 6350], ["PERSONNEL", 12600], ["TRANSPORTS", 410], ["GENERAUX", 3380], ["FINANCIERS", 0], ["GESTION", 880]] as const).map(([poste, montant]) => ({ siteId: scolaire.id, mois: "2025-12", poste, montant })) });
+
+  // Cessions de décembre : une acceptée, une à accepter, une du siège ; et la date limite des saisies de novembre et décembre
+  await db.cession.createMany({ data: [
+    { deSiteId: scolaire.id, versSiteId: rie.id, mois: "2026-12", nature: "DENREES", categorie: "Viandes et poissons", description: "Sauté de dinde, 12 kg", montantHT: 64.8, statut: "ACCEPTEE", repondueLe: new Date(), creePar: scolaire.nom },
+    { deSiteId: rie.id, versSiteId: scolaire.id, mois: "2026-12", nature: "FRAIS", categorie: "Personnel prêté ou reçu", description: "Plongeur, 14 h", montantHT: 266, creePar: rie.nom },
+    { versSiteId: scolaire.id, mois: "2026-12", nature: "FRAIS", categorie: "Télécoms et informatique", description: "Licences logicielles", montantHT: 120, creePar: "Siège" },
+  ] });
+  await db.dateCloture.createMany({ data: [{ mois: "2026-11", date: versDate("2026-12-31") }, { mois: "2026-12", date: versDate("2027-01-08") }] });
 
   // Facturation : le restaurant scolaire facture chaque mois les repas à la mairie d'après les effectifs (tarifs par service et convive)
   await db.siteGestion.update({ where: { id: scolaire.id }, data: { clientNom: "Mairie de Saint-Didier", clientAdresse: "Place de la Mairie, 69370 Saint-Didier", clientSiret: "216 902 000 00015" } });

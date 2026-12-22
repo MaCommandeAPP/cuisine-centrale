@@ -7,6 +7,8 @@ import { compteDuMois } from "@/lib/compte";
 import { ecartATraiter, ecartMission, heuresMission, HEURES_TEMPS_PLEIN, montantMission } from "@/lib/compte-calcul";
 import { estVendu } from "@/lib/modules-vendus";
 import { aujourdhuiISO, versISO } from "@/lib/dates";
+import Verrou from "@/components/gestion/Verrou";
+import ListeCessions from "@/components/gestion/ListeCessions";
 import SelecteurMois from "@/components/gestion/SelecteurMois";
 import Kpi from "@/components/gestion/Kpi";
 import PanneauCompte from "@/components/gestion/PanneauCompte";
@@ -40,7 +42,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const presents = salaries.filter((s) => paie.lignes.some((l) => l.id === s.id));
   const ONGLETS = [
     { cle: "salaries", titre: "Salariés", nombre: presents.length }, { cle: "interim", titre: "Intérimaires", nombre: missions.length },
-    { cle: "variables", titre: "Primes", nombre: elements.length }, { cle: "factures", titre: "Factures" }, { cle: "etp", titre: "ETP" },
+    { cle: "variables", titre: "Primes", nombre: elements.length }, { cle: "factures", titre: "Factures" }, { cle: "cessions", titre: "Cessions" }, { cle: "etp", titre: "ETP" },
   ];
   const onglet = ONGLETS.find((o) => o.cle === sp.onglet)?.cle ?? "salaries";
   const Caches = ({ id }: { id?: number }) => <><input type="hidden" name="siteId" value={site.id} /><input type="hidden" name="mois" value={mois} />{id !== undefined && <input type="hidden" name="id" value={id} />}</>;
@@ -62,6 +64,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {onglet === "interim" && <Interim />}
       {onglet === "variables" && <Variables />}
       {onglet === "factures" && <DetailFrais siteId={site.id} mois={mois} groupe="PERSONNEL" modifiable />}
+      {onglet === "cessions" && <><ListeCessions siteId={site.id} mois={mois} poste="PERSONNEL" ouvert={(m) => m === "personnel"} /><p><Link className="bouton second" href={`${b}/cessions?mois=${mois}&poste=PERSONNEL`}>Envoyer une cession</Link></p></>}
       {onglet === "etp" && <Etp />}
     </>
   );
@@ -77,8 +80,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {sp.ok && OK[sp.ok] && <div className="ok">{OK[sp.ok]}</div>}
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
       {compte ? (
-        <div className="cm-colonnes"><PanneauCompte c={compte} mois={mois} poste="PERSONNEL" base={`${b}/compte`} /><section className="cm-detail">{contenu}</section></div>
-      ) : <><SelecteurMois mois={mois} base={`${b}/personnel`} /><section className="cm-detail">{contenu}</section></>}
+        <div className="cm-colonnes"><PanneauCompte c={compte} mois={mois} poste="PERSONNEL" base={`${b}/compte`} /><section className="cm-detail"><Verrou siteId={site.id} mois={mois}>{contenu}</Verrou></section></div>
+      ) : <><SelecteurMois mois={mois} base={`${b}/personnel`} /><section className="cm-detail"><Verrou siteId={site.id} mois={mois}>{contenu}</Verrou></section></>}
     </div>
   );
 

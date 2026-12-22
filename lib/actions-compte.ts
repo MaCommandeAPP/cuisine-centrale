@@ -8,6 +8,7 @@ import { versDate } from "./dates";
 import { envoiBloquant, exigerSiteGestion, libelleMois, moisSuivant, moisValide, decadeDuJour } from "./gestion";
 import { exigerCompte, moduleDuGroupe, pageDuGroupe, rubriquesFrais } from "./compte";
 import { lireReference, provisionActive, provisionCouvre, POSTES_REFERENCE, RUBRIQUE_INTERIM, typePiece } from "./compte-calcul";
+import { moisVerrouille } from "./cloture";
 import { lireTableau } from "./import-mercuriale";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -35,6 +36,9 @@ export async function enregistrerFactureFrais(_: ResultatFacture, f: FormData): 
     const d = decadeDuJour(Number(date.slice(8, 10)));
     return { erreur: `Les factures de la ${d}${d === 1 ? "re" : "e"} décade de ${libelleMois(date.slice(0, 7)).toLowerCase()} ont déjà été envoyées au siège : cette période est close.` };
   }
+
+  const verrou = await moisVerrouille(siteId, mois);
+  if (verrou) return { erreur: verrou };
 
   const { rubriques, groupeDe } = await rubriquesFrais();
   const [cats, hts, taux] = [f.getAll("categorie"), f.getAll("montantHT"), f.getAll("tauxTva")].map((l) => l.map((x) => String(x).trim()));
@@ -102,6 +106,9 @@ export async function enregistrerProvision(f: FormData) {
   const repetee = txt(f, "repetition") === "MOIS", finSaisie = txt(f, "moisFin");
   if (repetee && finSaisie && (!moisOk(finSaisie) || finSaisie < mois)) err(retour, "Le dernier mois doit être égal ou postérieur au mois affiché.");
   const data = { categorie, fournisseur: opt(f, "fournisseur"), libelle: opt(f, "libelle"), montantHT: arrondi(montant!), moisFin: repetee ? finSaisie || null : mois };
+  // Tous les mois touchés par l'ancienne ou la nouvelle durée doivent être ouverts
+  const fins = [data.moisFin, ...(ancienne ? [ancienne.moisFin] : [])], verrou = await moisVerrouille(siteId, mois, fins.includes(null) ? null : (fins as string[]).sort().at(-1)!);
+  if (verrou) err(retour, verrou);
   await db.$transaction(async (tx) => {
     if (!ancienne) await tx.provision.create({ data: { siteId, moisDebut: mois, ...data } });
     else if (ancienne.moisDebut === mois) await tx.provision.update({ where: { id: ancienne.id }, data });
@@ -115,7 +122,7 @@ export async function enregistrerProvision(f: FormData) {
   redirect(`${pageDuGroupe(siteId, groupeDe(categorie), mois)}&ok=provision`);
 }
 
-async function provisionDuMois(f: FormData) {
+async function provisionDuMois(f: FormData, suite = false) {
   const siteId = ent(f, "siteId") ?? 0;
   await exigerSiteGestion(siteId);
   const mois = moisValide(txt(f, "mois"));
@@ -125,7 +132,9 @@ async function provisionDuMois(f: FormData) {
   const { groupeDe } = await rubriquesFrais();
   const groupe = groupeDe(p!.categorie);
   await exigerSiteGestion(siteId, moduleDuGroupe(groupe));
-  return { siteId, mois, p: p!, retour: pageDuGroupe(siteId, groupe, mois) };
+  const retour = pageDuGroupe(siteId, groupe, mois), verrou = await moisVerrouille(siteId, mois, suite ? p!.moisFin : mois);
+  if (verrou) err(retour, verrou);
+  return { siteId, mois, p: p!, retour };
 }
 
 /** Solder sans facture : la charge n'aura pas lieu ce mois-ci. */
@@ -145,7 +154,7 @@ export async function reprendreProvision(f: FormData) {
 
 /** Retire la provision à partir du mois affiché ; les mois d'avant ne changent pas. */
 export async function arreterProvision(f: FormData) {
-  const { siteId, mois, p, retour } = await provisionDuMois(f);
+  const { siteId, mois, p, retour } = await provisionDuMois(f, true);
   if (p.moisDebut >= mois) await db.provision.delete({ where: { id: p.id } });
   else await db.$transaction([
     db.soldeProvision.deleteMany({ where: { provisionId: p.id, mois: { gte: mois } } }),

@@ -151,6 +151,8 @@ export async function espaceAdministration(u: UtilisateurConnecte): Promise<Espa
         pages: [
           p("/admin/gestion", "cle", "Codes et modules"),
           p("/admin/gestion/envois", "fournisseurs", "Factures des sites"),
+          p("/admin/gestion/cloture", "cle", "Clôture des mois"),
+          p("/admin/gestion/cessions", "livraison", "Cessions et frais du siège"),
           p("/admin/gestion/parametres", "pourcentage", "Taux de charges et TVA"),
         ],
       },
@@ -182,18 +184,19 @@ export async function espaceAdministration(u: UtilisateurConnecte): Promise<Espa
 }
 
 export async function espaceDirection(u: UtilisateurConnecte): Promise<EspaceApps> {
-  const [moi, sites, aViser, logo] = await Promise.all([
+  const [moi, sites, aViser, aValider, logo] = await Promise.all([
     db.utilisateur.findUnique({ where: { id: u.id }, select: { secteur: true } }),
     db.siteGestion.findMany({ where: { OR: [{ directeurId: u.id }, { equipe: { some: { id: u.id } } }] }, orderBy: [{ actif: "desc" }, { code: "asc" }], select: { id: true, code: true, nom: true, actif: true } }),
     db.envoiDecade.count({ where: { statut: "ENVOYE", site: { directeurId: u.id } } }),
+    db.clotureMois.count({ where: { statut: "SOUMIS", site: { directeurId: u.id } } }),
     adresseLogo(),
   ]);
   return {
     contexte: `${u.nom} · Direction`, accueil: "/direction", nom: "Direction", sousTitre: `${u.nom} · ${moi?.secteur ?? "Mon secteur"}`, sigle: null, logo, estProfil: true, compte: "/direction/compte",
     apps: [
       {
-        cle: "codes", titre: "Codes de gestion", icone: "cle", detail: "Codes, modules, factures des sites", badge: aViser ? `${aViser} à viser` : undefined, principale: true,
-        pages: [p("/direction/codes", "cle", "Codes et modules"), p("/direction/envois", "fournisseurs", `Factures des sites${aViser ? ` (${aViser})` : ""}`)],
+        cle: "codes", titre: "Codes de gestion", icone: "cle", detail: "Codes, modules, factures des sites", badge: aViser + aValider ? `${aViser + aValider} à traiter` : undefined, principale: true,
+        pages: [p("/direction/codes", "cle", "Codes et modules"), p("/direction/envois", "fournisseurs", `Factures des sites${aViser ? ` (${aViser})` : ""}`), p("/direction/cloture", "cle", `Clôture des mois${aValider ? ` (${aValider})` : ""}`)],
       },
       { ...mesGestions(sites.map((s) => ({ ...s, nom: `${s.nom}${s.actif ? "" : " (suspendu)"}` })), false), principale: true },
       ...appsCuisine(u, true),
@@ -236,13 +239,15 @@ export async function espaceGestion(u: UtilisateurConnecte, site: SiteGestion): 
   const voitHaccp = m("haccp") && (directeur ? site.accesCuisineCentrale && u.droits.includes("haccp") : !equipe || u.droits.includes("haccp") || (!site.accesCuisineCentrale && u.droits.includes("haccp_site")));
   // Une cuisine centrale a son propre HACCP, comme un site
   const espaceHaccp = String(site.id);
-  const [nbMenus, nc, logo] = await Promise.all([
+  const [nbMenus, nc, aAccepter, logo] = await Promise.all([
     db.carteMenu.count({ where: { siteId: site.id } }),
     voitHaccp ? db.haccpNonConformite.count({ where: { espace: espaceHaccp, statut: "OUVERTE" } }) : 0,
+    db.cession.count({ where: { versSiteId: site.id, statut: "PROPOSEE" } }),
     adresseLogo(),
   ]);
   // Le personnel est une ligne du compte du mois ; sans le compte, il reste dans les saisies
   const compteOuvert = m("frais") || m("pilotage"), personnel = p(`${b}/personnel`, "utilisateurs", "Personnel et intérim");
+  const cessions = p(`${b}/cessions`, "livraison", `Cessions entre sites${aAccepter ? ` (${aAccepter})` : ""}`), cessionsOuvertes = ["achats", "personnel", "frais"].some(m);
   const saisies: [string, PageApp][] = [
     ["effectifs", p(`${b}/effectifs`, "convives", "Effectifs")],
     ["achats", p(`${b}/achats`, "panier", "Achats (factures)")],
@@ -251,6 +256,7 @@ export async function espaceGestion(u: UtilisateurConnecte, site: SiteGestion): 
     ["ventes", p(`${b}/ventes`, "commandes", "Ventes")],
     ["factures", p(`${b}/factures`, "recettes", "Factures et MAD")],
   ];
+  if (!compteOuvert) saisies.push([m("achats") ? "achats" : "personnel", cessions]);
   const NOMS: Record<string, string> = { effectifs: "effectifs", achats: "achats", personnel: "paie", ventes: "ventes", factures: "factures" };
   const ouvertes = Object.keys(NOMS).filter((x) => m(x) && saisies.some(([cle]) => cle === x));
   const reglages = p(`${b}/reglages`, "parametres", "Réglages du site");
@@ -259,8 +265,8 @@ export async function espaceGestion(u: UtilisateurConnecte, site: SiteGestion): 
     estProfil: u.role === "GESTION", compte: equipe ? "/compte" : undefined,
     apps: [
       ...(compteOuvert ? [{
-        cle: "compte-mois", titre: "Compte du mois", icone: "analyse", principale: true, detail: m("frais") ? "Résultat, factures hors denrées, provisions" : "Résultat du mois, comparé à N-1",
-        pages: [p(`${b}/compte`, "analyse", "Compte du mois"), ...(m("personnel") ? [personnel] : []), p(`${b}/compte/n-1`, "historique", "Chiffres N-1")],
+        cle: "compte-mois", titre: "Compte du mois", icone: "analyse", principale: true, badge: aAccepter && cessionsOuvertes ? `${aAccepter} à accepter` : undefined, detail: m("frais") ? "Résultat, factures hors denrées, provisions" : "Résultat du mois, comparé à N-1",
+        pages: [p(`${b}/compte`, "analyse", "Compte du mois"), ...(m("personnel") ? [personnel] : []), ...(cessionsOuvertes ? [cessions] : []), p(`${b}/compte/n-1`, "historique", "Chiffres N-1")],
       }] : []),
       m("pilotage")
         ? { cle: "pilotage", titre: "Pilotage", icone: "budget", detail: "Budget, rapport EGalim, réglages", pages: [p(`${b}/budget`, "budget", "Budget"), p(`${b}/rapport`, "recettes", "Rapport et EGalim"), reglages] }

@@ -4,6 +4,7 @@ import { exigerSiteGestion, referentielsGestion, moisValide, debutMois, moisSuiv
 import { ajouterDepense, envoyerDecade } from "@/lib/actions-gestion";
 import { aujourdhuiISO } from "@/lib/dates";
 import SelecteurMois from "@/components/gestion/SelecteurMois";
+import Verrou from "@/components/gestion/Verrou";
 import ListeDepenses from "@/components/gestion/ListeDepenses";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +34,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <h2>Achats · factures fournisseurs</h2>
       <p className="sous">Saisissez chaque facture fournisseur de denrées (en HT, ou en TTC : le HT est calculé). À la fin de chaque décade, envoyez les factures au siège. La qualité EGalim alimente le bilan annuel à télédéclarer sur « ma cantine ». Les stocks et l&apos;inventaire sont dans <Link href={`/gestion/${site.id}/stocks?mois=${mois}`}>Stocks et inventaire</Link>.</p>
       <SelecteurMois mois={mois} base={`/gestion/${site.id}/achats`} />
+      <Verrou siteId={site.id} mois={mois} compte={site.modules.includes("frais") || site.modules.includes("pilotage")}>
       {sp.ok && <div className="ok">Enregistré.</div>}
       {sp.envoye && <div className="ok">Factures de la {sp.envoye === "1" ? "1re" : `${sp.envoye}e`} décade envoyées au siège. Elles ne sont plus modifiables, sauf si le siège vous les renvoie pour correction.</div>}
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
@@ -86,6 +88,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
 
       <ListeDepenses siteId={site.id} lignes={achats} denrees />
+      </Verrou>
     </>
   );
 }

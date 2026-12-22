@@ -702,6 +702,9 @@ model SiteGestion {
   missionsInterim       MissionInterim[]
   heuresSalaries        HeuresSalarie[]
   paiesReelles          PaieReelle[]
+  cessionsEnvoyees      Cession[]             @relation("CessionsEnvoyees")
+  cessionsRecues        Cession[]             @relation("CessionsRecues")
+  clotures              ClotureMois[]
 }
 
 // Profil de taux de charges (non-cadre, cadre, contrat aidé...) détaillé par cotisation
@@ -820,6 +823,54 @@ model MissionInterim {
   depense         Depense?    @relation(fields: [depenseId], references: [id], onDelete: SetNull)
 
   @@index([siteId, mois])
+}
+
+// Charge transmise d'un site (ou du siège) à un autre : elle ne compte, pour les deux, qu'une fois acceptée
+model Cession {
+  id          Int          @id @default(autoincrement())
+  deSiteId    Int? // vide : le siège
+  deSite      SiteGestion? @relation("CessionsEnvoyees", fields: [deSiteId], references: [id], onDelete: Cascade)
+  versSiteId  Int
+  versSite    SiteGestion  @relation("CessionsRecues", fields: [versSiteId], references: [id], onDelete: Cascade)
+  mois        String // AAAA-MM
+  nature      String // DENREES (catégorie : famille) ou FRAIS (catégorie : rubrique)
+  categorie   String
+  description String
+  montantHT   Float
+  statut      String       @default("PROPOSEE") // PROPOSEE, ACCEPTEE, REFUSEE
+  motif       String? // raison du refus
+  creePar     String?
+  creeLe      DateTime     @default(now())
+  repondueLe  DateTime?
+
+  @@index([versSiteId, mois])
+  @@index([deSiteId, mois])
+}
+
+// Clôture du mois d'un site : terminé par le site, validé par le directeur du secteur, verrouillé par le siège
+model ClotureMois {
+  id          Int         @id @default(autoincrement())
+  siteId      Int
+  site        SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  mois        String // AAAA-MM
+  statut      String      @default("SOUMIS") // SOUMIS, VALIDE, CLOTURE, A_CORRIGER (renvoyé ou rouvert : le site peut de nouveau saisir)
+  soumisLe    DateTime    @default(now())
+  soumisPar   String?
+  valideLe    DateTime?
+  validePar   String?
+  clotureLe   DateTime?
+  cloturePar  String?
+  commentaire String?
+  paie        Json? // paie calculée, figée dès que le site a terminé
+  compte      Json? // lignes du compte, figées à la clôture
+
+  @@unique([siteId, mois])
+}
+
+// Date limite des saisies d'un mois, fixée par l'administrateur pour tous les sites
+model DateCloture {
+  mois String   @id // AAAA-MM
+  date DateTime @db.Date
 }
 
 model Frequentation {

@@ -1259,3 +1259,12 @@ main > .cm, main > .cm-facture { max-width:1500px; }
 .cm-mission > label:first-child { display:flex; gap:10px; cursor:pointer; } .cm-mission small { display:block; color:var(--texte-2); } .cm-mission small.depasse, .cm-detail small.depasse { color:var(--orange); }
 .cm-heures { display:flex; align-items:center; gap:8px; font-size:13px; } .cm-heures input { width:80px; text-align:right; }
 .cm-interim .cm-actions { justify-content:flex-start; margin-top:4px; } .cm-interim .cm-actions button { padding-left:0; } .cm-interim td > a { display:block; margin-top:4px; font-size:13px; }
+/* Cessions, clôture du mois et denrées par famille */
+.cm-fige { display:contents; } .cm-verrou { justify-content:space-between; }
+.cm-fige button:disabled, .cm-fige input:disabled, .cm-fige select:disabled { opacity:.55; cursor:not-allowed; }
+.cm-reponse { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:flex-start; justify-content:flex-end; } .cm-reponse details { font-size:13px; } .cm-reponse summary { cursor:pointer; color:var(--primaire); padding:7px 0; }
+.cm-reponse details[open] { display:flex; flex-direction:column; gap:6px; } .cm-reponse details input { min-width:190px; margin-bottom:6px; }
+.cm-etapes { list-style:none; display:flex; gap:8px; margin:0 0 14px; padding:0; } .cm-etapes li { flex:1; border-top:3px solid var(--bord); padding-top:8px; } .cm-etapes li.fait { border-color:var(--vert); } .cm-etapes small { display:block; }
+.cm-classer { display:flex; gap:6px; } .cm-classer select { max-width:190px; padding:5px 6px; } .cm-classer button { padding:5px 10px; }
+.cm-repartir { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:6px 24px; margin:4px 0 16px; } .cm-repartir label { display:flex; justify-content:space-between; align-items:center; gap:12px; } .cm-repartir input { width:120px; text-align:right; }
+.cm-familles th { white-space:normal; vertical-align:bottom; } .cm-detail .cm-familles td, .cm-detail .cm-familles th { padding-left:7px; padding-right:7px; } .cm-familles td.n { white-space:nowrap; }

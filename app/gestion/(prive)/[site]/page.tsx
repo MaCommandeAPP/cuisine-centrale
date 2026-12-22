@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { exigerSiteGestion, analyseSite, serieMensuelle, alertes, rappelFactureRepas, decadesAEnvoyer, moisValide, euros, pct, libelleMois, OBJECTIFS_EGALIM } from "@/lib/gestion";
+import { exigerSiteGestion, analyseSite, serieMensuelle, alertes, rappelFactureRepas, decadesAEnvoyer, moisValide, moisCourant, euros, pct, libelleMois, OBJECTIFS_EGALIM } from "@/lib/gestion";
+import { db } from "@/lib/db";
+import { versISO } from "@/lib/dates";
 import SelecteurMois from "@/components/gestion/SelecteurMois";
 import Kpi from "@/components/gestion/Kpi";
 import ChoixSite from "@/components/ChoixSite";
@@ -27,6 +29,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [a, serie] = await Promise.all([analyseSite(site.id, mois, mois), serieMensuelle(site.id, mois)]);
   const al = alertes(a, site);
   const [rappel, aEnvoyer] = await Promise.all([rappelFactureRepas(site), decadesAEnvoyer(site.id)]);
+  // Mois fini, date limite fixée, et le site n'a pas encore terminé
+  const compteOuvert = site.modules.includes("frais") || site.modules.includes("pilotage");
+  const limites = compteOuvert ? await db.dateCloture.findMany({ where: { mois: { lt: moisCourant() } }, orderBy: { mois: "desc" }, take: 3 }) : [];
+  const termines = limites.length ? await db.clotureMois.findMany({ where: { siteId: site.id, mois: { in: limites.map((l) => l.mois) }, statut: { not: "A_CORRIGER" } }, select: { mois: true } }) : [];
+  const aTerminer = limites.filter((l) => l.mois >= site.creeLe.toISOString().slice(0, 7) && !termines.some((t) => t.mois === l.mois)).reverse();
   const b = `/gestion/${site.id}`;
   const postes = [
     { nom: "Denrées consommées", v: a.denrees, budget: a.budget.DENREES, lien: `${b}/achats?mois=${mois}` },
@@ -43,6 +50,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {apps}
       <SelecteurMois mois={mois} base={b} />
       {aEnvoyer.length > 0 && <div className="alerte"><strong>Factures fournisseurs à envoyer au siège</strong><ul>{aEnvoyer.map((x) => <li key={x.mois + x.decade}><Link href={`${b}/achats?mois=${x.mois}`}>{x.decade === 1 ? "1re" : `${x.decade}e`} décade de {libelleMois(x.mois).toLowerCase()}</Link>{x.aCorriger ? " : renvoyée par le siège pour correction" : ""}</li>)}</ul></div>}
+      {aTerminer.length > 0 && <div className="alerte"><strong>Mois à terminer</strong><ul>{aTerminer.map((l) => <li key={l.mois}><Link href={`${b}/compte?mois=${l.mois}`}>{libelleMois(l.mois)}</Link>, avant le {versISO(l.date).split("-").reverse().join("/")}</li>)}</ul></div>}
       {rappel && <div className="alerte"><strong>Facture des repas de {libelleMois(rappel.mois).toLowerCase()} à faire</strong> ({euros(rappel.totalHT, 2)} HT d&apos;après les effectifs). <Link href={rappel.brouillon ? `${b}/factures/${rappel.brouillon}` : `${b}/factures?mois=${rappel.mois}`}>{rappel.brouillon ? "Ouvrir le brouillon" : "Préparer la facture"}</Link></div>}
       {al.length > 0 && <div className="alerte"><strong>Points d'attention</strong><ul>{al.map((x) => <li key={x}>{x}</li>)}</ul></div>}
 

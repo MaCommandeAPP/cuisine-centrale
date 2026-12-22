@@ -37,7 +37,7 @@ export default function PanneauCompte({ c, mois, poste, base }: { c: Compte; moi
           <tr className="cm-resultat"><td>Résultat</td><td>{n(c.resultat.n1)}</td><td>{n(c.resultat.fdm)}</td><td><small>partiel</small></td></tr>
         </tbody>
       </table>
-      <p className="cm-legende"><strong>N-1</strong> même mois l&apos;an dernier (<Link href={`${base}/n-1?annee=${Number(mois.slice(0, 4)) - 1}`}>compléter</Link>) · <strong>FDM</strong> estimation de fin de mois du site · <strong>Compte</strong> factures contrôlées par le siège</p>
+      <p className="cm-legende"><strong>N-1</strong> même mois l&apos;an dernier (<Link href={`${base}/n-1?annee=${Number(mois.slice(0, 4)) - 1}`}>compléter</Link>) · <strong>FDM</strong> estimation de fin de mois du site · <strong>Compte</strong> pièces contrôlées par le siège</p>
     </aside>
   );
 }

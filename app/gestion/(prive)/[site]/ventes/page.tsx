@@ -3,6 +3,7 @@ import { exigerSiteGestion, referentielsGestion, moisValide, debutMois, moisSuiv
 import { ajouterVente, supprimerVente } from "@/lib/actions-gestion";
 import { aujourdhuiISO } from "@/lib/dates";
 import SelecteurMois from "@/components/gestion/SelecteurMois";
+import Verrou from "@/components/gestion/Verrou";
 
 export const dynamic = "force-dynamic";
 const fmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
@@ -24,6 +25,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <h2>Ventes et recettes</h2>
       <p className="sous">Repas vendus (nombre × prix unitaire TTC) ou montant global (subventions, participations). Le HT et la TVA collectée sont calculés.</p>
       <SelecteurMois mois={mois} base={`/gestion/${site.id}/ventes`} />
+      <Verrou siteId={site.id} mois={mois} compte={site.modules.includes("frais") || site.modules.includes("pilotage")}>
       {sp.ok && <div className="ok">Enregistré.</div>}
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
       <form action={ajouterVente} className="carte">
@@ -54,6 +56,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </tbody>
         {ventes.length > 0 && <tfoot><tr><td colSpan={3}>Total</td><td className="n">{ventes.reduce((t, v) => t + (v.nbRepas ?? 0), 0).toLocaleString("fr-FR")}</td><td className="n">{euros(ht, 2)}</td><td className="n">{euros(tv, 2)}</td><td className="n">{euros(ht + tv, 2)}</td><td></td></tr></tfoot>}
       </table></div>
+      </Verrou>
     </>
   );
 }

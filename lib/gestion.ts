@@ -4,7 +4,7 @@ import { db } from "./db";
 import { exigerRole, utilisateurConnecte, type UtilisateurConnecte, sitesAttribues } from "./auth";
 import { aujourdhuiISO, versDate } from "./dates";
 import { repasDeCommande, SERVICE_DU_REPAS } from "./repas";
-import { ecartATraiter, groupeValide, heuresMission, HEURES_TEMPS_PLEIN, montantMission, provisionActive, RUBRIQUE_INTERIM, type GroupeFrais } from "./compte-calcul";
+import { ecartATraiter, groupeValide, heuresMission, HEURES_TEMPS_PLEIN, montantMission, provisionActive, RUBRIQUE_INTERIM, RUBRIQUE_PERSONNEL_CEDE, montantCession, type GroupeFrais } from "./compte-calcul";
 export { repasDeCommande, SERVICE_DU_REPAS };
 
 // ---------- Référentiels par défaut ----------
@@ -167,19 +167,23 @@ export function prorata(s: { entreeLe: Date; sortieLe: Date | null }, m: string)
   return b <= a ? 0 : (b - a) / (fin.getTime() - debut.getTime());
 }
 
+/** Paie d'un salarié pour un mois, telle qu'elle est aussi figée à la clôture. */
+export type LignePaie = { id: number; nom: string; poste: string; contrat: string; etp: number; interimaire: boolean; taux: number; presence: number; variable: number; brut: number; charges: number; cout: number; etpMois: number };
+export type PaieCalculee = { lignes: LignePaie[]; brut: number; charges: number; interim: number; primes: number; autresVariables: number; cout: number; etp: number; etpInterim: number };
+
 type VariableCalc = { salarieId: number | null; mois: string; montantBrut: number; nature?: string; interim?: boolean };
 
 /** Paie calculée par l'application : salariés et éléments variables. Les factures d'agence s'ajoutent dans analyseSite. */
-export function paieDuMois(salaries: SalarieCalc[], toutes: VariableCalc[], m: string) {
+export function paieDuMois(salaries: SalarieCalc[], toutes: VariableCalc[], m: string): PaieCalculee {
   const duMois = toutes.filter((v) => v.mois === m), variables = duMois.filter((v) => !v.interim);
-  const lignes = salaries.map((s) => {
+  const lignes: LignePaie[] = salaries.map((s) => {
     const p = prorata(s, m);
     // Contrat « Intérim » : le montant de l'agence comprend déjà les charges
     const interimaire = s.contrat === CONTRAT_INTERIM, taux = interimaire ? 0 : tauxPatronal(s.profil) / 100;
     const variable = variables.filter((v) => v.salarieId === s.id).reduce((t, v) => t + v.montantBrut, 0);
     const brut = s.salaireBrut * p + variable;
     const charges = brut * taux;
-    return { ...s, interimaire, taux, presence: p, variable, brut, charges, cout: brut + charges, etpMois: s.etp * p };
+    return { id: s.id, nom: s.nom, poste: s.poste, contrat: s.contrat, etp: s.etp, interimaire, taux, presence: p, variable, brut, charges, cout: brut + charges, etpMois: s.etp * p };
   }).filter((l) => l.presence > 0 || l.variable);
   const salaires = lignes.filter((l) => !l.interimaire), interimaires = lignes.filter((l) => l.interimaire);
   const somme = <T,>(l: T[], f: (x: T) => number) => l.reduce((t, x) => t + f(x), 0);
@@ -198,7 +202,7 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
   const debut = debutMois(mDebut), fin = debutMois(moisSuivant(mFin));
   const mois = listeMois(mDebut, mFin);
   const periode = { gte: debut, lt: fin };
-  const [freq, depenses, ventes, inventaires, salaries, variables, budgets, factures, toutesProvisions, missions, paiesReelles, rubriquesPersonnel] = await Promise.all([
+  const [freq, depenses, ventes, inventaires, salaries, variables, budgets, factures, toutesProvisions, missions, paiesReelles, rubriquesPersonnel, toutesCessions, clotures] = await Promise.all([
     db.frequentation.findMany({ where: { siteId, date: periode } }),
     db.depense.findMany({ where: { siteId, ...depensesDesMois(mois) } }),
     db.vente.findMany({ where: { siteId, date: periode } }),
@@ -212,9 +216,14 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
     db.missionInterim.findMany({ where: { siteId, mois: { in: mois } }, orderBy: [{ debut: "asc" }, { id: "asc" }] }),
     db.paieReelle.findMany({ where: { siteId, mois: { in: mois } } }),
     db.categorieGestion.findMany({ where: { type: "FRAIS", groupe: "PERSONNEL" }, select: { libelle: true } }),
+    db.cession.findMany({ where: { mois: { in: mois }, statut: "ACCEPTEE", OR: [{ deSiteId: siteId }, { versSiteId: siteId }] } }),
+    // Mois terminé par le site : sa paie est figée, une augmentation ou un départ ne la change plus
+    db.clotureMois.findMany({ where: { siteId, mois: { in: mois }, statut: { not: "A_CORRIGER" } }, select: { mois: true, paie: true } }),
   ]);
+  const cessions = toutesCessions.map((c) => ({ mois: c.mois, nature: c.nature, categorie: c.categorie, montantHT: montantCession(c, siteId) }));
+  const paieFigee = (m: string) => (clotures.find((c) => c.mois === m)?.paie ?? null) as PaieCalculee | null;
   // Intérim, formation, médecine du travail… : des factures, mais dans la masse salariale
-  const dePersonnel = (x: { categorie: string }) => x.categorie === RUBRIQUE_INTERIM || rubriquesPersonnel.some((r) => r.libelle === x.categorie);
+  const dePersonnel = (x: { categorie: string }) => [RUBRIQUE_INTERIM, RUBRIQUE_PERSONNEL_CEDE].includes(x.categorie) || rubriquesPersonnel.some((r) => r.libelle === x.categorie);
   const somme = <T,>(l: T[], f: (x: T) => number) => l.reduce((t, x) => t + f(x), 0);
 
   const repas = somme(freq, (f) => f.nbRepas);
@@ -231,19 +240,19 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
   const provisions = mois.flatMap(provisionsDe).filter((p) => !dePersonnel(p));
   const missionsSansFacture = missions.filter((x) => x.depenseId === null);
   const provisionsHT = somme(mois.flatMap(provisionsDe), (p) => p.montantHT) + somme(missionsSansFacture, montantMission);
-  const fraisHT = somme(frais, (d) => d.montantHT) + somme(provisions, (p) => p.montantHT);
+  const cessionsFrais = cessions.filter((c) => c.nature === "FRAIS" && !dePersonnel(c)), cessionsDenrees = somme(cessions.filter((c) => c.nature === "DENREES"), (c) => c.montantHT);
+  const fraisHT = somme([...frais, ...provisions, ...cessionsFrais], (d) => d.montantHT);
   const fraisParCategorie = new Map<string, number>();
-  for (const p of provisions) fraisParCategorie.set(p.categorie, (fraisParCategorie.get(p.categorie) ?? 0) + p.montantHT);
-  for (const d of frais) fraisParCategorie.set(d.categorie, (fraisParCategorie.get(d.categorie) ?? 0) + d.montantHT);
+  for (const d of [...provisions, ...frais, ...cessionsFrais]) fraisParCategorie.set(d.categorie, (fraisParCategorie.get(d.categorie) ?? 0) + d.montantHT);
 
   const stockDebut = inventaires.find((i) => i.mois === moisSuivant(mDebut, -1))?.valeurHT ?? null;
   const stockFin = inventaires.find((i) => i.mois === mFin)?.valeurHT ?? null;
   const stockComplet = stockDebut !== null && stockFin !== null;
   // Sans les deux inventaires, la consommation est estimée sur les seuls achats
-  const denrees = achatsHT + (stockComplet ? stockDebut! - stockFin! : 0);
+  const denrees = achatsHT + cessionsDenrees + (stockComplet ? stockDebut! - stockFin! : 0);
 
   const paies = mois.map((m) => {
-    const p = paieDuMois(salaries, variables, m);
+    const p = paieFigee(m) ?? paieDuMois(salaries, variables, m);
     const reelle = paiesReelles.find((x) => x.mois === m) ?? null;
     const recues = facturesPersonnel.filter((d) => (d.mois ?? d.date.toISOString().slice(0, 7)) === m), attendues = provisionsDe(m).filter(dePersonnel);
     const estInterim = (x: { categorie: string }) => x.categorie === RUBRIQUE_INTERIM;
@@ -252,7 +261,7 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
     const interimProvision = somme(attendues.filter(estInterim), (x) => x.montantHT) + somme(duMois.filter((x) => x.depenseId === null), montantMission);
     // Médecine du travail, formation, primes à verser… par rubrique
     const autres = new Map<string, number>();
-    for (const x of [...recues, ...attendues]) if (!estInterim(x)) autres.set(x.categorie, (autres.get(x.categorie) ?? 0) + x.montantHT);
+    for (const x of [...recues, ...attendues, ...cessions.filter((c) => c.mois === m && c.nature === "FRAIS" && dePersonnel(c))]) if (!estInterim(x)) autres.set(x.categorie, (autres.get(x.categorie) ?? 0) + x.montantHT);
     const brut = reelle?.brut ?? p.brut, charges = reelle?.charges ?? p.charges, interim = interimFacture + interimProvision;
     return {
       ...p, mois: m, reelle, missions: duMois, brut, charges, interim, interimFacture, interimProvision, autres, cout: brut + charges + interim + somme([...autres.values()], (x) => x),
@@ -300,7 +309,7 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
 
   return {
     mois, repas, jours, moyenneJour: jours ? repas / jours : null, parCategorie, parService,
-    achatsHT, stockDebut, stockFin, stockComplet, denrees, fraisHT, fraisParCategorie, provisionsHT,
+    achatsHT, stockDebut, stockFin, stockComplet, denrees, cessionsDenrees, cessions, fraisHT, fraisParCategorie, provisionsHT,
     paies, masseBrute, chargesPatronales, interim, autresPersonnel, personnel, etp, etpInterim, missions, ecartsInterim: missions.filter((x) => x.depenseId !== null && ecartATraiter(x)), repasParEtp: etp ? repas / etp / mois.length : null,
     ventesHT, ventesRepasHT, facturesHT, madHT, repasVendus, tvaCollectee, tvaDeductible, tvaAReverser: tvaCollectee - tvaDeductible,
     coutTotal, coutRepas: parRepas(coutTotal), denreeRepas: coutVariable, personnelRepas: parRepas(personnel), fraisRepas: parRepas(fraisHT),
@@ -313,6 +322,15 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
 }
 
 export type Analyse = Awaited<ReturnType<typeof analyseSite>>;
+
+/** Paie d'un mois à figer quand le site a terminé ses saisies. */
+export async function paieAFiger(siteId: number, mois: string) {
+  const [salaries, variables] = await Promise.all([
+    db.salarie.findMany({ where: { siteId }, include: { profil: { include: { lignes: true } } } }),
+    db.variablePaie.findMany({ where: { siteId, mois } }),
+  ]);
+  return paieDuMois(salaries, variables, mois);
+}
 
 // Série mensuelle (12 mois glissants jusqu'à mFin) pour les graphiques
 export async function serieMensuelle(siteId: number, mFin: string, n = 12) {

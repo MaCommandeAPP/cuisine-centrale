@@ -98,6 +98,52 @@ export const montantMission = (m: MissionCalc) => Math.round(heuresMission(m) * 
 export const ecartMission = (m: MissionCalc) => Math.round((heuresMission(m) - m.heuresPrevues) * 100) / 100;
 export const ecartATraiter = (m: MissionCalc) => ecartMission(m) !== 0 && !m.ecartAccepte;
 
+/** Rubrique des cessions de personnel (salarié prêté à un autre site ou reçu de lui). */
+export const RUBRIQUE_PERSONNEL_CEDE = "Personnel prêté ou reçu";
+/** Effet d'une cession sur les charges d'un site : en plus pour celui qui reçoit, en moins pour celui qui envoie. */
+export const montantCession = (c: { versSiteId: number; montantHT: number }, siteId: number) => (c.versSiteId === siteId ? c.montantHT : -c.montantHT);
+
+export const STOCK_NON_REPARTI = "Stock non réparti par famille";
+type Inventorie = { valeurHT: number; lignes: { famille: string | null; quantite: number; prixUnitaireHT: number }[] } | null;
+type Montant = { categorie: string; montantHT: number };
+export type LigneDenrees = { famille: string; stockDebut: number; achats: number; cessions: number; stockFin: number; consomme: number; joursStock: number | null };
+
+/**
+ * Denrées par famille. Comme pour le total, le stock n'entre dans la consommation que si les deux inventaires existent ;
+ * il n'est réparti par famille que s'ils sont tous les deux détaillés par produit.
+ */
+export function tableauDenrees(x: { familles: string[]; achats: Montant[]; cessions: Montant[]; debut: Inventorie; fin: Inventorie; jours: number }): { lignes: LigneDenrees[]; total: LigneDenrees } {
+  const complet = x.debut !== null && x.fin !== null;
+  const detaille = [x.debut, x.fin].every((i) => !i || i.lignes.length > 0 || i.valeurHT === 0);
+  const parFamille = (l: Montant[]) => { const m = new Map<string, number>(); for (const e of l) m.set(e.categorie, (m.get(e.categorie) ?? 0) + e.montantHT); return m; };
+  const stock = (i: Inventorie) => (!i ? new Map<string, number>() : detaille ? parFamille(i.lignes.map((l) => ({ categorie: l.famille ?? STOCK_NON_REPARTI, montantHT: l.quantite * l.prixUnitaireHT }))) : new Map([[STOCK_NON_REPARTI, i.valeurHT]]));
+  const [achats, cessions, debut, fin] = [parFamille(x.achats), parFamille(x.cessions), stock(x.debut), stock(x.fin)];
+  const ligne = (famille: string, a: number, c: number, d: number, f: number): LigneDenrees => {
+    const consomme = a + c + (complet ? d - f : 0);
+    return { famille, stockDebut: d, achats: a, cessions: c, stockFin: f, consomme, joursStock: famille !== STOCK_NON_REPARTI && x.jours && consomme > 0 && f > 0 ? f / (consomme / x.jours) : null };
+  };
+  const noms = [...new Set([...x.familles, ...achats.keys(), ...cessions.keys(), ...debut.keys(), ...fin.keys()])];
+  const rang = (n: string) => (n === STOCK_NON_REPARTI ? 1 : 0);
+  const lignes = noms.map((n) => ligne(n, achats.get(n) ?? 0, cessions.get(n) ?? 0, debut.get(n) ?? 0, fin.get(n) ?? 0)).filter((l) => l.achats || l.cessions || l.stockDebut || l.stockFin).sort((a, b) => rang(a.famille) - rang(b.famille));
+  // Le total du stock vient de l'inventaire lui-même, comme dans le compte
+  return { lignes, total: ligne("Total", somme([...achats.values()]), somme([...cessions.values()]), x.debut?.valeurHT ?? 0, x.fin?.valeurHT ?? 0) };
+}
+
+// Familles du catalogue produits qui portent un autre nom dans les achats
+const SYNONYMES: [RegExp, string][] = [
+  [/boulang|patiss|viennois/, "pain"], [/\bmer\b|maree|crustace|coquillage/, "poisson"], [/boucher|volaille|charcut|porc|boeuf|agneau/, "viande"],
+  [/ovoprod|cremerie|fromage|yaourt|beurre|\bbof\b/, "laitier"], [/primeur|crudite/, "legume"], [/aide|condiment|conserve|feculent/, "epicerie"], [/\beaux?\b|jus|\bvins?\b/, "boisson"],
+];
+/** Famille d'achat qui correspond à la famille d'un produit du catalogue ; à défaut « Autres denrées ». */
+export function familleAchat(famille: string | null, categories: string[]): string {
+  const mots = (t: string) => norm(t.replace(/œ/gi, "oe")).split(" ").map((m) => m.replace(/s$/, "")).filter((m) => m.length > 2 && !["produit", "autre", "denree", "frai"].includes(m));
+  const f = famille ?? "", exacte = categories.find((c) => norm(c) === norm(f));
+  if (exacte) return exacte;
+  const cherche = [...mots(f), ...SYNONYMES.filter(([r]) => r.test(norm(f.replace(/œ/gi, "oe")))).map(([, m]) => m)];
+  const surgele = categories.find((c) => cherche.includes("surgele") && mots(c).includes("surgele"));
+  return surgele ?? categories.find((c) => mots(c).some((m) => cherche.includes(m))) ?? categories.find((c) => norm(c) === "autres denrees") ?? categories.at(-1) ?? "Autres denrées";
+}
+
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, " ").trim();
 const nombre = (t: string) => {
   const s = t.replace(/[\s\u00a0\u202f€]/g, "").replace(/\u2212/g, "-").replace(",", ".");

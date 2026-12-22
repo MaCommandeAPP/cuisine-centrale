@@ -45,11 +45,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
         </label>
         {p.smtpUrl && <label className="coche"><input type="checkbox" name="smtpUrl_effacer" /> Supprimer le serveur enregistré</label>}
 
-        <h4 id="ia" style={{ margin: "6px 0 0" }}>Assistant IA (fiches recettes, allotissement, factures) {ia === "cle" ? <span className="badge vert">{p.cleIa ? "Clé de la société enregistrée" : "Clé API présente"}</span> : ia === "connexion" ? <span className="badge vert">Connecté avec ant auth login</span> : <span className="badge orange">IA pas encore branchée</span>}</h4>
+        <h4 id="ia" style={{ margin: "6px 0 0" }}>Assistant IA (fiches recettes, allotissement, factures, tchat d&apos;aide) {ia === "cle" ? <span className="badge vert">{p.cleIa ? "Clé de la société enregistrée" : "Clé API présente"}</span> : ia === "connexion" ? <span className="badge vert">Connecté avec ant auth login</span> : <span className="badge orange">IA pas encore branchée</span>}</h4>
         <label className="champ plein">Clé de l&apos;API Claude de la société{p.cleIa && <span className="muted"> · enregistrée ({masquer(p.cleIa)}) : laissez vide pour la garder</span>}
           <input name="cleIa" type="password" autoComplete="off" placeholder="sk-ant-…" />
         </label>
         {p.cleIa && <label className="coche"><input type="checkbox" name="cleIa_effacer" /> Supprimer la clé enregistrée</label>}
+        <label className="coche"><input type="checkbox" name="aideIa" defaultChecked={p.aideIa} /> Répondre avec l&apos;IA dans le tchat d&apos;aide (la marmite en bas à droite)</label>
         <div><button>Enregistrer</button></div>
       </form>
       <div className="carte" style={{ maxWidth: 760 }}>
@@ -59,7 +60,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
           <li>Dans <em>API keys</em>, créez une clé, copiez-la et collez-la ci-dessus.</li>
         </ol>
         {!multi && <p>Autres solutions sur ce Mac : la ligne <code>ANTHROPIC_API_KEY=&quot;sk-ant-…&quot;</code> dans le fichier <code>.env</code>, ou <code>ant auth login</code> dans le Terminal, puis redémarrer l&apos;application.</p>}
-        <p className="muted petit-texte">Coût : environ 5 à 15 centimes par fiche rédigée (tarif du modèle : 4 $ par million de jetons lus, 20 $ par million de jetons écrits). Le coût réel de chaque rédaction est affiché sur la page de relecture. La lecture d&apos;une facture, au même tarif, n&apos;a lieu que si la personne du site la demande ; une facture électronique est lue sans IA. La clé reste dans votre base et n&apos;est jamais réaffichée en entier.</p>
+        <p className="muted petit-texte">Coût : environ 5 à 15 centimes par fiche rédigée (tarif du modèle : 4 $ par million de jetons lus, 20 $ par million de jetons écrits). Le coût réel de chaque rédaction est affiché sur la page de relecture. La lecture d&apos;une facture, au même tarif, n&apos;a lieu que si la personne du site la demande ; une facture électronique est lue sans IA. Le tchat d&apos;aide revient à environ 1 à 5 centimes par question ; la question, les derniers messages du tchat et les noms des pages ouvertes à la personne sont envoyés à Anthropic, jamais vos données enregistrées. Sans l&apos;IA, il répond avec les fiches d&apos;aide. La clé reste dans votre base et n&apos;est jamais réaffichée en entier.</p>
       </div>
     </>
   );

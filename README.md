@@ -98,6 +98,15 @@ Mise à jour : bouton **Réglages › Mise à jour** dans l'admin (git pull, npm
 
 Fiches recettes par IA : `ANTHROPIC_API_KEY` dans `.env` (ou `ant auth login`), modèle `claude-opus-5-5` (repli automatique côté serveur si le modèle décline une demande). Environ 5 à 15 centimes par fiche.
 
+## Tchat d'aide (la marmite en bas à droite)
+
+Présent sur toutes les pages : site public, connexion, application, espaces client et chauffeur, espace éditeur.
+
+- **Fiches d'aide** (`lib/aide-fiches.ts`) : tout ce que le tchat sait du logiciel, par public (visiteur, équipe, client, chauffeur, éditeur). À compléter quand un écran change.
+- **Avec une clé de l'API Claude** : l'IA répond à partir de ces fiches (environ 1 à 5 centimes par question). La clé est celle de la société, réglée dans *Paramètres, e-mails et IA* ; le site public et l'espace éditeur utilisent `ANTHROPIC_API_KEY` du `.env`. Case « Répondre avec l'IA dans le tchat d'aide » pour l'arrêter.
+- **Sans clé, sans connexion, en cas de panne ou au-delà des limites** : le tchat donne la fiche la plus proche, sans IA. Limites : 40 questions par heure et par personne, 400 par jour et par société ; sur le site public, 15 par heure et par visiteur, 200 par jour en tout (comptées en mémoire, remises à zéro au redémarrage).
+- **Ce qui est envoyé à Anthropic** : la question, les derniers messages du tchat, les fiches et les noms des pages ouvertes à la personne. Aucune donnée enregistrée (clients, commandes, factures, noms de sites) n'est lue pour répondre. La conversation reste dans l'onglet du navigateur.
+
 ## Tests automatiques
 
 - `npm test` : calculs sans base de données (dates de livraison et de consommation, heure limite de commande, comptage des repas facturés, totaux de facture et avoirs, implantation des étagères et répartition des clients de l'allotissement).

@@ -5,6 +5,7 @@ import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/ibm-plex-sans/700.css";
 import type { Metadata } from "next";
 import "./globals.css";
+import Aide from "@/components/Aide";
 import Ergonomie from "@/components/Ergonomie";
 import PageSociete from "@/components/PageSociete";
 import SiteVitrine from "@/components/SiteVitrine";
@@ -24,7 +25,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const bloque = etat.type === "inconnue" || etat.type === "suspendue";
   return (
     <html lang="fr">
-      <body>{etat.type === "racine" ? <SiteVitrine /> : bloque ? <PageSociete etat={etat} /> : children}<Ergonomie /></body>
+      <body>{etat.type === "racine" ? <SiteVitrine /> : bloque ? <PageSociete etat={etat} /> : children}<Ergonomie />{!bloque && <Aide />}</body>
     </html>
   );
 }

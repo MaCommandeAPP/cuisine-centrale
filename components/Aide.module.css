@@ -1,0 +1,68 @@
+/* ===== Tchat d'aide : la marmite en bas à droite ===== */
+.bouton { position: fixed; right: 20px; bottom: 20px; z-index: 48; width: 68px; height: 68px; padding: 7px; border-radius: 50%; border: 1px solid var(--bord); background: #fff; box-shadow: 0 6px 20px rgba(26, 29, 35, .22); display: grid; place-items: center; cursor: pointer; transition: transform .15s ease; }
+.bouton:hover { background: #fff; transform: scale(1.06); }
+.bouton:focus-visible { outline: 3px solid var(--primaire); outline-offset: 3px; border-radius: 50%; }
+.marmite { width: 100%; height: 100%; overflow: visible; }
+.ouvert { visibility: hidden; }
+
+.panneau { position: fixed; right: 20px; bottom: 20px; z-index: 70; width: 390px; max-width: calc(100vw - 40px); height: min(600px, calc(100dvh - 40px)); display: flex; flex-direction: column; background: #fff; border: 1px solid var(--bord); border-radius: 16px; box-shadow: 0 16px 48px rgba(26, 29, 35, .26); overflow: hidden; }
+.entete { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; background: var(--graphite); color: #fff; }
+.entete .pastille { width: 42px; height: 42px; flex-shrink: 0; padding: 4px; border-radius: 50%; background: #fff; }
+.entete strong { display: block; font-size: 15px; }
+.entete div { flex: 1; min-width: 0; }
+.entete span { font-size: 12.5px; color: var(--graphite-texte); }
+.action { background: none; border: 0; color: #fff; padding: 8px; border-radius: 8px; font-size: 13px; font-weight: 500; }
+.action:hover { background: var(--graphite-2); }
+.action svg { width: 20px; height: 20px; }
+
+.fil { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--fond); }
+.message { max-width: 88%; padding: 9px 13px; border-radius: 14px; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.recu { align-self: flex-start; background: #fff; border: 1px solid var(--bord); border-bottom-left-radius: 4px; }
+.envoye { align-self: flex-end; background: var(--primaire); color: #fff; border-bottom-right-radius: 4px; white-space: pre-wrap; }
+.message p { margin: 0; }
+.message p + p, .message p + ul, .message p + ol, .message ul + p, .message ol + p { margin-top: 8px; }
+.message ul, .message ol { margin: 0; padding-left: 20px; }
+.message li + li { margin-top: 4px; }
+.attente { display: flex; align-items: center; gap: 8px; color: var(--texte-2); }
+.attente svg { width: 30px; height: 30px; }
+
+.sujets { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.sujets button { background: #fff; color: var(--primaire-fonce); border: 1px solid var(--primaire-moyen); border-radius: 14px; padding: 7px 12px; font-size: 13.5px; font-weight: 500; text-align: left; white-space: normal; max-width: 100%; }
+.sujets button:hover { background: var(--primaire-clair); }
+
+.saisie { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px 6px; border-top: 1px solid var(--bord); }
+.saisie textarea { flex: 1; min-height: 40px; max-height: 110px; resize: none; field-sizing: content; font-size: 16px; line-height: 1.35; }
+.saisie button { width: 40px; height: 40px; padding: 0; justify-content: center; flex-shrink: 0; }
+.saisie button:disabled { opacity: .45; cursor: default; }
+.saisie svg { width: 19px; height: 19px; }
+.mention { margin: 0; padding: 0 14px 10px; font-size: 11.5px; line-height: 1.35; color: var(--texte-3); }
+
+/* Le bouton ne couvre ni la barre d'onglets du téléphone, ni le bas des pages (voir aussi globals.css) */
+@media (max-width: 700px) {
+  :global(body:has(.onglets-bas)) .bouton { bottom: calc(74px + env(safe-area-inset-bottom)); }
+  .bouton { right: 14px; width: 60px; height: 60px; }
+  .panneau { inset: auto 0 0; width: auto; max-width: none; height: min(88dvh, 640px); border-radius: 16px 16px 0 0; }
+  .mention { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+}
+@media print { .bouton, .panneau { display: none !important; } }
+
+/* ----- La marmite mijote ----- */
+.vapeur, .flamme, .bulle, .couvercle { transform-box: fill-box; }
+.vapeur { opacity: .75; }
+.flamme { transform-origin: 50% 100%; }
+.couvercle { transform-origin: 8% 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .vapeur { opacity: 0; animation: vapeur 2.4s ease-out infinite; }
+  .v2 { animation-delay: .8s; } .v3 { animation-delay: 1.6s; }
+  .flamme { animation: flamme .7s ease-in-out infinite alternate; }
+  .f2 { animation-duration: .55s; animation-delay: -.2s; } .f3 { animation-duration: .8s; animation-delay: -.4s; }
+  .bulle { animation: bulle 1.3s ease-in infinite; }
+  .b2 { animation-delay: .45s; } .b3 { animation-delay: .85s; }
+  .couvercle { animation: couvercle 1.8s ease-in-out infinite; }
+  .panneau { animation: entree .18s ease-out; }
+}
+@keyframes vapeur { 0% { opacity: 0; transform: translateY(6px) scaleY(.7); } 35% { opacity: .9; } 100% { opacity: 0; transform: translateY(-5px) scaleY(1.15); } }
+@keyframes flamme { from { transform: scale(1, .82) skewX(-4deg); } to { transform: scale(.94, 1.1) skewX(5deg); } }
+@keyframes bulle { 0% { transform: translateY(3px) scale(.4); } 70% { transform: translateY(-3px) scale(1); } 100% { transform: translateY(-4px) scale(0); } }
+@keyframes couvercle { 0%, 100% { transform: none; } 12% { transform: translateY(-2px) rotate(-5deg); } 24% { transform: translateY(0) rotate(0); } 38% { transform: translateY(-3px) rotate(-8deg); } 52% { transform: translateY(-1px) rotate(1deg); } 62% { transform: none; } }
+@keyframes entree { from { opacity: 0; transform: translateY(12px); } }

@@ -674,6 +674,7 @@ model SiteGestion {
   clientTva             String?
   tarifs                TarifRepas[]
   joursServis           JoursServis[]
+  controlesCompte ControleCompte[]
   coutDenreeCible       Float? // objectif de coût denrées par repas (€ HT)
   actif                 Boolean               @default(true)
   creeLe                DateTime              @default(now())
@@ -981,6 +982,21 @@ model JoursServis {
   jours  Int
 
   @@unique([siteId, mois])
+}
+
+// Montant d'une ligne du compte contrôlé par le siège : il entre alors dans la colonne Compte (les factures passent par EnvoiDecade)
+model ControleCompte {
+  id      Int         @id @default(autoincrement())
+  siteId  Int
+  site    SiteGestion @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  mois    String // AAAA-MM
+  poste   String // ligne du compte (VENTES, DENREES…) ou ACTIVITE
+  libelle String
+  montant Float
+  par     String
+  le      DateTime    @default(now())
+
+  @@unique([siteId, mois, poste, libelle])
 }
 
 model Vente {

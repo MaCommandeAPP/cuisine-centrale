@@ -11,9 +11,9 @@ export const GROUPES_RUBRIQUES = [{ code: "PERSONNEL", libelle: "Personnel" }, .
 export type GroupeFrais = (typeof GROUPES_RUBRIQUES)[number]["code"];
 export const groupeValide = (g: string | null | undefined): GroupeFrais => GROUPES_RUBRIQUES.find((x) => x.code === g)?.code ?? "GENERAUX";
 
-/** Lignes du compte, dans l'ordre d'affichage. Les ventes sont positives, les charges négatives. */
+/** Lignes du compte, dans l'ordre d'affichage. Le chiffre d'affaires est positif, les charges négatives. */
 export const POSTES_COMPTE = [
-  { code: "VENTES", libelle: "Ventes" },
+  { code: "VENTES", libelle: "Chiffre d'affaires" },
   { code: "DENREES", libelle: "Denrées" },
   { code: "PERSONNEL", libelle: "Personnel" },
   ...GROUPES_FRAIS,
@@ -29,10 +29,41 @@ export const provisionCouvre = (p: ProvisionCalc, mois: string) => p.moisDebut <
 /** La provision compte dans ce mois : elle le couvre et n'a pas été soldée. */
 export const provisionActive = (p: ProvisionCalc, mois: string) => provisionCouvre(p, mois) && !p.soldes.some((s) => s.mois === mois);
 
-export type LigneCompte = { libelle: string; fdm: number; compte: number | null };
-export type Mouvements = { jours: number; repas: number; postes: Record<PosteCompte, LigneCompte[]>; vide: boolean };
+/**
+ * aControler : montant que le siège contrôle sur la ligne (tout sauf les factures envoyées par décade), 0 s'il n'y en a pas.
+ * controle : ce montant est contrôlé. enAttente : factures dont la décade n'est pas encore contrôlée.
+ */
+export type LigneCompte = { libelle: string; fdm: number; compte: number | null; aControler?: number; controle?: boolean; enAttente?: number; note?: string };
+/** activite : jours servis et repas, contrôlés comme les autres lignes (absente des mois clôturés avant ce contrôle). */
+export type Mouvements = { jours: number; repas: number; activite?: LigneCompte[]; postes: Record<PosteCompte, LigneCompte[]>; vide: boolean };
 export type Colonnes = { n1: number | null; fdm: number | null; compte: number | null };
 export type LigneAffichee = Colonnes & { libelle: string };
+
+/** Partie du compte qui regroupe les jours servis et les repas, pour le contrôle du siège. */
+export const ACTIVITE = "ACTIVITE";
+export const JOURS_SERVIS = "Jours servis", REPAS = "Repas";
+export const cleControle = (poste: string, libelle: string) => `${poste}|${libelle}`;
+/** Deux montants égaux au centime. */
+export const memeMontant = (a: number, b: number) => Math.round(a * 100) === Math.round(b * 100);
+
+/**
+ * Ligne du compte. Rien n'entre dans la colonne Compte sans contrôle du siège : les factures par leur décade, tout le
+ * reste ligne par ligne. Un montant modifié depuis son contrôle est à contrôler de nouveau.
+ */
+export function ligneControlee(libelle: string, fdm: number, factures: { total: number; controlees: number | null }, controle: number | undefined, note?: string): LigneCompte {
+  const reste = memeMontant(fdm, factures.total) ? 0 : Math.round((fdm - factures.total) * 100) / 100;
+  const ok = reste !== 0 && controle !== undefined && memeMontant(controle, reste);
+  return {
+    libelle, fdm, aControler: reste, controle: ok, enAttente: Math.round((factures.total - (factures.controlees ?? 0)) * 100) / 100 || 0, note,
+    compte: factures.controlees === null && !ok ? null : (factures.controlees ?? 0) + (ok ? reste : 0),
+  };
+}
+
+/** Lignes que le siège doit encore contrôler, hors factures envoyées par décade. */
+export function lignesAControler(m: Mouvements) {
+  const parties: [string, LigneCompte[]][] = [[ACTIVITE, m.activite ?? []], ...POSTES_COMPTE.map((p): [string, LigneCompte[]] => [p.code, m.postes[p.code]])];
+  return parties.flatMap(([poste, l]) => l.filter((x) => x.aControler && !x.controle).map((x) => ({ poste, libelle: x.libelle, montant: x.aControler! })));
+}
 
 const somme = (l: number[]) => l.reduce((t, x) => t + x, 0);
 const sommeOuVide = (l: (number | null)[]) => (l.every((x) => x === null) ? null : somme(l.map((x) => x ?? 0)));
@@ -63,7 +94,10 @@ export function construireCompte(m: Mouvements, avant: Mouvements, reference: Ma
     return { n1: sommeOuVide(l.map((p) => p.n1)), fdm: somme(l.map((p) => p.fdm)), compte: sommeOuVide(l.map((p) => p.compte)) };
   };
   const jours1 = reference.get("JOURS") ?? (avant.vide ? null : avant.jours), repas1 = reference.get("REPAS") ?? (avant.vide ? null : avant.repas);
-  return { postes, depenses: total(true), resultat: total(false), jours: { n1: jours1, fdm: m.jours }, repas: { n1: repas1, fdm: m.repas } };
+  const activite = (nom: string) => m.activite?.find((l) => l.libelle === nom)?.compte ?? null;
+  // Le résultat du Compte n'a de sens que si toutes les lignes y sont
+  const complet = !!m.activite && !lignesAControler(m).length && POSTES_COMPTE.every((p) => m.postes[p.code].every((l) => memeMontant(l.fdm, l.compte ?? 0)));
+  return { complet, aControler: lignesAControler(m).length, postes, depenses: total(true), resultat: total(false), jours: { n1: jours1, fdm: m.jours, compte: activite(JOURS_SERVIS) }, repas: { n1: repas1, fdm: m.repas, compte: activite(REPAS) } };
 }
 export type Compte = ReturnType<typeof construireCompte>;
 
@@ -154,10 +188,11 @@ const nombre = (t: string) => {
  * Tableau N-1 importé : une ligne par poste (son nom en première colonne), puis janvier à décembre.
  * Les cases vides sont ignorées ; les charges peuvent être notées en négatif.
  */
+const ANCIENS_NOMS: Record<string, string> = { ventes: "VENTES", ca: "VENTES" }; // modèles remplis avant « Chiffre d'affaires »
 export function lireReference(tableau: string[][]): { valeurs: { poste: string; mois: number; montant: number }[]; erreurs: string[] } {
   const valeurs: { poste: string; mois: number; montant: number }[] = [], erreurs: string[] = [];
   for (const [i, ligne] of tableau.entries()) {
-    const poste = POSTES_REFERENCE.find((p) => norm(p.libelle) === norm(ligne[0] ?? ""));
+    const poste = POSTES_REFERENCE.find((p) => norm(p.libelle) === norm(ligne[0] ?? "") || p.code === ANCIENS_NOMS[norm(ligne[0] ?? "")]);
     if (!poste) { if (i > 0 && norm(ligne[0] ?? "")) erreurs.push(`Ligne « ${ligne[0]} » non reconnue.`); continue; }
     for (let m = 1; m <= 12; m++) {
       const n = nombre(ligne[m] ?? "");

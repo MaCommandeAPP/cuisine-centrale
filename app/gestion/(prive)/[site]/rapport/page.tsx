@@ -47,10 +47,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <section>
         <h2>Compte de résultat simplifié (HT)</h2>
         <table className="table-gestion">
-          <thead><tr><th></th><th className="n">Montant</th><th className="n">Par repas</th><th className="n">% des ventes</th></tr></thead>
+          <thead><tr><th></th><th className="n">Montant</th><th className="n">Par repas</th><th className="n">% du CA</th></tr></thead>
           <tbody>
             {a.facturesHT !== 0 && <tr><td className="muted">dont factures exceptionnelles et MAD</td><td className="n">{euros(a.facturesHT)}</td><td></td><td></td></tr>}
-            <tr className="fort"><td>Ventes et recettes</td><td className="n">{euros(a.ventesHT)}</td><td className="n">{e2(a.prixMoyen)}</td><td className="n">100 %</td></tr>
+            <tr className="fort"><td>Chiffre d&apos;affaires</td><td className="n">{euros(a.ventesHT)}</td><td className="n">{e2(a.prixMoyen)}</td><td className="n">100 %</td></tr>
             {lignes.map(([l, v]) => <tr key={l}><td>{l}</td><td className="n">− {euros(v)}</td><td className="n">{a.repas ? euros(v / a.repas, 2) : "—"}</td><td className="n">{pct(a.ventesHT ? (v / a.ventesHT) * 100 : null)}</td></tr>)}
           </tbody>
           <tfoot>

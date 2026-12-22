@@ -8,6 +8,7 @@ import { analyseSite } from "../../lib/gestion";
 import { versDate } from "../../lib/dates";
 import { mouvementsDuMois, rubriquesFrais } from "../../lib/compte";
 import { paieAFiger } from "../../lib/gestion";
+import { lignesAControler } from "../../lib/compte-calcul";
 import { etatDuMois, moisVerrouille } from "../../lib/cloture";
 
 const CODE = "ESSAI-COMPTE", EMAIL = "essai-compte@code-gestion", CODE2 = "ESSAI-COMPTE-2", EMAIL2 = "essai-compte-2@code-gestion";
@@ -63,7 +64,11 @@ test("intérim : la mission compte jusqu'à la facture ; formation et paie réel
   assert.equal(a.personnel, 2100 + 800 + 720 + 150);
   const p = (await compteDuMois(site, "2031-01")).postes.find((x) => x.code === "PERSONNEL")!;
   assert.equal(p.fdm, -3770);
-  assert.equal(p.compte, -3620); // la formation n'est pas encore contrôlée
+  assert.equal(p.compte, -720); // la facture de la décade contrôlée ; la paie et la formation attendent le siège
+  const { groupeDe } = await rubriquesFrais();
+  const controler = async () => { for (const l of lignesAControler(await mouvementsDuMois(site, "2031-01", groupeDe))) await db.controleCompte.upsert({ where: { siteId_mois_poste_libelle: { siteId: site.id, mois: "2031-01", poste: l.poste, libelle: l.libelle } }, update: { montant: l.montant }, create: { siteId: site.id, mois: "2031-01", poste: l.poste, libelle: l.libelle, montant: l.montant, par: "Siège" } }); };
+  await controler();
+  assert.equal((await compteDuMois(site, "2031-01")).aControler, 0);
 
   await db.depense.delete({ where: { id: facture.id } });
   assert.equal((await analyseSite(site.id, "2031-01", "2031-01")).interim, 700);
@@ -78,15 +83,15 @@ test("une cession acceptée passe d'un compte à l'autre, du même montant", asy
   assert.equal((await etatDuMois(a, "2031-01", false)).site.length, 1);
   assert.equal((await etatDuMois(b, "2031-01", false)).site.length, 1);
   await db.cession.update({ where: { id: c.id }, data: { statut: "ACCEPTEE" } });
-  assert.deepEqual(await col(a, "DENREES"), [64.8, 64.8]);
-  assert.deepEqual(await col(b, "DENREES"), [-64.8, -64.8]);
+  assert.deepEqual(await col(a, "DENREES"), [64.8, null]);
+  assert.deepEqual(await col(b, "DENREES"), [-64.8, null]);
   await db.cession.createMany({ data: [
     { deSiteId: a.id, versSiteId: b.id, mois: "2031-01", nature: "FRAIS", categorie: "Personnel prêté ou reçu", description: "Essai", montantHT: 200, statut: "ACCEPTEE" },
     { versSiteId: b.id, mois: "2031-01", nature: "FRAIS", categorie: "Télécoms et informatique", description: "Siège", montantHT: 30, statut: "ACCEPTEE" },
   ] });
-  assert.deepEqual(await col(a, "PERSONNEL"), [200, 200]);
-  assert.deepEqual(await col(b, "PERSONNEL"), [-200, -200]);
-  assert.deepEqual(await col(b, "GENERAUX"), [-30, -30]);
+  assert.deepEqual(await col(a, "PERSONNEL"), [200, null]);
+  assert.deepEqual(await col(b, "PERSONNEL"), [-200, null]);
+  assert.deepEqual(await col(b, "GENERAUX"), [-30, null]);
   const [x, y] = await Promise.all([a, b].map((s) => analyseSite(s.id, "2031-01", "2031-01")));
   assert.equal(Math.round((x.coutTotal + y.coutTotal) * 100) / 100, 30); // seule la charge du siège s'ajoute au total des sites
 });
@@ -122,7 +127,11 @@ test("cuisine centrale : un mois facturé client par client ne compte pas ses re
   const ventes = async () => { const p = (await compteDuMois(cuisine, "2031-01")).postes.find((x) => x.code === "VENTES")!; return [p.fdm, p.compte]; };
   assert.deepEqual(await ventes(), [500, null]); // à facturer
   await db.facture.create({ data: { siteId: site.id, type: "LIVRAISONS", mois: "2031-01", numero: "ESSAI-1", statut: "EMISE", date: versDate("2031-01-31"), clientNom: "Essai", lignes: { create: { designation: "Repas", quantite: 100, prixHT: 5, tauxTva: 10 } } } });
+  assert.deepEqual(await ventes(), [500, null]); // facturé, pas encore contrôlé par le siège
+  const controle = await db.controleCompte.create({ data: { siteId: site.id, mois: "2031-01", poste: "VENTES", libelle: "Factures émises", montant: 500, par: "Siège" } });
   assert.deepEqual(await ventes(), [500, 500]);
+  await db.controleCompte.update({ where: { id: controle.id }, data: { montant: 450 } }); // montant changé depuis
+  assert.deepEqual(await ventes(), [500, null]);
 });
 
 test("jours servis : ceux des effectifs, puis ceux saisis à la main pour le mois", async () => {

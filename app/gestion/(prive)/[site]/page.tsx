@@ -78,7 +78,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               ))}
             </tbody>
             <tfoot><tr><td>Coût de revient total</td><td className="n">{euros(a.coutTotal)}</td><td className="n">{e2(a.coutRepas)}</td><td className="n">100 %</td><td></td></tr>
-              <tr><td>Ventes HT</td><td className="n">{euros(a.ventesHT)}</td><td className="n">{e2(a.prixMoyen)}</td><td></td><td className="n">{a.budget.VENTES !== null ? euros(a.budget.VENTES) : "—"}</td></tr></tfoot>
+              <tr><td>Chiffre d&apos;affaires HT</td><td className="n">{euros(a.ventesHT)}</td><td className="n">{e2(a.prixMoyen)}</td><td></td><td className="n">{a.budget.VENTES !== null ? euros(a.budget.VENTES) : "—"}</td></tr></tfoot>
           </table>
           <h4>TVA du mois (indicatif)</h4>
           <div className="ligne-entre"><span>Collectée sur les ventes</span><strong>{euros(a.tvaCollectee, 2)}</strong></div>

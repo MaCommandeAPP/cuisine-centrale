@@ -23,7 +23,7 @@ const SAISIES: Record<string, { module: string; page: string; titre: string }[]>
 };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ mois?: string; poste?: string; onglet?: string; ok?: string; erreur?: string }> }) {
-  const { site, ouvert } = await exigerCompte(Number((await params).site) || 0);
+  const { u, site, ouvert } = await exigerCompte(Number((await params).site) || 0);
   const sp = await searchParams;
   const mois = moisValide(sp.mois);
   const poste = POSTES_COMPTE.find((p) => p.code === sp.poste)?.code ?? null;
@@ -37,6 +37,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="entete-page">
         <div><h2>{titre}</h2><p className="sous">{site.nom} · {libelleMois(mois)}</p></div>
         <div className="ligne no-print" style={{ margin: 0 }}>
+          {u.role === "ADMIN" && <Link className="bouton second" href={`/admin/gestion/controle?${q}&site=${site.id}`}>Contrôler ce compte</Link>}
           {!poste && <BoutonImprimer libelle="Imprimer / PDF" />}
           {!verrou && ouvert("achats") && poste === "DENREES" && <>
             <Link className="bouton second" href={`${b}/cessions?${q}&poste=DENREES`}>Céder à un site</Link>
@@ -101,7 +102,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="gs-kpis cm-kpis">
           <Kpi titre="Résultat estimé" valeur={euros(c.resultat.fdm)} detail={c.resultat.n1 === null ? undefined : `N-1 : ${euros(c.resultat.n1)}`} ton={repas ? (c.resultat.fdm < 0 ? "alerte" : "bon") : undefined} />
           <Kpi titre="Coût par repas" valeur={coutRepas === null ? "—" : euros(coutRepas, 2)} detail={coutRepas1 === null ? undefined : `N-1 : ${euros(coutRepas1, 2)}`} ton={coutRepas === null || coutRepas1 === null ? undefined : coutRepas > coutRepas1 ? "alerte" : "bon"} />
-          <Kpi titre="Masse salariale" valeur={pct(ventes ? (a.personnel / ventes) * 100 : null)} detail="des ventes, intérim compris" />
+          <Kpi titre="Masse salariale" valeur={pct(ventes ? (a.personnel / ventes) * 100 : null)} detail="du CA, intérim compris" />
           <Kpi titre="Encore en provision" valeur={euros(a.provisionsHT)} detail="factures pas encore reçues" />
         </div>
         {repas > 0 && ecarts.length > 0 && (
@@ -139,7 +140,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               const e = envois.find((x) => x.decade === d), lib = bornesDecade(mois, d).libelle;
               return <li key={d}><span>Décade {lib}</span>{e ? <span className={`badge ${COULEUR_ENVOI[e.statut]}`}>{LIBELLE_ENVOI[e.statut]}</span> : <small>{decadeTerminee(mois, d) ? "à envoyer" : "en cours ou à venir"}</small>}</li>;
             })}</ul>
-            <p className="muted" style={{ marginBottom: 0 }}>Une facture entre dans la colonne Compte quand le siège l&apos;a contrôlée.{ouvert("achats") && <> <Link href={`${b}/achats?${q}`}>Envoyer une décade</Link></>}</p>
+            <p className="muted" style={{ marginBottom: 0 }}>Une facture entre dans la colonne Compte quand le siège a contrôlé sa décade ; les autres lignes, quand il les contrôle une à une.{ouvert("achats") && <> <Link href={`${b}/achats?${q}`}>Envoyer une décade</Link></>}</p>
           </div>
         </div>
       </>

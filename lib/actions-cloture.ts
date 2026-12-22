@@ -7,6 +7,7 @@ import { Prisma } from "@prisma/client";
 import { exigerRole } from "./auth";
 import { etatDuMois } from "./cloture";
 import { exigerCompte, mouvementsDuMois, rubriquesFrais } from "./compte";
+import { cleControle, lignesAControler, memeMontant } from "./compte-calcul";
 import { versDate, versISO } from "./dates";
 import { db } from "./db";
 import { debutMois, libelleMois, moisCourant, moisSuivant, moisValide, paieAFiger } from "./gestion";
@@ -14,7 +15,7 @@ import { estVendu } from "./modules-vendus";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const json = (x: unknown) => JSON.parse(JSON.stringify(x)) as Prisma.InputJsonValue;
-const rafraichir = (siteId: number) => { revalidatePath(`/gestion/${siteId}`, "layout"); revalidatePath("/admin/gestion/cloture"); revalidatePath("/direction", "layout"); };
+const rafraichir = (siteId: number) => { revalidatePath(`/gestion/${siteId}`, "layout"); revalidatePath("/admin/gestion/cloture"); revalidatePath("/admin/gestion/controle"); revalidatePath("/direction", "layout"); };
 
 async function moisDuSite(f: FormData) {
   const r = await exigerCompte(Number(txt(f, "siteId")) || 0);
@@ -62,7 +63,9 @@ export async function traiterCloture(f: FormData) {
   else if (action === "CLOTURER" && !directeur) {
     const { siege } = await etatDuMois(c.site, c.mois, c.site.modules.includes("achats") && estVendu(u.vendus, "achats"));
     if (siege.length) erreur(`${siege.join(", ")} avant de clôturer.`);
-    const compte = json(await mouvementsDuMois(c.site, c.mois, (await rubriquesFrais()).groupeDe));
+    const mouvements = await mouvementsDuMois(c.site, c.mois, (await rubriquesFrais()).groupeDe), lignes = lignesAControler(mouvements).length;
+    if (lignes) erreur(`${lignes} ligne${lignes > 1 ? "s" : ""} du compte à contrôler avant de clôturer (Contrôle des comptes).`);
+    const compte = json(mouvements);
     await changer(["SOUMIS", "VALIDE"], { statut: "CLOTURE", clotureLe: new Date(), cloturePar: u.nom, compte });
   } else if (action === "RENVOYER" || (action === "ROUVRIR" && !directeur)) {
     if (!commentaire) erreur("indiquez au site ce qu'il doit corriger.");
@@ -71,6 +74,32 @@ export async function traiterCloture(f: FormData) {
     });
   } else redirect(page);
   rafraichir(c.siteId);
+  redirect(`${page}&ok=1`);
+}
+
+/**
+ * Siège : contrôler une ligne du compte, tout un poste ou tout le compte, ou annuler un contrôle.
+ * « vu » porte les montants affichés : un montant changé entre-temps n'est pas contrôlé à l'aveugle.
+ */
+export async function controlerCompte(f: FormData) {
+  const u = await exigerRole("ADMIN");
+  const site = await db.siteGestion.findUnique({ where: { id: Number(txt(f, "siteId")) || 0 } }), mois = moisValide(txt(f, "mois"));
+  if (!site) redirect("/admin/gestion/controle");
+  const page = `/admin/gestion/controle?mois=${mois}&site=${site.id}`, [action, poste, ...nom] = txt(f, "decision").split("|"), libelle = nom.join("|");
+  const erreur = (m: string): never => redirect(`${page}&erreur=${encodeURIComponent(m)}`);
+  if (await db.clotureMois.count({ where: { siteId: site.id, mois, statut: "CLOTURE" } })) erreur("Ce mois est clôturé : rouvrez-le dans Clôture des mois pour changer un contrôle.");
+  if (action === "ANNULER") await db.controleCompte.deleteMany({ where: { siteId: site.id, mois, poste, libelle } });
+  else if (action === "CONTROLER") {
+    const vus = new Map(f.getAll("vu").map((v) => { const [p, m, ...l] = String(v).split("|"); return [cleControle(p, l.join("|")), Number(m)]; }));
+    const lignes = lignesAControler(await mouvementsDuMois(site, mois, (await rubriquesFrais()).groupeDe)).filter((l) => (!poste || l.poste === poste) && (!libelle || l.libelle === libelle));
+    const sures = lignes.filter((l) => memeMontant(vus.get(cleControle(l.poste, l.libelle)) ?? NaN, l.montant));
+    await db.$transaction(sures.map((l) => {
+      const cle = { siteId: site.id, mois, poste: l.poste, libelle: l.libelle }, data = { montant: l.montant, par: u.nom, le: new Date() };
+      return db.controleCompte.upsert({ where: { siteId_mois_poste_libelle: cle }, update: data, create: { ...cle, ...data } });
+    }));
+    if (sures.length < lignes.length) { rafraichir(site.id); erreur("Des montants ont changé pendant votre contrôle : vérifiez les lignes encore à contrôler."); }
+  }
+  rafraichir(site.id);
   redirect(`${page}&ok=1`);
 }
 

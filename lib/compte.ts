@@ -1,9 +1,9 @@
-// Compte du mois d'un site : N-1, FDM (estimation de fin de mois) et Compte (pièces contrôlées par le siège).
+// Compte du mois d'un site : N-1, FDM (estimation de fin de mois) et Compte (montants contrôlés par le siège).
 import { redirect } from "next/navigation";
 import type { SiteGestion } from "@prisma/client";
 import { db } from "./db";
-import { analyseSite, depensesDesMois, exigerSiteGestion, livraisonsAFacturer, moisSuivant, repasAFacturer } from "./gestion";
-import { construireCompte, groupeValide, provisionActive, GROUPES_FRAIS, RUBRIQUE_INTERIM, RUBRIQUE_PERSONNEL_CEDE, type GroupeFrais, type LigneCompte, type Mouvements } from "./compte-calcul";
+import { analyseSite, depensesDesMois, euros, exigerSiteGestion, livraisonsAFacturer, moisSuivant, repasAFacturer } from "./gestion";
+import { ACTIVITE, cleControle, construireCompte, groupeValide, JOURS_SERVIS, ligneControlee, REPAS, provisionActive, GROUPES_FRAIS, RUBRIQUE_INTERIM, RUBRIQUE_PERSONNEL_CEDE, type GroupeFrais, type LigneCompte, type Mouvements } from "./compte-calcul";
 import { estVendu } from "./modules-vendus";
 
 /** Le compte s'ouvre avec le module « Frais généraux » ou « Budget et rapport » ; les saisies demandent « Frais généraux ». */
@@ -38,52 +38,61 @@ export async function rubriquesFrais() {
 
 /** Lignes du compte calculées sur les saisies du moment, même si le mois est clôturé. */
 export async function mouvementsDuMois(site: SiteGestion, mois: string, groupeDe: (r: string) => GroupeFrais): Promise<Mouvements> {
-  const [a, depenses, toutesProvisions, aFacturer] = await Promise.all([
+  const [a, depenses, toutesProvisions, aFacturer, controles] = await Promise.all([
     analyseSite(site.id, mois, mois),
     db.depense.findMany({ where: { siteId: site.id, ...depensesDesMois([mois]) }, select: { nature: true, categorie: true, montantHT: true, envoi: { select: { statut: true } } } }),
     db.provision.findMany({ where: { siteId: site.id, moisDebut: { lte: mois } }, include: { soldes: { select: { mois: true } } } }),
     resteAFacturer(site, mois),
+    db.controleCompte.findMany({ where: { siteId: site.id, mois } }),
   ]);
-  const controlees = depenses.filter((d) => d.envoi?.statut === "CONTROLE");
-  const achatsControles = controlees.filter((d) => d.nature === "DENREES");
+  const provisions = toutesProvisions.filter((x) => provisionActive(x, mois));
   const p = a.paies[0];
-  // Le total du journal de paie, une fois saisi, vaut pour l'estimation et pour le Compte
-  const salaires = p.brut + p.charges - p.primes - p.autresVariables, reel = p.reelle !== null;
+  // Le total du journal de paie, une fois saisi, remplace la paie calculée
+  const salaires = p.brut + p.charges - p.primes - p.autresVariables, paie = p.reelle === null ? "paie calculée, journal de paie non saisi" : "d'après le journal de paie";
 
-  // Une cession acceptée par l'autre site vaut une pièce contrôlée
-  const reconnues = [...controlees, ...a.cessions].filter((d) => d.nature === "FRAIS");
-  const controle = (rubrique: string) => { const l = reconnues.filter((d) => d.categorie === rubrique); return l.length ? -l.reduce((t, d) => t + d.montantHT, 0) : null; };
+  const parCle = new Map(controles.map((c) => [cleControle(c.poste, c.libelle), c.montant]));
+  // Sans le module Achats, le site n'envoie pas de décade : ses factures se contrôlent avec le reste de la ligne
+  const parDecade = site.modules.includes("achats");
+  const ligne = (poste: string, libelle: string, fdm: number, concerne?: (d: (typeof depenses)[number]) => boolean, note?: string) => {
+    const l = concerne ? depenses.filter((d) => concerne(d) && (parDecade || d.envoi)) : [], controlees = l.filter((d) => d.envoi?.statut === "CONTROLE");
+    const total = (x: typeof l) => -x.reduce((t, d) => t + d.montantHT, 0);
+    return ligneControlee(libelle, fdm, { total: total(l), controlees: controlees.length ? total(controlees) : null }, parCle.get(cleControle(poste, libelle)), note);
+  };
+  const frais = (poste: string, rubrique: string, fdm: number, note?: string) => {
+    const provision = provisions.filter((x) => x.categorie === rubrique).reduce((t, x) => t + x.montantHT, 0);
+    return ligne(poste, rubrique, fdm, (d) => d.nature === "FRAIS" && d.categorie === rubrique, note ?? (provision ? `dont ${euros(provision, 2)} de provision` : undefined));
+  };
 
   const ventes: LigneCompte[] = [];
-  if (a.ventesRepasHT) ventes.push({ libelle: "Ventes saisies", fdm: a.ventesRepasHT, compte: null });
-  if (a.facturesHT) ventes.push({ libelle: "Factures émises", fdm: a.facturesHT, compte: a.facturesHT });
-  if (aFacturer) ventes.push({ libelle: "Repas à facturer (estimation)", fdm: aFacturer, compte: null });
+  if (a.ventesRepasHT) ventes.push(ligne("VENTES", "Ventes saisies", a.ventesRepasHT));
+  if (a.facturesHT) ventes.push(ligne("VENTES", "Factures émises", a.facturesHT));
+  if (aFacturer) ventes.push(ligne("VENTES", "Repas à facturer (estimation)", aFacturer, undefined, "facture client pas encore émise"));
 
   const postes: Mouvements["postes"] = {
     VENTES: ventes,
     DENREES: [
-      { libelle: "Achats", fdm: -a.achatsHT, compte: achatsControles.length ? -achatsControles.reduce((t, d) => t + d.montantHT, 0) : null },
-      ...(a.cessions.some((c) => c.nature === "DENREES") ? [{ libelle: "Cessions", fdm: -a.cessionsDenrees, compte: -a.cessionsDenrees }] : []),
-      { libelle: "Variation de stock", fdm: a.achatsHT + a.cessionsDenrees - a.denrees, compte: null },
+      ligne("DENREES", "Achats", -a.achatsHT, (d) => d.nature === "DENREES"),
+      ...(a.cessions.some((c) => c.nature === "DENREES") ? [ligne("DENREES", "Cessions", -a.cessionsDenrees)] : []),
+      ligne("DENREES", "Variation de stock", a.achatsHT + a.cessionsDenrees - a.denrees),
     ],
     PERSONNEL: [
-      { libelle: "Salaires chargés", fdm: -salaires, compte: reel ? -salaires : null },
-      { libelle: "Primes chargées", fdm: -p.primes, compte: reel ? -p.primes : null },
-      { libelle: "Heures supplémentaires et variables", fdm: -p.autresVariables, compte: reel ? -p.autresVariables : null },
-      { libelle: "Intérim", fdm: -p.interim, compte: controle(RUBRIQUE_INTERIM) },
-      ...[...p.autres].map(([libelle, montant]) => ({ libelle, fdm: -montant, compte: controle(libelle) })),
+      ligne("PERSONNEL", "Salaires chargés", -salaires, undefined, paie),
+      ligne("PERSONNEL", "Primes chargées", -p.primes, undefined, paie),
+      ligne("PERSONNEL", "Heures supplémentaires et variables", -p.autresVariables, undefined, paie),
+      frais("PERSONNEL", RUBRIQUE_INTERIM, -p.interim),
+      ...[...p.autres].map(([libelle, montant]) => frais("PERSONNEL", libelle, -montant)),
     ],
     TRANSPORTS: [], GENERAUX: [], FINANCIERS: [], GESTION: [],
   };
-  const rubriques = new Map<string, { fdm: number; compte: number | null }>();
-  const ligne = (r: string) => { const l = rubriques.get(r) ?? { fdm: 0, compte: null }; rubriques.set(r, l); return l; };
-  for (const d of [...depenses, ...a.cessions]) if (d.nature === "FRAIS") ligne(d.categorie).fdm -= d.montantHT;
-  for (const d of reconnues) { const l = ligne(d.categorie); l.compte = (l.compte ?? 0) - d.montantHT; }
-  for (const x of toutesProvisions) if (provisionActive(x, mois)) ligne(x.categorie).fdm -= x.montantHT;
-  for (const g of GROUPES_FRAIS) postes[g.code] = [...rubriques].filter(([r]) => groupeDe(r) === g.code).map(([libelle, l]) => ({ libelle, ...l })).sort((x, y) => x.fdm - y.fdm);
+  const rubriques = new Map<string, number>();
+  const ajouter = (l: { categorie: string; montantHT: number }[]) => l.forEach((d) => rubriques.set(d.categorie, (rubriques.get(d.categorie) ?? 0) - d.montantHT));
+  ajouter([...depenses, ...a.cessions].filter((d) => d.nature === "FRAIS"));
+  ajouter(provisions);
+  for (const g of GROUPES_FRAIS) postes[g.code] = [...rubriques].filter(([r]) => groupeDe(r) === g.code).map(([r, fdm]) => frais(g.code, r, fdm)).sort((x, y) => x.fdm - y.fdm);
+  const activite = [ligne(ACTIVITE, JOURS_SERVIS, a.jours), ligne(ACTIVITE, REPAS, a.repas)];
 
   const s = a.saisies;
-  return { jours: a.jours, repas: a.repas, postes, vide: !(s.frequentation || s.achats || s.frais || s.ventes || a.facturesHT || p.interim || a.cessions.length) };
+  return { jours: a.jours, repas: a.repas, activite, postes, vide: !(s.frequentation || s.achats || s.frais || s.ventes || a.facturesHT || p.interim || a.cessions.length) };
 }
 
 /** Repas servis ou livrés, au tarif du site, dont la facture n'est pas encore émise. */

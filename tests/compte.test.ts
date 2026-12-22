@@ -1,7 +1,7 @@
 // Compte du mois : provisions, colonnes N-1 / FDM / Compte, import N-1, type des pièces jointes, intérim sans charges.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { construireCompte, decouperMission, ecartATraiter, ecartMission, lireReference, montantMission, provisionActive, provisionCouvre, typePiece, type Mouvements, familleAchat, STOCK_NON_REPARTI, tableauDenrees } from "../lib/compte-calcul";
+import { construireCompte, decouperMission, ecartATraiter, ecartMission, ligneControlee, lireReference, montantMission, provisionActive, provisionCouvre, typePiece, type Mouvements, familleAchat, STOCK_NON_REPARTI, tableauDenrees } from "../lib/compte-calcul";
 import { paieDuMois } from "../lib/gestion";
 
 test("provision : ce mois seulement, chaque mois, avec un dernier mois, soldée", () => {
@@ -32,7 +32,18 @@ test("compte : totaux par colonne, une ligne sans pièce contrôlée reste vide"
   assert.equal(c.resultat.fdm, 2500);
   assert.equal(poste(c, "GENERAUX").compte, -100);
   assert.equal(poste(c, "TRANSPORTS").compte, null);
-  assert.deepEqual(c.repas, { n1: null, fdm: 1000 });
+  assert.deepEqual(c.repas, { n1: null, fdm: 1000, compte: null });
+});
+
+test("contrôle du siège : une ligne n'entre dans Compte que contrôlée, au montant contrôlé", () => {
+  const sans = { total: 0, controlees: null };
+  assert.equal(ligneControlee("Stock", -80, sans, undefined).compte, null);
+  assert.equal(ligneControlee("Stock", -80, sans, -80).compte, -80);
+  assert.equal(ligneControlee("Stock", -80, sans, -75).compte, null); // changé depuis le contrôle
+  // Rubrique avec 100 € de factures, dont 60 € de décade contrôlée, et 40 € de provision
+  const l = ligneControlee("Eau", -140, { total: -100, controlees: -60 }, undefined);
+  assert.deepEqual([l.compte, l.aControler, l.enAttente], [-60, -40, -40]);
+  assert.equal(ligneControlee("Eau", -140, { total: -100, controlees: -100 }, -40).compte, -140);
 });
 
 test("N-1 : le chiffre saisi l'emporte, sinon les données de l'an dernier", () => {
@@ -47,8 +58,8 @@ test("N-1 : le chiffre saisi l'emporte, sinon les données de l'an dernier", () 
 });
 
 test("import N-1 : montants français, charges négatives, erreurs signalées", () => {
-  const r = lireReference([["Montants HT", "2025-01", "2025-02"], ["denrees", "-1 234,50 €", ""], ["Frais généraux", "0", "80"], ["Repas", "x"], ["Autre chose", "3"]]);
-  assert.deepEqual(r.valeurs, [{ poste: "DENREES", mois: 1, montant: 1234.5 }, { poste: "GENERAUX", mois: 1, montant: 0 }, { poste: "GENERAUX", mois: 2, montant: 80 }]);
+  const r = lireReference([["Montants HT", "2025-01", "2025-02"], ["denrees", "-1 234,50 €", ""], ["Frais généraux", "0", "80"], ["Repas", "x"], ["Ventes", "5"], ["Chiffre d’affaires", "", "6"], ["Autre chose", "3"]]);
+  assert.deepEqual(r.valeurs, [{ poste: "DENREES", mois: 1, montant: 1234.5 }, { poste: "GENERAUX", mois: 1, montant: 0 }, { poste: "GENERAUX", mois: 2, montant: 80 }, { poste: "VENTES", mois: 1, montant: 5 }, { poste: "VENTES", mois: 2, montant: 6 }]);
   assert.equal(r.erreurs.length, 2);
 });
 

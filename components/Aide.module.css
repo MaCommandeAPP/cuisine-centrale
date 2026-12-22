@@ -46,23 +46,32 @@
 }
 @media print { .bouton, .panneau { display: none !important; } }
 
-/* ----- La marmite mijote ----- */
-.vapeur, .flamme, .bulle, .couvercle { transform-box: fill-box; }
+/* ----- La marmite fait sauter les aliments ----- */
+.vapeur, .flamme, .aliment, .secoue { transform-box: fill-box; }
 .vapeur { opacity: .75; }
 .flamme { transform-origin: 50% 100%; }
-.couvercle { transform-origin: 8% 100%; }
+.aliment { transform-origin: 50% 50%; }
+.secoue { transform-origin: 50% 100%; }
+/* Hauteur du saut, dérive et tour de chaque aliment */
+.a1 { --h: -15px; --x: -3px; --r: -360deg; } .a2 { --h: -20px; --x: 3px; --r: 360deg; } .a3 { --h: -17px; --x: -2px; --r: 360deg; }
+.a4 { --h: -14px; --x: 3px; --r: -360deg; } .a5 { --h: -23px; --x: 6px; --r: 0deg; }
 @media (prefers-reduced-motion: no-preference) {
   .vapeur { opacity: 0; animation: vapeur 2.4s ease-out infinite; }
   .v2 { animation-delay: .8s; } .v3 { animation-delay: 1.6s; }
   .flamme { animation: flamme .7s ease-in-out infinite alternate; }
   .f2 { animation-duration: .55s; animation-delay: -.2s; } .f3 { animation-duration: .8s; animation-delay: -.4s; }
-  .bulle { animation: bulle 1.3s ease-in infinite; }
-  .b2 { animation-delay: .45s; } .b3 { animation-delay: .85s; }
-  .couvercle { animation: couvercle 1.8s ease-in-out infinite; }
+  .secoue { animation: secoue 1.5s ease-in-out infinite; }
+  .aliment { animation: saute 1.5s infinite; }
+  .a2 { animation-delay: -1.05s; } .a3 { animation-delay: -.6s; } .a4 { animation-delay: -.25s; } .a5 { animation-delay: -.8s; }
   .panneau { animation: entree .18s ease-out; }
 }
 @keyframes vapeur { 0% { opacity: 0; transform: translateY(6px) scaleY(.7); } 35% { opacity: .9; } 100% { opacity: 0; transform: translateY(-5px) scaleY(1.15); } }
 @keyframes flamme { from { transform: scale(1, .82) skewX(-4deg); } to { transform: scale(.94, 1.1) skewX(5deg); } }
-@keyframes bulle { 0% { transform: translateY(3px) scale(.4); } 70% { transform: translateY(-3px) scale(1); } 100% { transform: translateY(-4px) scale(0); } }
-@keyframes couvercle { 0%, 100% { transform: none; } 12% { transform: translateY(-2px) rotate(-5deg); } 24% { transform: translateY(0) rotate(0); } 38% { transform: translateY(-3px) rotate(-8deg); } 52% { transform: translateY(-1px) rotate(1deg); } 62% { transform: none; } }
+@keyframes saute {
+  0% { transform: none; animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+  38% { transform: translate(calc(var(--x) / 2), var(--h)) rotate(calc(var(--r) / 2)); animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
+  74% { transform: translate(var(--x), 2px) rotate(var(--r)); animation-timing-function: ease-in-out; }
+  100% { transform: rotate(var(--r)); }
+}
+@keyframes secoue { 0%, 50%, 100% { transform: none; } 12%, 62% { transform: translateY(-1px) rotate(-2.5deg); } 28%, 78% { transform: rotate(1.5deg); } }
 @keyframes entree { from { opacity: 0; transform: translateY(12px); } }

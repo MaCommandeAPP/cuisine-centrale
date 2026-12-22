@@ -102,10 +102,9 @@ Fiches recettes par IA : `ANTHROPIC_API_KEY` dans `.env` (ou `ant auth login`), 
 
 Présent sur toutes les pages : site public, connexion, application, espaces client et chauffeur, espace éditeur.
 
-- **Fiches d'aide** (`lib/aide-fiches.ts`) : tout ce que le tchat sait du logiciel, par public (visiteur, équipe, client, chauffeur, éditeur). À compléter quand un écran change.
-- **Avec une clé de l'API Claude** : l'IA répond à partir de ces fiches (environ 1 à 5 centimes par question). La clé est celle de la société, réglée dans *Paramètres, e-mails et IA* ; le site public et l'espace éditeur utilisent `ANTHROPIC_API_KEY` du `.env`. Case « Répondre avec l'IA dans le tchat d'aide » pour l'arrêter.
-- **Sans clé, sans connexion, en cas de panne ou au-delà des limites** : le tchat donne la fiche la plus proche, sans IA. Limites : 40 questions par heure et par personne, 400 par jour et par société ; sur le site public, 15 par heure et par visiteur, 200 par jour en tout (comptées en mémoire, remises à zéro au redémarrage).
-- **Ce qui est envoyé à Anthropic** : la question, les derniers messages du tchat, les fiches et les noms des pages ouvertes à la personne. Aucune donnée enregistrée (clients, commandes, factures, noms de sites) n'est lue pour répondre. La conversation reste dans l'onglet du navigateur.
+- **Réponses automatiques sans IA** : le tchat donne la fiche d'aide la plus proche de la question (fautes de frappe et synonymes compris) et le lien vers la page. Aucune clé, aucun coût, rien n'est envoyé à l'extérieur.
+- **Fiches d'aide** : `lib/aide-fiches.ts`, une par question, avec le public concerné (visiteur, équipe, client, chauffeur, éditeur). À compléter quand un écran change ou quand une question revient souvent.
+- La conversation reste dans l'onglet du navigateur et s'efface quand une autre personne se connecte.
 
 ## Tests automatiques
 

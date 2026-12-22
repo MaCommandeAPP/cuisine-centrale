@@ -506,7 +506,6 @@ model Parametres {
   smtpUrl              String? // serveur d'envoi des e-mails de la société (sinon : aucun envoi)
   mailFrom             String? // expéditeur des e-mails, ex. Cuisine Dupont <commandes@dupont.fr>
   cleIa                String? // clé de l'API Claude de la société (fiches recettes et allotissement par IA)
-  aideIa               Boolean      @default(true) // le tchat d'aide répond avec l'IA quand une clé est disponible (sinon : fiches d'aide seulement)
   premiersPasLe        DateTime? // assistant de premier paramétrage terminé
   logo                 Bytes? // logo de la société (PNG, JPEG ou WebP)
   logoType             String?

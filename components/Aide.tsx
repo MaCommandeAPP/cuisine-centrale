@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { LONGUEUR_QUESTION, type MessageAide } from "@/lib/aide-messages";
 import { NOM_LOGICIEL } from "@/lib/logiciel";
 import Marmite from "./Marmite";
 import TexteAide from "./TexteAide";
@@ -11,8 +10,8 @@ import s from "./Aide.module.css";
 // Tchat d'aide, sur toutes les pages : la marmite en bas à droite l'ouvre.
 // Le serveur (app/aide/route.ts) sait à qui il parle ; la conversation reste dans l'onglet du navigateur, rien n'est enregistré.
 
-type Message = MessageAide & { autres?: string[] };
-type Infos = { profil: string; ia: boolean; suggestions: string[] };
+type Message = { role: "user" | "assistant"; content: string; autres?: string[] };
+type Infos = { profil: string; suggestions: string[] };
 
 const MEMOIRE = "aide";
 function relire(profil: string): Message[] {
@@ -34,7 +33,7 @@ export default function Aide() {
 
   // Une autre personne s'est connectée sur ce poste : sa conversation repart de zéro
   const actualiser = useCallback(async () => {
-    const r = await fetch("/aide", { cache: "no-store" }).catch(() => null);
+    const r = await fetch(`/aide?chemin=${encodeURIComponent(chemin)}`, { cache: "no-store" }).catch(() => null);
     if (!r?.ok || (r.status !== 204 && !r.headers.get("content-type")?.includes("json"))) return;
     const lu: Infos | null = r.status === 204 ? null : await r.json();
     if ((lu?.profil ?? null) !== profil.current) {
@@ -43,8 +42,8 @@ export default function Aide() {
       setMessages(lu ? relire(lu.profil) : []);
     }
     setInfos(lu);
-  }, []);
-  useEffect(() => { actualiser(); }, [actualiser, chemin, ouvert]);
+  }, [chemin]);
+  useEffect(() => { actualiser(); }, [actualiser, ouvert]);
 
   useEffect(() => {
     if (attente || !profil.current) return;
@@ -75,21 +74,10 @@ export default function Aide() {
     envoi.current = c;
     setMessages(suite); setSaisie(""); setAttente(true);
     try {
-      const r = await fetch("/aide", { method: "POST", headers: { "Content-Type": "application/json" }, signal: c.signal, body: JSON.stringify({ chemin, messages: suite.slice(-8).map(({ role, content }) => ({ role, content })) }) });
-      if (!r.ok || !r.body) throw new Error();
-      if (r.headers.get("content-type")?.includes("json")) {
-        const j = await r.json();
-        repondre(j.texte, j.autres);
-      } else {
-        const lecteur = r.body.pipeThrough(new TextDecoderStream()).getReader();
-        let texte = "";
-        for (;;) {
-          const { done, value } = await lecteur.read();
-          if (done) break;
-          texte += value;
-          repondre(texte);
-        }
-      }
+      const r = await fetch("/aide", { method: "POST", headers: { "Content-Type": "application/json" }, signal: c.signal, body: JSON.stringify({ chemin, question: q }) });
+      if (!r.ok) throw new Error();
+      const j: { texte: string; autres: string[] } = await r.json();
+      repondre(j.texte, j.autres);
     } catch {
       if (!c.signal.aborted) repondre("Je n'arrive pas à répondre pour le moment. Vérifiez votre connexion Internet, puis reposez votre question.");
     } finally {
@@ -120,11 +108,11 @@ export default function Aide() {
             {sujets.length > 0 && <div className={s.sujets}>{sujets.map((q) => <button key={q} type="button" onClick={() => demander(q)}>{q}</button>)}</div>}
           </div>
           <form className={s.saisie} onSubmit={(e) => { e.preventDefault(); demander(saisie); }}>
-            <textarea ref={champ} rows={1} value={saisie} maxLength={LONGUEUR_QUESTION} aria-label="Votre question" placeholder="Votre question" onChange={(e) => setSaisie(e.target.value)}
+            <textarea ref={champ} rows={1} value={saisie} maxLength={300} aria-label="Votre question" placeholder="Votre question" onChange={(e) => setSaisie(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); demander(saisie); } }} />
             <button disabled={attente || !saisie.trim()} aria-label="Envoyer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M6 11l6-6 6 6" /></svg></button>
           </form>
-          <p className={s.mention}>{infos.ia ? "Réponses rédigées par une IA (Claude, d'Anthropic) : elles peuvent contenir des erreurs. N'écrivez ni mot de passe ni donnée personnelle." : "Réponses tirées de l'aide du logiciel."}</p>
+          <p className={s.mention}>Réponses automatiques tirées de l&apos;aide du logiciel.</p>
         </section>
       )}
     </div>

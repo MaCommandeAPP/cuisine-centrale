@@ -20,7 +20,7 @@ export async function enregistrerReglagesSociete(f: FormData) {
   if (smtpUrl && !/^smtps?:\/\//i.test(smtpUrl)) redirect(`/admin/parametres?erreur=${encodeURIComponent("L'adresse du serveur d'e-mails doit commencer par smtp:// ou smtps://")}#emails`);
   const cleIa = secret(f, "cleIa", p.cleIa);
   if (cleIa && !cleIa.startsWith("sk-ant-")) redirect(`/admin/parametres?erreur=${encodeURIComponent("La clé de l'API Claude commence par sk-ant-")}#ia`);
-  await db.parametres.update({ where: { id: 1 }, data: { mailFrom: opt(f, "mailFrom"), smtpUrl, cleIa, aideIa: f.get("aideIa") === "on" } });
+  await db.parametres.update({ where: { id: 1 }, data: { mailFrom: opt(f, "mailFrom"), smtpUrl, cleIa } });
   redirect("/admin/parametres?ok=1#emails");
 }
 

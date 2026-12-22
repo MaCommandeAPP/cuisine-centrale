@@ -5,7 +5,7 @@ process.env.DOMAINE_PRINCIPAL = "macommande.fr";
 import { lireSaisieSociete } from "../lib/hote";
 import { adresseSociete } from "../lib/societes";
 import { MODULE_CUISINE, MODULES_GESTION } from "../lib/modules";
-import { PRESENTATION_MODULES } from "../lib/site-vitrine";
+import { SOLUTIONS } from "../lib/site-vitrine";
 
 test("la société se retrouve par son identifiant, son nom ou son adresse", () => {
   const dupont = { type: "sous-domaine", identifiant: "dupont" };
@@ -22,6 +22,6 @@ test("l'adresse d'une société est la même depuis le site, avec ou sans www, e
   for (const hote of ["macommande.fr", "www.macommande.fr", "editeur.macommande.fr"]) assert.equal(adresseSociete({ identifiant: "dupont", domaine: null }, hote), "https://dupont.macommande.fr");
 });
 
-test("chaque module vendu a sa présentation sur le site", () => {
-  assert.deepEqual(Object.keys(PRESENTATION_MODULES).sort(), [MODULE_CUISINE, ...MODULES_GESTION].map((m) => m.cle).sort());
+test("chaque module vendu est présenté une fois dans les solutions du site", () => {
+  assert.deepEqual(SOLUTIONS.flatMap((x) => x.modules).sort(), [MODULE_CUISINE, ...MODULES_GESTION].map((m) => m.cle).sort());
 });

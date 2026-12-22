@@ -36,9 +36,9 @@ function Plateau({ x, nom, l, etiquette = 24, fond, bord, children }: { x: numbe
 const HARICOTS = [[-46, 22, -20], [-40, 34, 8], [-30, 44, -8], [-50, 8, 14], [-26, 26, 24], [-16, 50, -16], [-34, 14, -30]];
 const CAROTTES = [[30, -34], [48, -16], [26, -10], [50, 8], [34, 14], [12, -44]];
 
-export function LignePlateaux({ className }: { className?: string }) {
+export function LignePlateaux({ className, cadre = "0 0 1440 460", titre = "Trois plateaux-repas vus de dessus sur une ligne de self : un pour un EHPAD, un pour une école, un pour une entreprise" }: { className?: string; cadre?: string; titre?: string }) {
   return (
-    <svg className={className} viewBox="0 0 1440 460" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Trois plateaux-repas vus de dessus sur une ligne de self : un pour un EHPAD, un pour une école, un pour une entreprise">
+    <svg className={className} viewBox={cadre} preserveAspectRatio="xMidYMid slice" role="img" aria-label={titre}>
       {/* Rails du self */}
       <path d="M0 40h1440v380H0z" fill="#dbe3f0" /><path d="M0 40h1440v14H0z" fill="#fff" /><path d="M0 406h1440v10H0z" fill="#fff" /><path d="M0 416h1440v44H0z" fill="#aebbd2" />
       {[110, 190, 270, 350].map((y) => <g key={y}><path d={`M0 ${y}h1440v16H0z`} fill="#f6f9fe" /><path d={`M0 ${y + 16}h1440v7H0z`} fill="#aebbd2" /></g>)}
@@ -118,6 +118,46 @@ export function SceneHaccp({ className }: { className?: string }) {
       <path d="M284 70h84v112h-84z" fill={OMBRE} /><path d="M276 62h84v112h-84z" fill="#fff" /><path d="M286 74h64v40h-64z" fill="#17663f" />
       <text x="318" y="103" textAnchor="middle" fontSize="26" fontWeight="700" fill="#fff">3 °C</text>
       <path d="M292 142l16 16 32-32" stroke="#17a35f" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </svg>
+  );
+}
+
+/** Production : la marmite et les bacs gastro à remplir. */
+export function SceneProduction({ className }: { className?: string }) {
+  const bacs: [number, string, string][] = [[212, "#e8701e", "#ffa95c"], [296, "#5fae57", "#86cc74"]];
+  return (
+    <svg {...scene} className={className}>
+      <path d="M0 0h400v260H0z" fill="#f7d23e" /><path d="M0 196h400v64H0z" fill="#dbe3f0" /><path d="M0 196h400v10H0z" fill="#fff" />
+      <path d="M92 44c-12-14 12-20 0-34M126 44c-12-14 12-20 0-34" stroke="#fff" strokeWidth="7" strokeLinecap="round" fill="none" />
+      <path d="M34 78h152v106q0 14-14 14H48q-14 0-14-14z" fill="#9dabc4" /><path d="M34 78h60v120H48q-14 0-14-14z" fill="#c8d0dd" /><path d="M26 64h168v16H26z" fill="#545b68" />
+      <path d="M14 104h20v12H14zM186 104h20v12h-20z" fill="#545b68" />
+      {bacs.map(([x, c, d]) => <g key={x}><path d={`M${x} 146h76l-6 52h-64z`} fill="#aebbd2" /><path d={`M${x + 4} 134q34-26 68 0v12h-68z`} fill={c} /><circle cx={x + 26} cy="134" r="8" fill={d} /><circle cx={x + 50} cy="136" r="8" fill={d} /><path d={`M${x - 4} 144h84v9h-84z`} fill="#fff" /><rect x={x + 18} y="166" width="40" height="18" rx="2" fill="#fff" /><path d={`M${x + 24} 172h28M${x + 24} 178h18`} stroke="#545b68" strokeWidth="2.5" /></g>)}
+    </svg>
+  );
+}
+
+/** Livraisons : le camion et son hayon chargé de caisses. */
+export function SceneLivraisons({ className }: { className?: string }) {
+  const caisses: [number, number, string, number][] = [[62, 66, "#7fb0ff", 9], [110, 66, "#dfeaff", 10], [158, 66, "#ff9a3d", 12], [62, 122, "#ff9a3d", 1], [110, 122, "#ff9a3d", 1], [158, 122, "#7fb0ff", 3]];
+  return (
+    <svg {...scene} className={className}>
+      <path d="M0 0h400v260H0z" fill="#7fb0ff" /><path d="M0 150q110-50 220-14t180-20v110H0z" fill="#4a80e6" /><path d="M0 214h400v46H0z" fill="#1e2228" />
+      <path d="M40 40h196v160H40z" fill="#fff" /><path d="M54 54h168v122H54z" fill="#243049" />
+      {caisses.map(([x, y, c, n]) => <g key={`${x}${y}`}><rect x={x} y={y} width="44" height="44" rx="4" fill={c} /><text x={x + 22} y={y + 30} textAnchor="middle" fontSize="20" fontWeight="700" fill="#14171c">{n}</text></g>)}
+      <path d="M244 96h54q12 0 18 11l30 48q4 6 4 14v31H244z" fill="#fff" /><path d="M258 110h38q6 0 9 5l22 36h-69z" fill="#1d4fb0" /><path d="M40 186h310v14H40z" fill="#d3def2" /><path d="M336 168h14v14h-14z" fill="#ff9a3d" />
+      {[92, 292].map((x) => <g key={x}><circle cx={x} cy="204" r="25" fill="#14171c" /><circle cx={x} cy="204" r="12" fill="#c8d0dd" /></g>)}
+    </svg>
+  );
+}
+
+/** Gestion : la facture du mois et la courbe des coûts. */
+export function SceneGestion({ className }: { className?: string }) {
+  return (
+    <svg {...scene} className={className}>
+      <path d="M0 0h400v260H0z" fill="#1d4fb0" /><path d="M0 206h400v54H0z" fill="#173f8d" />
+      <path d="M60 36h150v190H60z" fill={OMBRE} /><path d="M50 26h150v190H50z" fill="#fff" /><path d="M66 44h54v14H66z" fill="#2563d9" />
+      <path d="M66 80h118M66 98h118M66 116h118M66 134h76" stroke="#c8d0dd" strokeWidth="6" strokeLinecap="round" /><path d="M112 164h72v30h-72z" fill="#ff9a3d" /><text x="148" y="186" textAnchor="middle" fontSize="20" fontWeight="700" fill="#14171c">€ HT</text>
+      {[[234, 60, "#7fb0ff"], [268, 92, "#7fb0ff"], [302, 76, "#7fb0ff"], [336, 122, "#ff9a3d"]].map(([x, h, c]) => <path key={x} d={`M${x} ${206 - Number(h)}h24v${h}h-24z`} fill={String(c)} />)}
     </svg>
   );
 }

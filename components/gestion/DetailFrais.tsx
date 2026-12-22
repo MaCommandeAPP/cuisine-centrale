@@ -20,11 +20,12 @@ export default async function DetailFrais({ siteId, mois, groupe, modifiable }: 
   const provisions = provs.filter((p) => groupeDe(p.categorie) === groupe && provisionCouvre(p, mois));
   const actives = provisions.filter((p) => provisionActive(p, mois)), soldees = provisions.filter((p) => !provisionActive(p, mois));
   const champs = (id: number) => <><input type="hidden" name="siteId" value={siteId} /><input type="hidden" name="mois" value={mois} /><input type="hidden" name="id" value={id} /></>;
+  const nom = groupe === "PERSONNEL" ? "Factures de personnel" : "Factures";
   const q = `mois=${mois}&poste=${groupe}`, b = `/gestion/${siteId}/compte`;
   return (
     <>
       <div className="tableau">
-        <div className="cm-bloc-titre"><h3>Factures <span className="cm-nombre">{factures.length}</span></h3><strong>{euros(factures.reduce((t, d) => t + d.montantHT, 0), 2)} HT</strong></div>
+        <div className="cm-bloc-titre"><h3>{nom} <span className="cm-nombre">{factures.length}</span></h3><strong>{euros(factures.reduce((t, d) => t + d.montantHT, 0), 2)} HT</strong></div>
         <table className="table-gestion">
           <thead><tr><th>Date</th><th>Fournisseur</th><th>Rubrique</th><th>Facture</th><th className="n">HT</th><th>État</th>{modifiable && <th></th>}</tr></thead>
           <tbody>

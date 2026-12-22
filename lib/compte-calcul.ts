@@ -6,8 +6,10 @@ export const GROUPES_FRAIS = [
   { code: "FINANCIERS", libelle: "Frais financiers" },
   { code: "GESTION", libelle: "Frais de gestion" },
 ] as const;
-export type GroupeFrais = (typeof GROUPES_FRAIS)[number]["code"];
-export const groupeValide = (g: string | null | undefined): GroupeFrais => GROUPES_FRAIS.find((x) => x.code === g)?.code ?? "GENERAUX";
+/** Lignes du compte où peut aller une rubrique de facture : les frais, et le personnel (intérim, formation…). */
+export const GROUPES_RUBRIQUES = [{ code: "PERSONNEL", libelle: "Personnel" }, ...GROUPES_FRAIS] as const;
+export type GroupeFrais = (typeof GROUPES_RUBRIQUES)[number]["code"];
+export const groupeValide = (g: string | null | undefined): GroupeFrais => GROUPES_RUBRIQUES.find((x) => x.code === g)?.code ?? "GENERAUX";
 
 /** Lignes du compte, dans l'ordre d'affichage. Les ventes sont positives, les charges négatives. */
 export const POSTES_COMPTE = [
@@ -64,6 +66,37 @@ export function construireCompte(m: Mouvements, avant: Mouvements, reference: Ma
   return { postes, depenses: total(true), resultat: total(false), jours: { n1: jours1, fdm: m.jours }, repas: { n1: repas1, fdm: m.repas } };
 }
 export type Compte = ReturnType<typeof construireCompte>;
+
+/** Rubrique des factures d'agences d'intérim. */
+export const RUBRIQUE_INTERIM = "Intérim";
+/** Heures mensuelles d'un temps plein (35 h par semaine). */
+export const HEURES_TEMPS_PLEIN = 151.67;
+
+const JOUR = 86400000;
+/** Découpe une mission par mois ; les heures suivent les jours du lundi au vendredi (tous les jours s'il n'y en a pas). */
+export function decouperMission(debut: Date, fin: Date, heures: number) {
+  const jours: Date[] = [];
+  for (let t = debut.getTime(); t <= fin.getTime(); t += JOUR) jours.push(new Date(t));
+  const ouvre = (d: Date) => d.getUTCDay() !== 0 && d.getUTCDay() !== 6;
+  const comptes = jours.some(ouvre) ? jours.filter(ouvre) : jours;
+  const mois = [...new Set(jours.map((d) => d.toISOString().slice(0, 7)))];
+  let reste = heures;
+  const parts = mois.map((m, i) => {
+    const duMois = jours.filter((d) => d.toISOString().startsWith(m));
+    const h = i === mois.length - 1 ? reste : heures * comptes.filter((d) => d.toISOString().startsWith(m)).length / comptes.length;
+    const arrondies = Math.round(h * 100) / 100;
+    reste -= arrondies;
+    return { mois: m, debut: duMois[0], fin: duMois[duMois.length - 1], heures: arrondies };
+  });
+  return parts.filter((p) => p.heures > 0);
+}
+
+type MissionCalc = { heuresPrevues: number; tauxHT: number; heuresFacturees: number | null; ecartAccepte: boolean; depenseId: number | null };
+/** Heures à retenir : celles de la facture quand elle est arrivée, sinon les heures prévues. */
+export const heuresMission = (m: MissionCalc) => (m.depenseId !== null ? m.heuresFacturees ?? m.heuresPrevues : m.heuresPrevues);
+export const montantMission = (m: MissionCalc) => Math.round(heuresMission(m) * m.tauxHT * 100) / 100;
+export const ecartMission = (m: MissionCalc) => Math.round((heuresMission(m) - m.heuresPrevues) * 100) / 100;
+export const ecartATraiter = (m: MissionCalc) => ecartMission(m) !== 0 && !m.ecartAccepte;
 
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, " ").trim();
 const nombre = (t: string) => {

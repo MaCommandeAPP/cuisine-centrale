@@ -6,8 +6,8 @@ import { redirect } from "next/navigation";
 import { db } from "./db";
 import { versDate } from "./dates";
 import { envoiBloquant, exigerSiteGestion, libelleMois, moisSuivant, moisValide, decadeDuJour } from "./gestion";
-import { exigerCompte, rubriquesFrais } from "./compte";
-import { lireReference, provisionActive, provisionCouvre, POSTES_REFERENCE, typePiece } from "./compte-calcul";
+import { exigerCompte, moduleDuGroupe, pageDuGroupe, rubriquesFrais } from "./compte";
+import { lireReference, provisionActive, provisionCouvre, POSTES_REFERENCE, RUBRIQUE_INTERIM, typePiece } from "./compte-calcul";
 import { lireTableau } from "./import-mercuriale";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -26,7 +26,7 @@ export type ResultatFacture = { erreur?: string };
 /** Une facture : une dépense par rubrique, la même pièce jointe, et les provisions qu'elle remplace. */
 export async function enregistrerFactureFrais(_: ResultatFacture, f: FormData): Promise<ResultatFacture> {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId, "frais");
+  await exigerSiteGestion(siteId);
   const date = txt(f, "date"), echeance = txt(f, "echeance");
   if (!dateOk(date)) return { erreur: "Indiquez la date de la facture." };
   if (echeance && !dateOk(echeance)) return { erreur: "La date d'échéance n'est pas valable." };
@@ -42,6 +42,8 @@ export async function enregistrerFactureFrais(_: ResultatFacture, f: FormData): 
   if (!lignes.length || lignes.some((l) => l.montantHT === null)) return { erreur: "Indiquez le montant HT de chaque rubrique." };
   if (lignes.some((l) => !rubriques.some((r) => r.libelle === l.categorie))) return { erreur: "Choisissez une rubrique pour chaque montant." };
 
+  for (const g of new Set(lignes.map((l) => groupeDe(l.categorie)))) await exigerSiteGestion(siteId, moduleDuGroupe(g));
+
   const fichier = f.get("piece");
   let piece: { nom: string; type: string; contenu: Uint8Array<ArrayBuffer> } | null = null;
   if (fichier instanceof File && fichier.size > 0) {
@@ -56,6 +58,15 @@ export async function enregistrerFactureFrais(_: ResultatFacture, f: FormData): 
   const provisions = await db.provision.findMany({ where: { id: { in: ids }, siteId }, include: { soldes: { select: { mois: true } } } });
   if (provisions.length !== new Set(ids).size || provisions.some((p) => !provisionActive(p, mois))) return { erreur: `Une provision choisie ne compte plus en ${libelleMois(mois).toLowerCase()}. Rechargez la page.` };
 
+  // Missions d'intérim réglées par cette facture, avec les heures que l'agence a comptées
+  const idsMissions = [...new Set(f.getAll("mission").map(Number))].filter(Number.isInteger);
+  const missions = idsMissions.map((id) => ({ id, heures: nombre(txt(f, `heures_${id}`)) }));
+  if (missions.length) {
+    if (!lignes.some((l) => l.categorie === RUBRIQUE_INTERIM)) return { erreur: `Mettez un montant dans la rubrique « ${RUBRIQUE_INTERIM} » pour régler une mission.` };
+    if (missions.some((m) => m.heures === null || m.heures <= 0)) return { erreur: "Indiquez les heures facturées de chaque mission cochée." };
+    if (await db.missionInterim.count({ where: { id: { in: idsMissions }, siteId, mois, depenseId: null } }) !== idsMissions.length) return { erreur: "Une mission choisie a déjà sa facture ou n'est pas dans ce mois. Rechargez la page." };
+  }
+
   await db.$transaction(async (tx) => {
     const pieceId = piece ? (await tx.pieceJointe.create({ data: { siteId, ...piece }, select: { id: true } })).id : null;
     const creees: { id: number; categorie: string }[] = [];
@@ -68,20 +79,23 @@ export async function enregistrerFactureFrais(_: ResultatFacture, f: FormData): 
       select: { id: true, categorie: true },
     }));
     for (const p of provisions) await tx.soldeProvision.create({ data: { provisionId: p.id, mois, depenseId: (creees.find((d) => d.categorie === p.categorie) ?? creees[0]).id } });
+    const interim = creees.find((d) => d.categorie === RUBRIQUE_INTERIM);
+    for (const m of missions) await tx.missionInterim.update({ where: { id: m.id }, data: { depenseId: interim!.id, heuresFacturees: arrondi(m.heures!), ecartAccepte: false } });
   });
   revalidatePath(`/gestion/${siteId}`, "layout");
-  redirect(`/gestion/${siteId}/compte?mois=${mois}&poste=${groupeDe(lignes[0].categorie)}&ok=facture`);
+  redirect(`${pageDuGroupe(siteId, groupeDe(lignes[0].categorie), mois, missions.length ? "interim" : "factures")}&ok=facture`);
 }
 
 /** Création, ou modification à partir du mois affiché (les mois d'avant gardent leur montant). */
 export async function enregistrerProvision(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId, "frais");
+  await exigerSiteGestion(siteId);
   const mois = moisValide(txt(f, "mois")), id = ent(f, "id");
   const retour = `/gestion/${siteId}/compte/provision?mois=${mois}${id ? `&id=${id}` : ""}`;
   const { rubriques, groupeDe } = await rubriquesFrais();
   const montant = nombre(txt(f, "montantHT")), categorie = txt(f, "categorie");
   const ancienne = id ? await db.provision.findFirst({ where: { id, siteId } }) : null;
+  for (const c of [categorie, ancienne?.categorie]) if (c) await exigerSiteGestion(siteId, moduleDuGroupe(groupeDe(c)));
   if (id && (!ancienne || !provisionCouvre({ ...ancienne, soldes: [] }, mois))) err(`/gestion/${siteId}/compte?mois=${mois}`, "Provision introuvable pour ce mois.");
   if (!montant || montant < 0) err(retour, "Indiquez un montant HT supérieur à zéro.");
   if (!rubriques.some((r) => r.libelle === categorie) && categorie !== ancienne?.categorie) err(retour, "Choisissez une rubrique.");
@@ -98,18 +112,20 @@ export async function enregistrerProvision(f: FormData) {
     }
   });
   revalidatePath(`/gestion/${siteId}`, "layout");
-  redirect(`/gestion/${siteId}/compte?mois=${mois}&poste=${groupeDe(categorie)}&ok=provision`);
+  redirect(`${pageDuGroupe(siteId, groupeDe(categorie), mois)}&ok=provision`);
 }
 
 async function provisionDuMois(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId, "frais");
+  await exigerSiteGestion(siteId);
   const mois = moisValide(txt(f, "mois"));
   const p = await db.provision.findFirst({ where: { id: ent(f, "id") ?? 0, siteId }, include: { soldes: { select: { mois: true } } } });
   const page = `/gestion/${siteId}/compte?mois=${mois}`;
   if (!p || !provisionCouvre(p, mois)) err(page, "Provision introuvable pour ce mois.");
   const { groupeDe } = await rubriquesFrais();
-  return { siteId, mois, p: p!, retour: `${page}&poste=${groupeDe(p!.categorie)}` };
+  const groupe = groupeDe(p!.categorie);
+  await exigerSiteGestion(siteId, moduleDuGroupe(groupe));
+  return { siteId, mois, p: p!, retour: pageDuGroupe(siteId, groupe, mois) };
 }
 
 /** Solder sans facture : la charge n'aura pas lieu ce mois-ci. */

@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { alertes, analyseSite, bornesDecade, COULEUR_ENVOI, DECADES, decadeTerminee, euros, libelleMois, LIBELLE_ENVOI, moisSuivant, moisValide, pct } from "@/lib/gestion";
-import { compteDuMois, exigerCompte, rubriquesFrais } from "@/lib/compte";
-import { GROUPES_FRAIS, POSTES_COMPTE, provisionActive, type PosteCompte } from "@/lib/compte-calcul";
+import { compteDuMois, exigerCompte, pageDuGroupe, rubriquesFrais } from "@/lib/compte";
+import { GROUPES_FRAIS, montantMission, POSTES_COMPTE, provisionActive, type PosteCompte } from "@/lib/compte-calcul";
 import { db } from "@/lib/db";
+import { aujourdhuiISO } from "@/lib/dates";
 import BoutonImprimer from "@/components/BoutonImprimer";
 import Kpi from "@/components/gestion/Kpi";
 import PanneauCompte from "@/components/gestion/PanneauCompte";
@@ -14,7 +16,7 @@ const OK: Record<string, string> = { facture: "Facture enregistrée.", provision
 const SAISIES: Record<string, { module: string; page: string; titre: string }[]> = {
   VENTES: [{ module: "ventes", page: "ventes", titre: "Ventes" }, { module: "factures", page: "factures", titre: "Factures et MAD" }],
   DENREES: [{ module: "achats", page: "achats", titre: "Achats (factures)" }, { module: "achats", page: "stocks", titre: "Stocks et inventaire" }],
-  PERSONNEL: [{ module: "personnel", page: "personnel", titre: "Personnel et paie" }],
+  PERSONNEL: [],
 };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ mois?: string; poste?: string; ok?: string; erreur?: string }> }) {
@@ -22,6 +24,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const mois = moisValide(sp.mois);
   const poste = POSTES_COMPTE.find((p) => p.code === sp.poste)?.code ?? null;
+  if (poste === "PERSONNEL" && ouvert("personnel")) redirect(`/gestion/${site.id}/personnel?mois=${mois}`);
   const c = await compteDuMois(site, mois);
   const b = `/gestion/${site.id}`, q = `mois=${mois}`;
   const groupe = GROUPES_FRAIS.find((g) => g.code === poste);
@@ -62,7 +65,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <tbody>{lignes.map((l) => <tr key={l.libelle}><td>{l.libelle}</td><td className="n">{l.n1 === null ? "—" : euros(l.n1, 2)}</td><td className="n">{euros(l.fdm ?? 0, 2)}</td><td className="n">{l.compte === null ? "—" : euros(l.compte, 2)}</td></tr>)}
             {!lignes.length && <tr><td colSpan={4} className="muted">Aucune saisie ce mois-ci.</td></tr>}</tbody>
         </table></div>
-        {poste === "PERSONNEL" && <p className="muted">La colonne Compte reste vide tant que la paie réelle n&apos;est pas importée.</p>}
+        {poste === "PERSONNEL" && <p className="muted">Le détail par personne demande le module « Personnel et paie ».</p>}
         {liens.length > 0 && <div className="ligne">{liens.map((s) => <Link key={s.page} className="bouton second" href={`${b}/${s.page}?${q}`}>{s.titre}</Link>)}</div>}
       </>
     );
@@ -78,6 +81,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const coutRepas = repas ? -c.depenses.fdm / repas : null, coutRepas1 = repas1 && c.depenses.n1 !== null ? -c.depenses.n1 / repas1 : null;
     const ecarts = c.postes.slice(1).filter((p) => p.fdm || p.n1).map((p) => ({ code: p.code, libelle: p.libelle, fdm: repas ? -p.fdm / repas : 0, n1: repas1 && p.n1 !== null ? -p.n1 / repas1 : null }));
     const max = Math.max(0.01, ...ecarts.flatMap((e) => [e.fdm, e.n1 ?? 0]));
+    // Missions terminées dont l'agence n'a pas envoyé la facture, regroupées par agence
+    const agences = Map.groupBy(a.missions.filter((m) => m.depenseId === null && m.fin.toISOString().slice(0, 10) < aujourdhuiISO()), (m) => m.agence);
+    const lienInterim = ouvert("personnel") ? `${b}/personnel?${q}&onglet=interim` : null;
     const attendues = provisions.filter((p) => p.moisFin === p.moisDebut && provisionActive(p, mois));
     const rappels = alertes(a, site).filter((x) => !x.startsWith("Résultat négatif") && !x.startsWith("EGalim"));
     return (
@@ -110,8 +116,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <h3>À compléter</h3>
             <ul className="cm-liste">
               {rappels.map((x) => <li key={x}>{x}</li>)}
-              {attendues.map((p) => <li key={p.id}><Link href={`${b}/compte?${q}&poste=${groupeDe(p.categorie)}`}>Facture attendue : {p.fournisseur ?? p.categorie}</Link><small>provision de {euros(p.montantHT, 2)}</small></li>)}
-              {!rappels.length && !attendues.length && <li>Rien à signaler.</li>}
+              {attendues.map((p) => <li key={p.id}><Link href={pageDuGroupe(site.id, groupeDe(p.categorie), mois)}>Facture attendue : {p.fournisseur ?? p.categorie}</Link><small>provision de {euros(p.montantHT, 2)}</small></li>)}
+              {[...agences].map(([agence, l]) => <li key={agence}>{lienInterim ? <Link href={lienInterim}>Facture d&apos;intérim attendue : {agence}</Link> : <span>Facture d&apos;intérim attendue : {agence}</span>}<small>{l.length} mission{l.length > 1 ? "s" : ""}, {euros(l.reduce((t, m) => t + montantMission(m), 0), 2)}</small></li>)}
+              {a.ecartsInterim.length > 0 && <li>{lienInterim ? <Link href={lienInterim}>Heures d&apos;intérim différentes du prévu</Link> : <span>Heures d&apos;intérim différentes du prévu</span>}<small>{a.ecartsInterim.length} mission{a.ecartsInterim.length > 1 ? "s" : ""} à vérifier</small></li>}
+              {!rappels.length && !attendues.length && !agences.size && !a.ecartsInterim.length && <li>Rien à signaler.</li>}
             </ul>
           </div>
           <div className="carte">

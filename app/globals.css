@@ -1221,7 +1221,7 @@ main > .cm, main > .cm-facture { max-width:1500px; }
 .cm-legende { font-size:11.5px; color:var(--texte-3); margin:0; padding:10px 16px; line-height:1.5; }
 .cm-fond-VENTES { background:#2563d9; } .cm-fond-DENREES { background:#c2352b; } .cm-fond-PERSONNEL { background:#17804d; } .cm-fond-TRANSPORTS { background:#5b6472; }
 .cm-fond-GENERAUX { background:#6d3fc9; } .cm-fond-FINANCIERS { background:#b7791f; } .cm-fond-GESTION { background:#0e7490; }
-.cm-detail .cm-kpis { margin:0 0 16px; align-items:stretch; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); }
+.cm-detail .cm-kpis { margin:0 0 16px; align-items:stretch; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); }
 .cm-detail h3 { margin:0 0 10px; } .cm-detail small { display:block; color:var(--texte-3); font-size:12px; font-weight:400; }
 .cm-bloc-titre { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:11px 12px; } .cm-bloc-titre h3 { margin:0; } .cm-bloc-titre strong { font-variant-numeric:tabular-nums; }
 .cm-nombre { background:#eef1f4; color:var(--texte-2); border-radius:999px; padding:1px 8px; font-size:11.5px; font-weight:600; margin-left:4px; }
@@ -1247,3 +1247,15 @@ main > .cm, main > .cm-facture { max-width:1500px; }
 @media (max-width: 600px) { .cm-barre, .cm-ecarts th:nth-child(2) { display:none; } .cm-repartition th { display:none; } .cm-repartition tr { display:flex; flex-wrap:wrap; align-items:center; } .cm-repartition tbody td:first-child { flex:1 0 100%; border-bottom:0; } }
 @media (max-width: 480px) { .cm-compte table { font-size:12px; } .cm-compte td, .cm-compte th { padding-left:4px; padding-right:4px; } .cm-compte td:last-child, .cm-compte th:last-child { padding-right:8px; } .cm-poste svg { display:none; } }
 @media print { .cm-colonnes { grid-template-columns:minmax(0,1fr); } .cm-compte, .cm-detail { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
+/* Personnel : missions d'intérim, heures, répartition de la masse salariale */
+.cm-detail .table-gestion .cm-actions { gap:2px 10px; } .cm-saisie { width:74px; text-align:right; padding:5px 8px; }
+.cm-detail details > summary { font-weight:600; cursor:pointer; } .cm-detail details[open] > summary { margin-bottom:12px; }
+.cm-ecart { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:12px; } .cm-ecart button { white-space:nowrap; }
+.cm-pile { display:flex; gap:2px; height:20px; margin-bottom:12px; } .cm-pile i { flex-basis:0; min-width:2px; border-radius:2px; }
+.cm-parts { display:flex; flex-wrap:wrap; gap:6px 20px; font-size:13px; color:var(--texte-2); } .cm-parts strong { color:var(--texte); } .cm-parts i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:7px; }
+.cm-part-0 { background:#17804d; } .cm-part-1 { background:#2563d9; } .cm-part-2 { background:#b7791f; } .cm-part-3 { background:#6d3fc9; } .cm-part-4 { background:#0e7490; } .cm-part-5 { background:#5b6472; } .cm-part-6 { background:#a3acb9; }
+.cm-missions { border:1px solid var(--bord); border-radius:4px; padding:4px 14px 10px; margin:16px 0 0; } .cm-missions legend { font-weight:600; padding:0 6px; } .cm-missions p { margin:8px 0 0; font-size:13px; }
+.cm-mission { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; padding:9px 0; border-top:1px solid #eceef1; } .cm-mission:first-of-type { border-top:0; }
+.cm-mission > label:first-child { display:flex; gap:10px; cursor:pointer; } .cm-mission small { display:block; color:var(--texte-2); } .cm-mission small.depasse, .cm-detail small.depasse { color:var(--orange); }
+.cm-heures { display:flex; align-items:center; gap:8px; font-size:13px; } .cm-heures input { width:80px; text-align:right; }
+.cm-interim .cm-actions { justify-content:flex-start; margin-top:4px; } .cm-interim .cm-actions button { padding-left:0; } .cm-interim td > a { display:block; margin-top:4px; font-size:13px; }

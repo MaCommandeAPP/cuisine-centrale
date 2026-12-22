@@ -241,24 +241,26 @@ export async function espaceGestion(u: UtilisateurConnecte, site: SiteGestion): 
     voitHaccp ? db.haccpNonConformite.count({ where: { espace: espaceHaccp, statut: "OUVERTE" } }) : 0,
     adresseLogo(),
   ]);
+  // Le personnel est une ligne du compte du mois ; sans le compte, il reste dans les saisies
+  const compteOuvert = m("frais") || m("pilotage"), personnel = p(`${b}/personnel`, "utilisateurs", "Personnel et intérim");
   const saisies: [string, PageApp][] = [
     ["effectifs", p(`${b}/effectifs`, "convives", "Effectifs")],
     ["achats", p(`${b}/achats`, "panier", "Achats (factures)")],
     ["achats", p(`${b}/stocks`, "produits", "Stocks et inventaire")],
-    ["personnel", p(`${b}/personnel`, "utilisateurs", "Personnel et paie")],
+    ...(compteOuvert ? [] : [["personnel", personnel] as [string, PageApp]]),
     ["ventes", p(`${b}/ventes`, "commandes", "Ventes")],
     ["factures", p(`${b}/factures`, "recettes", "Factures et MAD")],
   ];
   const NOMS: Record<string, string> = { effectifs: "effectifs", achats: "achats", personnel: "paie", ventes: "ventes", factures: "factures" };
-  const ouvertes = Object.keys(NOMS).filter(m);
+  const ouvertes = Object.keys(NOMS).filter((x) => m(x) && saisies.some(([cle]) => cle === x));
   const reglages = p(`${b}/reglages`, "parametres", "Réglages du site");
   return {
     contexte: `${site.code} · ${site.nom}`, accueil: b, nom: site.code, sousTitre: site.nom, sigle: sigleDe(site.nom), logo,
     estProfil: u.role === "GESTION", compte: equipe ? "/compte" : undefined,
     apps: [
-      ...(m("frais") || m("pilotage") ? [{
+      ...(compteOuvert ? [{
         cle: "compte-mois", titre: "Compte du mois", icone: "analyse", principale: true, detail: m("frais") ? "Résultat, factures hors denrées, provisions" : "Résultat du mois, comparé à N-1",
-        pages: [p(`${b}/compte`, "analyse", "Compte du mois"), p(`${b}/compte/n-1`, "historique", "Chiffres N-1")],
+        pages: [p(`${b}/compte`, "analyse", "Compte du mois"), ...(m("personnel") ? [personnel] : []), p(`${b}/compte/n-1`, "historique", "Chiffres N-1")],
       }] : []),
       m("pilotage")
         ? { cle: "pilotage", titre: "Pilotage", icone: "budget", detail: "Budget, rapport EGalim, réglages", pages: [p(`${b}/budget`, "budget", "Budget"), p(`${b}/rapport`, "recettes", "Rapport et EGalim"), reglages] }

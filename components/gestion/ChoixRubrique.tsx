@@ -1,4 +1,4 @@
-import { GROUPES_FRAIS, type GroupeFrais } from "@/lib/compte-calcul";
+import { GROUPES_RUBRIQUES, type GroupeFrais } from "@/lib/compte-calcul";
 
 export type Rubrique = { libelle: string; groupe: GroupeFrais };
 
@@ -8,7 +8,7 @@ export default function ChoixRubrique({ rubriques, defaut, valeur, onChange, lab
   return (
     <select name="categorie" required aria-label={label} {...(onChange ? { value: valeur, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value) } : { defaultValue: defaut })}>
       {autre && !rubriques.some((r) => r.libelle === autre) && <option>{autre}</option>}
-      {GROUPES_FRAIS.map((g) => {
+      {GROUPES_RUBRIQUES.map((g) => {
         const l = rubriques.filter((r) => r.groupe === g.code);
         return l.length > 0 && <optgroup key={g.code} label={g.libelle}>{l.map((r) => <option key={r.libelle}>{r.libelle}</option>)}</optgroup>;
       })}

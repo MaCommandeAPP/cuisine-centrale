@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { exigerRole, sitesAttribues } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { rubriquesFrais } from "@/lib/compte";
 import { provisionActive } from "@/lib/compte-calcul";
 import { analyseSite, debutMois, depensesDesMois, listeMois, moisSuivant, moisValide, libelleMois, euros, pct } from "@/lib/gestion";
 import { LIBELLE_STATUT_FACTURE, LIBELLE_TYPE_FACTURE, COULEUR_STATUT_FACTURE, totauxFacture } from "@/lib/factures";
@@ -78,10 +79,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
     for (const x of f) { ajouter(cat, x.categorie, x.siteId, x.nbRepas); ajouter(serv, x.service, x.siteId, x.nbRepas); }
     contenu = <><h3>Repas par type de convive</h3><Croise m={cat} titre="Convives" format={n0} /><h3>Repas par service</h3><Croise m={serv} titre="Service" format={n0} /></>;
   } else if (onglet === "achats" || onglet === "frais") {
-    const [d, provisions] = await Promise.all([
+    const { groupeDe } = await rubriquesFrais();
+    const deFrais = <T extends { categorie: string }>(l: T[]) => (onglet === "frais" ? l.filter((x) => groupeDe(x.categorie) !== "PERSONNEL") : l); // l'intérim et la formation sont dans l'onglet Personnel
+    const [toutes, toutesProvisions] = await Promise.all([
       db.depense.findMany({ where: { siteId: { in: ids }, nature: onglet === "achats" ? "DENREES" : "FRAIS", ...depensesDesMois(listeDesMois) }, orderBy: [{ date: "desc" }, { id: "desc" }] }),
       onglet === "frais" ? db.provision.findMany({ where: { siteId: { in: ids }, moisDebut: { lte: mois } }, include: { soldes: { select: { mois: true } } } }) : [],
     ]);
+    const d = deFrais(toutes), provisions = deFrais(toutesProvisions);
     const cat: Somme = new Map(), four: Somme = new Map(), eg: Somme = new Map();
     const LIB_EG: Record<string, string> = { BIO: "Bio", SIQO: "Label / signe de qualité", DURABLE: "Autre durable", NON: "Non EGalim" };
     for (const x of d) { ajouter(cat, x.categorie, x.siteId, x.montantHT); ajouter(four, x.fournisseur ?? "Sans fournisseur", x.siteId, x.montantHT); if (onglet === "achats") ajouter(eg, LIB_EG[x.egalim ?? "NON"] ?? "Non EGalim", x.siteId, x.montantHT); }
@@ -116,7 +120,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
       Promise.all(sites.map(async (s) => ({ s, a: await analyseSite(s.id, debut, mois) }))),
     ]);
     const masse: Somme = new Map();
-    for (const { s, a } of analyses) { ajouter(masse, "Salaires bruts", s.id, a.masseBrute); ajouter(masse, "Charges patronales", s.id, a.chargesPatronales); if (a.interim) ajouter(masse, "Intérim", s.id, a.interim); ajouter(masse, "Masse salariale chargée", s.id, a.personnel); ajouter(masse, "ETP moyens", s.id, a.etp); }
+    for (const { s, a } of analyses) { ajouter(masse, "Salaires bruts", s.id, a.masseBrute); ajouter(masse, "Charges patronales", s.id, a.chargesPatronales); if (a.interim) ajouter(masse, "Intérim", s.id, a.interim); if (a.autresPersonnel) ajouter(masse, "Autres charges de personnel", s.id, a.autresPersonnel); ajouter(masse, "Masse salariale chargée", s.id, a.personnel); ajouter(masse, "ETP moyens", s.id, a.etp); }
     contenu = <>
       <h3>Masse salariale</h3><Croise m={masse} titre="Poste" format={(n) => (n < 100 ? n.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : euros(n))} />
       <h3>Salariés ({salaries.length})</h3>

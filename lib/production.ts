@@ -4,6 +4,7 @@ import { commandesPrevues } from "./previsionnel";
 import type { Base } from "./previsionnel-calcul";
 import { parametresCuisine } from "./parametres";
 import { stocksDe, espaceCuisine } from "./stock";
+import { repasDeCommande } from "./repas";
 import { heureLimiteCommande } from "./dates";
 import type { Prisma, Repas } from "@prisma/client";
 import { COMPOSANTES } from "./constantes";
@@ -119,15 +120,8 @@ export async function calculerProduction(date: Date, repas: Repas, filtre: Prism
     besoins: listeBesoins,
     parFournisseur,
     alertes: [...alertes],
-    totalRepas: commandes.reduce((s, c) => s + Math.max(0, ...groupeParComposante(c.lignes)), 0),
+    totalRepas: commandes.reduce((s, c) => s + [...repasDeCommande(c.lignes).values()].reduce((t, n) => t + n, 0), 0),
   };
-}
-
-// Nombre de repas d'une commande = la composante la plus commandée
-function groupeParComposante(lignes: { quantite: number; recette: { composante: string } }[]) {
-  const m = new Map<string, number>();
-  for (const l of lignes) m.set(l.recette.composante, (m.get(l.recette.composante) ?? 0) + l.quantite);
-  return [...m.values()];
 }
 
 // Allergènes et coût de revient d'une recette par type de convive

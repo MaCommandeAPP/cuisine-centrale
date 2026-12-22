@@ -313,7 +313,7 @@ export type ClientAFacturer = {
 /**
  * Repas livrés en `mois` aux clients de la cuisine centrale `site`, par client, service et type de convive.
  * Une commande compte, pour chaque type de convive, le nombre de repas de sa composante la plus commandée
- * (une portion d'entrée + une de plat + une de dessert = un repas).
+ * (une portion d'entrée + une de plat + une de dessert = un repas ; deux garnitures ensemble comptent une fois).
  */
 export async function livraisonsAFacturer(site: { id: number }, mois: string): Promise<{ clients: ClientAFacturer[]; aDesTarifs: boolean }> {
   const debut = versDate(`${mois}-01`), finMois = versDate(`${moisSuivant(mois)}-01`);

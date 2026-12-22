@@ -21,7 +21,7 @@ export async function enregistrerPrevisions(
   });
   const commandes = await db.commande.findMany({
     where: { date: { in: couples.map((c) => c.reference) }, etablissementId: { in: [...new Set(services.map((s) => s.etablissementId))] }, statut: { not: "BROUILLON" } },
-    select: { etablissementId: true, date: true, repas: true, lignes: { select: { quantite: true, typeConviveId: true, recette: { select: { composante: true } }, typeConvive: { select: { nom: true } } } } },
+    select: { etablissementId: true, date: true, repas: true, lignes: { select: { recetteId: true, texture: true, option: true, quantite: true, typeConviveId: true, recette: { select: { composante: true } }, typeConvive: { select: { nom: true } } } } },
   });
   const cle = (etab: number, date: Date, repas: Repas) => `${etab}|${versISO(date)}|${repas}`;
   const parCle = new Map(commandes.map((c) => [cle(c.etablissementId, c.date, c.repas), c]));

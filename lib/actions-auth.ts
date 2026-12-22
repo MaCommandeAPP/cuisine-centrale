@@ -8,7 +8,7 @@ import { hacherMotDePasse, verifierMotDePasse, motDePasseValide, ouvrirSession, 
 import { multiSocietes } from "./hote";
 import { nouveauJeton, urlBase, envoyerEmail, smtpConfigure } from "./acces";
 import type { Role } from "@prisma/client";
-import { DROITS, FONCTIONS, roleDesDroits } from "./droits";
+import { droitsValides, FONCTIONS, roleDesDroits } from "./droits";
 import { invitationValide } from "./invitations";
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -76,9 +76,9 @@ export async function enregistrerUtilisateur(f: FormData) {
   const moi = await exigerRole("ADMIN");
   const id = Number(txt(f, "id")) || 0;
   const fonction = FONCTIONS.some((x) => x.cle === txt(f, "fonction")) ? txt(f, "fonction") : null;
-  const droits = [...new Set(f.getAll("droits").map(String).filter((d) => DROITS.some((x) => x.cle === d)))];
+  const droits = droitsValides(f.getAll("droits").map(String));
   // Sans droit coché, le compte doit avoir au moins un code de gestion : ce sont alors les modules du code qui donnent accès
-  if (!droits.length && !f.getAll("sites").length) err("/admin/utilisateurs", "Cochez au moins un droit ou un code de gestion pour ce compte.");
+  if (!droits.some((d) => !d.startsWith("g:")) && !f.getAll("sites").length) err("/admin/utilisateurs", "Cochez au moins un droit ou un code de gestion pour ce compte.");
   const role = roleDesDroits(droits) as Role;
   const mdp = txt(f, "motDePasse");
   if (mdp) { const pb = motDePasseValide(mdp); if (pb) err("/admin/utilisateurs", pb); }

@@ -7,12 +7,12 @@ export const dynamic = "force-dynamic";
 const fmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
 // Envois des factures fournisseurs par décade : tous les sites (administrateur) ou ceux du secteur (directeur)
-export default async function ListeEnvois({ u, base: b, sp }: { u: UtilisateurConnecte; base: string; sp: { mois?: string; ok?: string } }) {
+export default async function ListeEnvois({ u, permis = null, base: b, sp }: { u: UtilisateurConnecte; permis?: number[] | null; base: string; sp: { mois?: string; ok?: string } }) {
   const directeur = u.role === "DIRECTEUR";
   const mois = moisValide(sp.mois);
   const [sites, envois] = await Promise.all([
-    db.siteGestion.findMany({ where: { actif: true, ...(directeur ? { directeurId: u.id } : {}) }, orderBy: { code: "asc" } }),
-    db.envoiDecade.findMany({ where: { mois, ...(directeur ? { site: { directeurId: u.id } } : {}) } }),
+    db.siteGestion.findMany({ where: { actif: true, ...(directeur ? { directeurId: u.id } : permis ? { id: { in: permis } } : {}) }, orderBy: { code: "asc" } }),
+    db.envoiDecade.findMany({ where: { mois, ...(directeur ? { site: { directeurId: u.id } } : permis ? { siteId: { in: permis } } : {}) } }),
   ]);
   const recus = envois.filter((e) => e.statut !== "A_CORRIGER");
   const aControler = envois.filter((e) => e.statut === "ENVOYE" || (!directeur && e.statut === "VISE")).length;

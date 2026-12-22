@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { exigerDroit } from "./auth";
+import { modifierDroit } from "./auth";
 import { COMPOSANTES } from "./constantes";
 import { GROUPES_CONTENANT } from "./conditionnements";
 
@@ -14,7 +14,7 @@ const coche = (f: FormData, k: string) => f.get(k) === "on";
 const err = (chemin: string, m: string): never => redirect(`${chemin}?erreur=${encodeURIComponent(m)}`);
 
 export async function enregistrerContenant(f: FormData) {
-  await exigerDroit("production");
+  await modifierDroit("production");
   const retour = "/conditionnement/contenants";
   const id = Number(txt(f, "id")) || 0;
   const libelle = txt(f, "libelle");
@@ -39,13 +39,13 @@ export async function enregistrerContenant(f: FormData) {
 }
 
 export async function supprimerContenant(f: FormData) {
-  await exigerDroit("production");
+  await modifierDroit("production");
   await db.contenant.delete({ where: { id: Number(txt(f, "id")) || 0 } }).catch(() => null);
   redirect("/conditionnement/contenants?ok=1");
 }
 
 export async function enregistrerModele(f: FormData) {
-  await exigerDroit("production");
+  await modifierDroit("production");
   const retour = "/conditionnement/modeles";
   const id = Number(txt(f, "id")) || 0;
   const nom = txt(f, "nom");
@@ -68,14 +68,14 @@ export async function enregistrerModele(f: FormData) {
 }
 
 export async function supprimerModele(f: FormData) {
-  await exigerDroit("production");
+  await modifierDroit("production");
   await db.modeleCondi.delete({ where: { id: Number(txt(f, "id")) || 0 } }).catch(() => null);
   redirect("/conditionnement/modeles?ok=1");
 }
 
 /** Attribution condi. : modèle et atelier de chaque fiche affichée (champs m_<id> et a_<id>). */
 export async function enregistrerAttributions(f: FormData) {
-  await exigerDroit("production");
+  await modifierDroit("production");
   const ids = f.getAll("ids").map(Number).filter((n) => n > 0);
   const modeles = new Set((await db.modeleCondi.findMany({ select: { id: true } })).map((m) => m.id));
   for (const id of ids) {

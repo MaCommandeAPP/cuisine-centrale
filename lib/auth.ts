@@ -4,7 +4,7 @@ import { randomBytes, scrypt as _scrypt, timingSafeEqual, createHash } from "nod
 import { promisify } from "node:util";
 import { db } from "./db";
 import type { Role } from "@prisma/client";
-import { aDroitCuisine, type DroitCuisine } from "./droits";
+import { aDroitCuisine, estLimite, lireDroits, type DroitCuisine, type DroitSiege } from "./droits";
 import { modulesVendus, droitVendu, moduleDuDroit } from "./modules-vendus";
 
 const scrypt = promisify(_scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
@@ -51,6 +51,7 @@ export async function fermerSession() {
 
 export type UtilisateurConnecte = {
   id: number; nom: string; email: string; role: Role; fonction: string | null; droits: string[];
+  lecture: string[]; // parmi les droits, ceux en consultation seule
   vendus?: string[] | null; // modules vendus à la société (null : tous)
 };
 
@@ -60,9 +61,9 @@ export async function utilisateurConnecte(): Promise<UtilisateurConnecte | null>
   const s = await db.session.findUnique({ where: { id: empreinteJeton(jeton) }, include: { utilisateur: true } });
   if (!s || s.expireLe < new Date() || !s.utilisateur.actif) return null;
   const u = s.utilisateur;
-  const vendus = await modulesVendus();
+  const vendus = await modulesVendus(), { lecture } = lireDroits(u.droits);
   const droits = (u.role === "CUISINE" || u.role === "DIRECTEUR" ? await droitsAvecCodes(u.id, u.droits, u.role === "DIRECTEUR") : u.droits).filter((d) => droitVendu(vendus, d));
-  return { id: u.id, nom: u.nom, email: u.email, role: u.role, fonction: u.fonction, droits, vendus };
+  return { id: u.id, nom: u.nom, email: u.email, role: u.role, fonction: u.fonction, droits, lecture, vendus };
 }
 
 /**
@@ -71,12 +72,13 @@ export async function utilisateurConnecte(): Promise<UtilisateurConnecte | null>
  * et le HACCP de la cuisine si le code a le module HACCP) ; un autre code ouvre ses modules Fiches / Commandes fournisseurs / HACCP.
  * Si des droits cuisine sont cochés sur le compte, ce sont eux qui s'appliquent (ils limitent les modules des codes).
  */
-async function droitsAvecCodes(id: number, droits: string[], directeur = false) {
+async function droitsAvecCodes(id: number, enregistres: string[], directeur = false) {
+  const { droits } = lireDroits(enregistres);
   // Des droits cuisine cochés limitent l'accès à ces seules parties (ex. chargé de clientèle : clients et production)
   // Un directeur de secteur a aussi les codes de son secteur (ceux qu'il dirige)
-  const perimetre = directeur ? { OR: [{ equipe: { some: { id } } }, { directeurId: id }] } : { equipe: { some: { id } } };
+  const perimetre = droits.includes("siege_sites") ? {} : directeur ? { OR: [{ equipe: { some: { id } } }, { directeurId: id }] } : { equipe: { some: { id } } };
   const sites = await db.siteGestion.findMany({ where: { actif: true, ...perimetre }, select: { accesCuisineCentrale: true, modules: true } });
-  if (aDroitCuisine(droits)) {
+  if (aDroitCuisine(droits) || estLimite(droits)) {
     // Le droit HACCP coché vise le HACCP de la cuisine centrale. Un compte dont aucun code n'est « cuisine centrale »
     // (ex. chef gérant d'un site) n'a que le HACCP de ses sites, pas celui de la cuisine.
     if (droits.includes("haccp") && sites.length && !sites.some((s) => s.accesCuisineCentrale))
@@ -99,10 +101,10 @@ export function accueilDe(role: Role): string {
 }
 
 /** Codes de gestion ouverts à un compte de l'équipe : sites attribués par l'administrateur (et sites dirigés). */
-export async function sitesAttribues(u: { id: number; role: Role }) {
+export async function sitesAttribues(u: { id: number; role: Role; droits: string[] }) {
   if (u.role !== "CUISINE" && u.role !== "DIRECTEUR") return [];
   return db.siteGestion.findMany({
-    where: { actif: true, OR: [{ equipe: { some: { id: u.id } } }, ...(u.role === "DIRECTEUR" ? [{ directeurId: u.id }] : [])] },
+    where: { actif: true, ...(u.droits.includes("siege_sites") ? {} : { OR: [{ equipe: { some: { id: u.id } } }, ...(u.role === "DIRECTEUR" ? [{ directeurId: u.id }] : [])] }) },
     orderBy: { code: "asc" }, select: { id: true, code: true, nom: true, accesCuisineCentrale: true },
   });
 }
@@ -157,8 +159,35 @@ export async function exigerDroit(...droits: (DroitCuisine | "menus")[]): Promis
   redirect(accueilDe(u.role));
 }
 
+/** Comme exigerDroit, pour une action qui enregistre : un droit en consultation seule ne suffit pas. */
+export async function modifierDroit(...droits: (DroitCuisine | "menus")[]): Promise<UtilisateurConnecte> {
+  const u = await exigerDroit(...droits);
+  if (droits.length && !droits.some((d) => peutModifier(u, d))) refuserLecture();
+  return u;
+}
+export const refuserLecture = (): never => redirect("/module-indisponible?lecture=1");
+
+/**
+ * Contrôle de gestion (factures des sites, contrôle des comptes, clôture, cessions du siège) :
+ * l'administrateur, ou un compte à qui ce droit est donné. sites : codes concernés (null : tous).
+ */
+export async function exigerSiege(droit: DroitSiege): Promise<{ u: UtilisateurConnecte; sites: number[] | null }> {
+  const u = await exigerRole("ADMIN", "CUISINE");
+  if (u.role === "ADMIN") return { u, sites: null };
+  if (u.role !== "CUISINE" || !u.droits.includes(droit)) redirect("/profil");
+  return { u, sites: (await sitesAttribues(u)).map((s) => s.id) };
+}
+
+/** Même chose, ou le directeur de secteur, qui traite les mêmes envois avant le siège (à limiter à ses sites). */
+export async function exigerSiegeOuDirecteur(droit: DroitSiege) {
+  const u = await exigerRole("ADMIN", "DIRECTEUR", "CUISINE");
+  return u.role === "DIRECTEUR" ? { u, sites: null } : exigerSiege(droit);
+}
+
 /** Droit cuisine pour l'affichage (menus, boutons) : même règle que exigerDroit, sans redirection. */
 export const peut = (u: UtilisateurConnecte, d: DroitCuisine | "menus") => droitVendu(u.vendus, d) && (u.role === "ADMIN" || u.role === "GESTION" || u.droits.includes(d));
+
+export const peutModifier = (u: UtilisateurConnecte, d: DroitCuisine | "menus") => peut(u, d) && !u.lecture.includes(d);
 
 /** Espace de commande fournisseurs : la cuisine centrale (siteId null) ou le site du code de gestion. */
 export async function siteCommandes(u: UtilisateurConnecte): Promise<number | null> {

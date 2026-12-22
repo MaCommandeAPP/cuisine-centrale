@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { exigerDroit } from "./auth";
+import { modifierDroit } from "./auth";
 import { COMPOSANTES } from "./constantes";
 import { REGLES_DEFAUT } from "./conditionnement-calcul";
 import { initialiserConditionnement } from "./conditionnement";
@@ -32,7 +32,7 @@ function lireRegle(f: FormData, s: string, retour: string) {
 
 export async function enregistrerRegles(f: FormData) {
   const retour = "/conditionnement/regles";
-  await exigerDroit("production");
+  await modifierDroit("production");
   const ids = f.getAll("id").map(Number).filter((n) => Number.isInteger(n) && n > 0);
   const maj: { id: number; data: ReturnType<typeof lireRegle> }[] = [];
   const suppr: number[] = [];
@@ -51,7 +51,7 @@ export async function enregistrerRegles(f: FormData) {
 }
 
 export async function reinitialiserRegles() {
-  await exigerDroit("production");
+  await modifierDroit("production");
   await initialiserConditionnement();
   const formats = await db.gnFormat.findMany();
   await db.$transaction([
@@ -64,7 +64,7 @@ export async function reinitialiserRegles() {
 
 export async function enregistrerFormats(f: FormData) {
   const retour = "/conditionnement/formats";
-  await exigerDroit("production");
+  await modifierDroit("production");
   const formats = await db.gnFormat.findMany();
   const ops = [];
   for (const g of formats) {

@@ -2,14 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { db } from "./db";
-import { exigerDroit } from "./auth";
+import { modifierDroit } from "./auth";
 import { detecterColonnes, extraireLignes, ligneEntete, lireTableau, norm, type Correspondance } from "./import-mercuriale";
 
 export type FichierLu = { erreur?: string; nom?: string; entetes?: string[]; lignes?: string[][]; correspondance?: Correspondance };
 
 /** Étape 1 : lecture du fichier (Excel ou CSV) et reconnaissance des colonnes */
 export async function lireMercuriale(_: FichierLu, f: FormData): Promise<FichierLu> {
-  await exigerDroit("referentiels");
+  await modifierDroit("referentiels");
   const fichier = f.get("fichier");
   if (!(fichier instanceof File) || fichier.size === 0) return { erreur: "Choisissez un fichier Excel (.xlsx) ou CSV." };
   if (fichier.size > 4_000_000) return { erreur: "Fichier trop lourd (4 Mo maximum)." };
@@ -36,7 +36,7 @@ export async function importerMercuriale(p: {
   lignes: string[][]; correspondance: Correspondance; fournisseurId: number | null;
   creerProduits: boolean; creerFournisseurs: boolean; appliquer: boolean;
 }): Promise<ResultatImport> {
-  await exigerDroit("referentiels");
+  await modifierDroit("referentiels");
   if (p.correspondance.prix === undefined && p.correspondance.prixUnitaire === undefined) return { erreur: "Indiquez la colonne du prix.", lignes: [] };
   if (p.correspondance.nom === undefined && p.correspondance.reference === undefined && p.correspondance.ean === undefined) return { erreur: "Indiquez la colonne de la désignation, de la référence ou de l'EAN.", lignes: [] };
   const lignes = extraireLignes(p.lignes, 0, p.correspondance);

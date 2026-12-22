@@ -1,7 +1,8 @@
 // Plusieurs menus (ex. Menu scolaire, Menu EHPAD), chacun attribuable à un code de gestion
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { exigerRole, sitesAttribues, type UtilisateurConnecte } from "./auth";
+import { exigerRole, peutModifier, sitesAttribues, type UtilisateurConnecte } from "./auth";
+import { estLimite, modulesOuverts } from "./droits";
 import { estVendu } from "./modules-vendus";
 
 export async function carteParDefaut() {
@@ -27,12 +28,12 @@ export async function carteIdEtablissement(etab: { carteId: number | null }) {
 export async function droitsMenus(u: UtilisateurConnecte, siteOuvert?: { id: number; modules: string[] } | null) {
   const reserve = estVendu(u.vendus, "menus");
   const equipe = u.role === "CUISINE" || u.role === "DIRECTEUR";
-  const referent = u.role === "ADMIN" || (equipe && reserve && u.droits.includes("menus"));
+  const referent = u.role === "ADMIN" || (equipe && reserve && peutModifier(u, "menus"));
   const r = (tous: boolean, gerer: boolean, siteId: number | null, siteModifie = false) => ({ tous, gerer, siteId, siteModifie, reserve, reference: referent });
   // Espace d'un code de gestion (/gestion/<id>/menus) : les menus de ce site, plus les menus de référence
-  if (siteOuvert) return r(false, false, siteOuvert.id, siteOuvert.modules.includes("menus") || !reserve);
+  if (siteOuvert) return r(false, false, siteOuvert.id, modulesOuverts(siteOuvert.modules, u.role === "CUISINE" ? u.droits : null, true).includes("menus") || (!reserve && !(u.role === "CUISINE" && estLimite(u.droits))));
   if (referent) return r(true, true, null);
-  if (equipe && u.droits.includes("production")) return r(true, !reserve, null);
+  if (equipe && (u.droits.includes("production") || u.droits.includes("menus"))) return r(true, !reserve && peutModifier(u, "production"), null);
   if (u.role === "GESTION") {
     const site = await db.siteGestion.findUnique({ where: { utilisateurId: u.id } });
     if (site?.accesCuisineCentrale) return r(true, !reserve, site.id);

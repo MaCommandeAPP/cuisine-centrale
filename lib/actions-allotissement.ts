@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { exigerDroit, exigerRole, peut } from "./auth";
+import { modifierDroit, exigerRole, peutModifier } from "./auth";
 import { idsClientsVisibles } from "./contexte";
 import { versDate, aujourdhuiISO } from "./dates";
 import { OUVERTURES, type Ouverture, type Place } from "./allotissement-calcul";
@@ -23,13 +23,13 @@ function rafraichir() {
 
 /** Local, étagères et recalculs : propres à chaque cuisine centrale, comme les tournées et les véhicules. */
 async function exigerGlobal() {
-  const u = await exigerDroit("allotissement");
+  const u = await modifierDroit("allotissement");
   return { u, cuisine: await cuisineAllot(u) };
 }
 
 /** Choix de la cuisine centrale dont on gère l'allotissement (quand on en voit plusieurs). */
 export async function choisirCuisineAllot(f: FormData) {
-  const u = await exigerDroit("allotissement");
+  const u = await modifierDroit("allotissement");
   const id = Number(txt(f, "cuisineId"));
   const { liste } = await cuisinesAllot(u);
   if (liste.some((c) => c.id === id)) (await cookies()).set("allotCuisine", String(id), { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 30 });
@@ -80,7 +80,7 @@ export async function recalculerTout(f: FormData) {
 
 /** Agrément (berceaux / couverts) et option « à recontrôler » de chaque client visible. */
 export async function enregistrerClientsAllot(f: FormData) {
-  const u = await exigerDroit("allotissement");
+  const u = await modifierDroit("allotissement");
   const visibles = await idsClientsVisibles(u);
   const ids = f.getAll("id").map(Number).filter((id) => id && (!visibles || visibles.has(id)));
   await db.$transaction(ids.map((id) => {
@@ -103,7 +103,7 @@ export async function enregistrerHeuresChargement(f: FormData) {
 
 export async function appliquerPlacement(f: FormData) {
   const retour = "/allotissement/ouverture";
-  const u = await exigerDroit("allotissement");
+  const u = await modifierDroit("allotissement");
   const id = Number(txt(f, "clientId"));
   const visibles = await idsClientsVisibles(u);
   if (visibles && !visibles.has(id)) err(retour, "Client introuvable.");
@@ -123,7 +123,7 @@ export async function appliquerPlacement(f: FormData) {
 export async function demanderAvisIA(f: FormData) {
   const id = Number(txt(f, "clientId"));
   const retour = `/allotissement/ouverture?client=${id}`;
-  const u = await exigerDroit("allotissement");
+  const u = await modifierDroit("allotissement");
   const visibles = await idsClientsVisibles(u);
   if (visibles && !visibles.has(id)) err("/allotissement/ouverture", "Client introuvable.");
   const r = await propositionPour(await cuisineAllot(u), id);
@@ -146,7 +146,7 @@ export async function signalerNcChargement(f: FormData) {
   const retour = `/chauffeur/${tjId}`;
   const tj = await db.tourneeJour.findUnique({ where: { id: tjId }, include: { chauffeur: true, arrets: { select: { etablissementId: true } } } });
   if (!tj || (u.role === "CHAUFFEUR" && tj.chauffeur?.utilisateurId !== u.id)) redirect("/chauffeur");
-  if (u.role !== "CHAUFFEUR" && !peut(u, "livraisons") && !peut(u, "allotissement")) redirect("/");
+  if (u.role !== "CHAUFFEUR" && !peutModifier(u, "livraisons") && !peutModifier(u, "allotissement")) redirect("/");
   if (!tj.arrets.some((a) => a.etablissementId === etablissementId)) err(retour, "Ce client n'est pas sur la tournée.");
   const type = txt(f, "type") in TYPES_NC ? txt(f, "type") : "AUTRE";
   await db.allotNonConformite.create({
@@ -160,7 +160,7 @@ export async function signalerNcChargement(f: FormData) {
 }
 
 export async function validerControle(f: FormData) {
-  const u = await exigerDroit("allotissement");
+  const u = await modifierDroit("allotissement");
   const id = Number(txt(f, "etablissementId"));
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(txt(f, "date")) ? txt(f, "date") : aujourdhuiISO();
   const retour = `/allotissement/controle?date=${dateISO}`;

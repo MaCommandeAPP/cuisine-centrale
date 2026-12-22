@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { multiSocietes } from "./hote";
 import { societeCourante } from "./societes";
+import { DROITS_GESTION } from "./droits";
 import { MODULE_CUISINE, MODULES_GESTION } from "./modules";
 
 /** Tous les modules, dans l'ordre d'affichage (cuisine centrale puis modules des codes de gestion). */
@@ -15,7 +16,8 @@ export async function modulesVendus(): Promise<string[] | null> {
   return s?.modules ?? null;
 }
 
-export const estVendu = (vendus: string[] | null | undefined, cle: string) => !vendus || vendus.includes(cle);
+/** « stocks » et « prix_clients » se vendent avec leur module (achats, facturation). */
+export const estVendu = (vendus: string[] | null | undefined, cle: string) => !vendus || vendus.includes(DROITS_GESTION.find((d) => d.cle === cle)?.module ?? cle);
 
 /** Module dont dépend un droit de l'équipe (production, livraisons, clients : la cuisine centrale). */
 export function moduleDuDroit(droit: string): string | null {

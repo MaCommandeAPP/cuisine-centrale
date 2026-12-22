@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { db } from "./db";
-import { exigerRole, exigerDroit } from "./auth";
+import { exigerRole, modifierDroit } from "./auth";
 import { genererFicheIA, ErreurIA, type FicheIA } from "./ia-recettes";
 import { REGIMES, TEXTURES, COMPOSANTES, UNITES } from "./constantes";
 
@@ -25,7 +25,7 @@ async function produire(intitule: string, precisions: string | null, parentId: n
 
 /** Demande une fiche à l'IA et la garde en brouillon pour relecture. */
 export async function genererFiche(f: FormData) {
-  await exigerDroit("referentiels");
+  await modifierDroit("referentiels");
   const intitule = txt(f, "intitule");
   if (!intitule) retourErreur("Indiquez l'intitulé de la fiche.", f);
   const precisions = txt(f, "precisions") || null;
@@ -43,7 +43,7 @@ export async function genererFiche(f: FormData) {
 }
 
 export async function regenererFiche(f: FormData) {
-  await exigerDroit("referentiels");
+  await modifierDroit("referentiels");
   const b = await db.brouillonRecetteIA.findUnique({ where: { id: id(f, "brouillonId") ?? 0 } });
   if (!b) redirect("/admin/recettes/ia");
   const precisions = txt(f, "precisions") || b.precisions;
@@ -58,14 +58,14 @@ export async function regenererFiche(f: FormData) {
 }
 
 export async function abandonnerFiche(f: FormData) {
-  await exigerDroit("referentiels");
+  await modifierDroit("referentiels");
   await db.brouillonRecetteIA.deleteMany({ where: { id: id(f, "brouillonId") ?? 0 } });
   redirect("/admin/recettes");
 }
 
 /** Enregistre la fiche relue (et éventuellement corrigée) : produits manquants, ingrédients, grammages, fiches associées. */
 export async function enregistrerFicheIA(f: FormData) {
-  await exigerDroit("referentiels");
+  await modifierDroit("referentiels");
   const b = await db.brouillonRecetteIA.findUnique({ where: { id: id(f, "brouillonId") ?? 0 } });
   if (!b) redirect("/admin/recettes");
   const fiche = b.donnees as unknown as FicheIA;
@@ -171,7 +171,7 @@ export async function enregistrerFicheIA(f: FormData) {
 
 // ---------- Fiches associées (saisie manuelle) ----------
 export async function lierRecette(f: FormData) {
-  await exigerDroit("referentiels");
+  await modifierDroit("referentiels");
   const parentId = id(f, "parentId"), enfantId = id(f, "enfantId");
   if (parentId && enfantId && parentId !== enfantId) {
     await db.recetteLiee.upsert({ where: { parentId_enfantId: { parentId, enfantId } }, create: { parentId, enfantId }, update: {} });
@@ -179,13 +179,13 @@ export async function lierRecette(f: FormData) {
   revalidatePath(`/admin/recettes/${parentId}`);
 }
 export async function delierRecette(f: FormData) {
-  await exigerDroit("referentiels");
+  await modifierDroit("referentiels");
   const parentId = id(f, "parentId");
   await db.recetteLiee.deleteMany({ where: { parentId: parentId ?? 0, enfantId: id(f, "enfantId") ?? 0 } });
   revalidatePath(`/admin/recettes/${parentId}`);
 }
 export async function oublierSuggestion(f: FormData) {
-  await exigerDroit("referentiels");
+  await modifierDroit("referentiels");
   const r = await db.recette.findUnique({ where: { id: id(f, "recetteId") ?? 0 } });
   if (!r) return;
   const reste = ((r.suggestions as { nom: string }[] | null) ?? []).filter((s) => s.nom !== txt(f, "nom"));

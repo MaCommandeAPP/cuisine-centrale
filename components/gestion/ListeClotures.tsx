@@ -13,12 +13,12 @@ const quand = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit
 const jour = (d: Date) => versISO(d).split("-").reverse().join("/");
 
 /** Clôture d'un mois : tous les sites (administrateur) ou ceux du secteur (directeur). */
-export default async function ListeClotures({ u, base, sp }: { u: UtilisateurConnecte; base: string; sp: { mois?: string; ok?: string; erreur?: string } }) {
+export default async function ListeClotures({ u, permis = null, base, sp }: { u: UtilisateurConnecte; permis?: number[] | null; base: string; sp: { mois?: string; ok?: string; erreur?: string } }) {
   const directeur = u.role === "DIRECTEUR";
   // Par défaut, le dernier mois fini : c'est lui qu'on clôture
   const mois = sp.mois ? moisValide(sp.mois) : moisSuivant(moisCourant(), -1), fini = mois < moisCourant();
   const [tous, limite] = await Promise.all([
-    db.siteGestion.findMany({ where: { actif: true, OR: [{ modules: { has: "frais" } }, { modules: { has: "pilotage" } }], ...(directeur ? { directeurId: u.id } : {}) }, include: { clotures: { where: { mois } }, directeur: { select: { nom: true } } }, orderBy: { code: "asc" } }),
+    db.siteGestion.findMany({ where: { actif: true, OR: [{ modules: { has: "frais" } }, { modules: { has: "pilotage" } }], ...(directeur ? { directeurId: u.id } : permis ? { id: { in: permis } } : {}) }, include: { clotures: { where: { mois } }, directeur: { select: { nom: true } } }, orderBy: { code: "asc" } }),
     db.dateCloture.findUnique({ where: { mois } }),
   ]);
   const lignes = await Promise.all(tous.map(async (s) => {

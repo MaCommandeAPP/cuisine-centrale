@@ -1436,3 +1436,21 @@ main > .cm, main > .cm-facture { max-width:1500px; }
   .fm-tete { flex-direction: column; align-items: flex-start; gap: 12px; } .fm-titre { text-align: left; } .fm-titre h2 { font-size: 22px; }
   .fm-table { min-width: 760px; }
 }
+
+/* Accès d'un compte : aucun, voir ou modifier, module par module */
+.droits-acces { border: 1px solid var(--bord); border-radius: 8px; padding: 8px 14px; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 0 28px; }
+.droits-acces legend { font-weight: 600; padding: 0 4px; }
+.droits-acces > .ligne { grid-column: 1 / -1; margin: 4px 0; }
+.droits-acces-ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--bord); }
+.droits-acces-ligne > span { display: flex; flex-direction: column; font-size: 13.5px; }
+.droits-acces-ligne small { color: var(--texte-2); font-size: 12px; }
+.droits-acces-niveaux { display: inline-flex; flex: none; border: 1px solid var(--bord-2); border-radius: 8px; overflow: hidden; }
+.droits-acces-niveaux button { background: var(--blanc); color: var(--texte-2); border: 0; border-radius: 0; padding: 6px 10px; font-size: 12.5px; font-weight: 500; }
+.droits-acces-niveaux button + button { border-left: 1px solid var(--bord-2); }
+.droits-acces-niveaux button[aria-pressed="true"] { background: var(--primaire); color: #fff; }
+@media (max-width: 640px) { .droits-acces { grid-template-columns: 1fr; } .droits-acces-ligne { flex-direction: column; align-items: flex-start; } }
+
+/* Page en consultation seule (components/MenuApps.tsx) : les formulaires d'enregistrement ne s'utilisent pas */
+body[data-lecture] main::before { content: "Consultation seule : vous pouvez lire cette page, pas la modifier."; display: block; margin: 0 0 14px; padding: 9px 14px; border-radius: 8px; border: 1px solid var(--primaire-moyen); background: var(--primaire-clair); color: var(--primaire-fonce); font-size: 13.5px; }
+body[data-lecture] main form:is([method="post" i], [action^="javascript:"]) :is(button, input[type="file"]) { display: none; }
+body[data-lecture] main form:is([method="post" i], [action^="javascript:"]) :is(input, select, textarea) { pointer-events: none; }

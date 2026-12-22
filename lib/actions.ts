@@ -5,7 +5,8 @@ import { LIBELLE_STATUT, OPTIONS_MENU } from "./constantes";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { exigerRole, exigerAccesEtablissement, exigerDroit, sitesAttribues } from "./auth";
+import { estLimite } from "./droits";
+import { exigerRole, exigerAccesEtablissement, modifierDroit, peutModifier, refuserLecture, sitesAttribues } from "./auth";
 import { nouveauJeton } from "./acces";
 import { codesClients, exigerClient, filtreCommandesClients, cuisineCourante } from "./contexte";
 import { fixerStock, espaceCuisine } from "./stock";
@@ -27,7 +28,7 @@ const liste = (f: FormData, k: string) => f.getAll(k).map(String).filter(Boolean
 
 // ---------- Types de convives ----------
 export async function creerConvive(f: FormData) {
-  await exigerDroit("referentiels");
+  await modifierDroit("referentiels");
   const nom = txt(f, "nom");
   if (!nom) return;
   const max = await db.typeConvive.aggregate({ _max: { ordre: true } });
@@ -35,7 +36,7 @@ export async function creerConvive(f: FormData) {
   revalidatePath("/admin/convives");
 }
 export async function majConvive(f: FormData) {
-  await exigerDroit("referentiels");
+  await modifierDroit("referentiels");
   await db.typeConvive.update({
     where: { id: num(f, "id") },
     data: { nom: txt(f, "nom"), ordre: num(f, "ordre"), actif: f.get("actif") === "on" },
@@ -45,7 +46,7 @@ export async function majConvive(f: FormData) {
 
 // ---------- Fournisseurs ----------
 export async function enregistrerFournisseur(f: FormData) {
-  await exigerDroit("referentiels");
+  await modifierDroit("referentiels");
   const id = num(f, "id");
   const data = {
     nom: txt(f, "nom"), contact: opt(f, "contact"), email: opt(f, "email"), telephone: opt(f, "telephone"), delaiJours: num(f, "delaiJours", 2),
@@ -63,7 +64,7 @@ export async function enregistrerFournisseur(f: FormData) {
 
 // ---------- Produits ----------
 export async function enregistrerProduit(f: FormData) {
-  const u = await exigerDroit("referentiels");
+  const u = await modifierDroit("referentiels");
   const id = num(f, "id");
   const data = {
     nom: txt(f, "nom"), famille: opt(f, "famille"), fournisseurId: num(f, "fournisseurId") || null,
@@ -86,14 +87,14 @@ export async function enregistrerProduit(f: FormData) {
 
 // ---------- Recettes ----------
 export async function creerRecette(f: FormData) {
-  await exigerDroit("referentiels");
+  await modifierDroit("referentiels");
   const nom = txt(f, "nom");
   if (!nom) return;
   const r = await db.recette.create({ data: { nom, composante: txt(f, "composante") || "Plat", textures: ["Normale"] } });
   redirect(`/admin/recettes/${r.id}`);
 }
 export async function majRecette(f: FormData) {
-  await exigerDroit("referentiels");
+  await modifierDroit("referentiels");
   const id = num(f, "id");
   await db.recette.update({
     where: { id },
@@ -107,7 +108,7 @@ export async function majRecette(f: FormData) {
   revalidatePath(`/admin/recettes/${id}`);
 }
 export async function ajouterIngredient(f: FormData) {
-  await exigerDroit("referentiels");
+  await modifierDroit("referentiels");
   const recetteId = num(f, "recetteId");
   const produitId = num(f, "produitId");
   if (!produitId) return;
@@ -115,14 +116,14 @@ export async function ajouterIngredient(f: FormData) {
   revalidatePath(`/admin/recettes/${recetteId}`);
 }
 export async function retirerIngredient(f: FormData) {
-  await exigerDroit("referentiels");
+  await modifierDroit("referentiels");
   const recetteId = num(f, "recetteId");
   await db.ingredientRecette.delete({ where: { id: num(f, "ingredientId") } });
   revalidatePath(`/admin/recettes/${recetteId}`);
 }
 // Grille de grammages : champs nommés g_<ingredientId>_<typeConviveId>
 export async function enregistrerGrammages(f: FormData) {
-  await exigerDroit("referentiels");
+  await modifierDroit("referentiels");
   const recetteId = num(f, "recetteId");
   const ops = [];
   for (const [cle, valeur] of f.entries()) {
@@ -152,7 +153,7 @@ async function cuisineValide(id: number | null) {
 const hhmm = (f: FormData, k: string) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(txt(f, k)) ? txt(f, k) : null);
 
 export async function enregistrerEtablissement(f: FormData) {
-  const u = await exigerDroit("clients");
+  const u = await modifierDroit("clients");
   const id = num(f, "id");
   if (id) await exigerClient(u, id);
   // Code de gestion de rattachement : obligatoirement l'un des codes de la personne (l'administrateur peut n'en mettre aucun)
@@ -358,6 +359,8 @@ export async function enregistrerCommande(f: FormData) {
   const date = versDate(txt(f, "date"));
   const repas = txt(f, "repas") as Repas;
   const u = await exigerAccesEtablissement(etablissementId);
+  // Compte de l'équipe aux accès limités : passer commande demande Production ou Clients en modification
+  if (u.role === "CUISINE" && (u.lecture.length > 0 || estLimite(u.droits)) && !peutModifier(u, "production") && !peutModifier(u, "clients")) refuserLecture();
   // Seules l'administration et la cuisine peuvent corriger une commande après l'heure limite
   const depuisCuisine = txt(f, "origine") === "cuisine" && u.role !== "ETABLISSEMENT";
   const envoyer = txt(f, "envoyer") === "1";
@@ -405,7 +408,7 @@ export async function enregistrerCommande(f: FormData) {
 }
 
 export async function changerStatut(f: FormData) {
-  const u = await exigerDroit("production");
+  const u = await modifierDroit("production");
   const choix = clientsCoches(f);
   if (choix.length) await db.commande.updateMany({ where: { AND: [await filtreCommandesClients(u), { date: versDate(txt(f, "date")), OR: choix }] }, data: { statut: txt(f, "statut") as StatutCommande } });
   revalidatePath("/commandes");
@@ -420,7 +423,7 @@ const clientsCoches = (f: FormData) => liste(f, "sel").flatMap((v) => {
 
 // ---------- Prévisionnel des commandes clients ----------
 async function demandePrevisionnel(f: FormData) {
-  const u = await exigerDroit("production");
+  const u = await modifierDroit("production");
   const dateISO = txt(f, "date");
   const retour = (cle: "ok" | "erreur", m: string): never => redirect(`/commandes?date=${dateISO}&${cle}=${encodeURIComponent(m)}`);
   if (!estDateISO(dateISO)) redirect("/commandes");
@@ -453,7 +456,7 @@ export async function supprimerPrevisionnel(f: FormData) {
 
 // Changement de statut d'une seule commande (sélecteur rapide de la liste)
 export async function changerStatutCommande(id: number, statut: string) {
-  const u = await exigerDroit("production");
+  const u = await modifierDroit("production");
   if (!Object.keys(LIBELLE_STATUT).includes(statut)) return { ok: false };
   if (!(await db.commande.findFirst({ where: { id, ...(await filtreCommandesClients(u)) }, select: { id: true } }))) return { ok: false };
   await db.commande.update({ where: { id }, data: { statut: statut as StatutCommande } });
@@ -469,7 +472,7 @@ export async function changerStatutCommande(id: number, statut: string) {
  * Un seul repas : le plan détaillé (achats, allotissement, étiquettes) est gardé aussi. Rien n'a changé : pas de nouvelle version.
  */
 async function figerProduction(f: FormData, du: string, au: string) {
-  const u = await exigerDroit("production");
+  const u = await modifierDroit("production");
   const [{ instantaneProduction }, { comptesProduction, genererConditionnements }, { parametresCuisine }] = await Promise.all([import("./production"), import("./conditionnements"), import("./parametres")]);
   const date = versDate(du), fin = versDate(au), base = baseDe(txt(f, "base")), choixRepas = txt(f, "repas");
   const repas: Repas[] = choixRepas === "MIDI" || choixRepas === "SOIR" ? [choixRepas] : ["MIDI", "SOIR"];
@@ -563,7 +566,7 @@ export async function rattacherClients(f: FormData) {
 
 // ---------- Accès client d'un établissement ----------
 export async function ajouterAccesEmail(f: FormData) {
-  const u = await exigerDroit("clients");
+  const u = await modifierDroit("clients");
   const etablissementId = num(f, "etablissementId");
   await exigerClient(u, etablissementId);
   const emails = txt(f, "emails").toLowerCase().split(/[\s,;]+/).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
@@ -573,7 +576,7 @@ export async function ajouterAccesEmail(f: FormData) {
   redirect(`/admin/etablissements/${etablissementId}?acces=${emails.length}#acces`);
 }
 export async function retirerAccesEmail(f: FormData) {
-  const u = await exigerDroit("clients");
+  const u = await modifierDroit("clients");
   const etablissementId = num(f, "etablissementId");
   await exigerClient(u, etablissementId);
   const email = txt(f, "email");
@@ -584,7 +587,7 @@ export async function retirerAccesEmail(f: FormData) {
   redirect(`/admin/etablissements/${etablissementId}#acces`);
 }
 export async function regenererLien(f: FormData) {
-  const u = await exigerDroit("clients");
+  const u = await modifierDroit("clients");
   const id = num(f, "etablissementId");
   await exigerClient(u, id);
   await db.etablissement.update({ where: { id }, data: { lienAcces: nouveauJeton() } });

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { versDate } from "./dates";
-import { envoiBloquant, exigerSiteGestion, libelleMois, moisSuivant, moisValide, decadeDuJour } from "./gestion";
+import { envoiBloquant, modifierGestion, libelleMois, moisSuivant, moisValide, decadeDuJour } from "./gestion";
 import { exigerCompte, exigerSaisie, moduleDuGroupe, pageDuGroupe, rubriquesFrais } from "./compte";
 import { lireReference, provisionActive, provisionCouvre, POSTES_REFERENCE, RUBRIQUE_INTERIM, typePiece } from "./compte-calcul";
 import { moisVerrouille } from "./cloture";
@@ -62,7 +62,7 @@ export async function lireFacture(f: FormData): Promise<ResultatLecture> {
 /** Une facture : une dépense par rubrique, la même pièce jointe, et les provisions qu'elle remplace. */
 export async function enregistrerFactureFrais(_: ResultatFacture, f: FormData): Promise<ResultatFacture> {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "frais", "personnel");
   const date = txt(f, "date"), echeance = txt(f, "echeance");
   if (!dateOk(date)) return { erreur: "Indiquez la date de la facture." };
   if (echeance && !dateOk(echeance)) return { erreur: "La date d'échéance n'est pas valable." };
@@ -81,7 +81,7 @@ export async function enregistrerFactureFrais(_: ResultatFacture, f: FormData): 
   if (!lignes.length || lignes.some((l) => l.montantHT === null)) return { erreur: "Indiquez le montant HT de chaque rubrique." };
   if (lignes.some((l) => !rubriques.some((r) => r.libelle === l.categorie))) return { erreur: "Choisissez une rubrique pour chaque montant." };
 
-  for (const g of new Set(lignes.map((l) => groupeDe(l.categorie)))) await exigerSiteGestion(siteId, moduleDuGroupe(g));
+  for (const g of new Set(lignes.map((l) => groupeDe(l.categorie)))) await modifierGestion(siteId, moduleDuGroupe(g));
 
   const { piece, erreur } = await lirePiece(f);
   if (erreur) return { erreur };
@@ -121,13 +121,13 @@ export async function enregistrerFactureFrais(_: ResultatFacture, f: FormData): 
 /** Création, ou modification à partir du mois affiché (les mois d'avant gardent leur montant). */
 export async function enregistrerProvision(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "frais", "personnel");
   const mois = moisValide(txt(f, "mois")), id = ent(f, "id");
   const retour = `/gestion/${siteId}/compte/provision?mois=${mois}${id ? `&id=${id}` : ""}`;
   const { rubriques, groupeDe } = await rubriquesFrais();
   const montant = nombre(txt(f, "montantHT")), categorie = txt(f, "categorie");
   const ancienne = id ? await db.provision.findFirst({ where: { id, siteId } }) : null;
-  for (const c of [categorie, ancienne?.categorie]) if (c) await exigerSiteGestion(siteId, moduleDuGroupe(groupeDe(c)));
+  for (const c of [categorie, ancienne?.categorie]) if (c) await modifierGestion(siteId, moduleDuGroupe(groupeDe(c)));
   if (id && (!ancienne || !provisionCouvre({ ...ancienne, soldes: [] }, mois))) err(`/gestion/${siteId}/compte?mois=${mois}`, "Provision introuvable pour ce mois.");
   if (!montant || montant < 0) err(retour, "Indiquez un montant HT supérieur à zéro.");
   if (!rubriques.some((r) => r.libelle === categorie) && categorie !== ancienne?.categorie) err(retour, "Choisissez une rubrique.");
@@ -152,14 +152,14 @@ export async function enregistrerProvision(f: FormData) {
 
 async function provisionDuMois(f: FormData, suite = false) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "frais", "personnel");
   const mois = moisValide(txt(f, "mois"));
   const p = await db.provision.findFirst({ where: { id: ent(f, "id") ?? 0, siteId }, include: { soldes: { select: { mois: true } } } });
   const page = `/gestion/${siteId}/compte?mois=${mois}`;
   if (!p || !provisionCouvre(p, mois)) err(page, "Provision introuvable pour ce mois.");
   const { groupeDe } = await rubriquesFrais();
   const groupe = groupeDe(p!.categorie);
-  await exigerSiteGestion(siteId, moduleDuGroupe(groupe));
+  await modifierGestion(siteId, moduleDuGroupe(groupe));
   const retour = pageDuGroupe(siteId, groupe, mois), verrou = await moisVerrouille(siteId, mois, suite ? p!.moisFin : mois);
   if (verrou) err(retour, verrou);
   return { siteId, mois, p: p!, retour };
@@ -200,7 +200,7 @@ const ecrire = (siteId: number, mois: string, poste: string, montant: number) =>
 
 export async function enregistrerReference(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0, annee = anneeDe(f);
-  await exigerCompte(siteId);
+  await exigerCompte(siteId, true);
   const page = `/gestion/${siteId}/compte/n-1`;
   if (!annee) err(page, "Année non valable.");
   const ops = [];
@@ -216,7 +216,7 @@ export async function enregistrerReference(f: FormData) {
 
 export async function importerReference(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0, annee = anneeDe(f);
-  await exigerCompte(siteId);
+  await exigerCompte(siteId, true);
   const page = `/gestion/${siteId}/compte/n-1?annee=${annee ?? ""}`;
   const fichier = f.get("fichier");
   if (!annee || !(fichier instanceof File) || !fichier.size) err(page, "Choisissez un fichier Excel (.xlsx) ou CSV.");

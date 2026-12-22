@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { appsVisibles, trouverPage, type EspaceApps } from "@/lib/apps";
+import { appsVisibles, enLecture, trouverPage, type EspaceApps } from "@/lib/apps";
 import Icone from "./Icone";
 import LienMenu from "./LienMenu";
 import { publierEspace } from "./espaceOuvert";
@@ -13,6 +13,9 @@ import { publierEspace } from "./espaceOuvert";
 export default function MenuApps({ espace, entete, children }: { espace: EspaceApps; entete?: React.ReactNode; children: React.ReactNode }) {
   const chemin = usePathname();
   useEffect(() => publierEspace(espace), [espace]);
+  // Consultation seule : le style retire les boutons d'enregistrement ; le serveur les refuse de toute façon
+  const lecture = enLecture(espace, chemin);
+  useEffect(() => { document.body.toggleAttribute("data-lecture", lecture); return () => document.body.removeAttribute("data-lecture"); }, [lecture]);
   if (chemin === espace.accueil) return null;
   const ici = trouverPage(espace.apps, chemin);
   return (

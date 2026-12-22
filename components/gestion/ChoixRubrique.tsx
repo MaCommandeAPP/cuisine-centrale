@@ -7,6 +7,7 @@ export default function ChoixRubrique({ rubriques, defaut, valeur, onChange, lab
   const autre = valeur ?? defaut;
   return (
     <select name="categorie" required aria-label={label} {...(onChange ? { value: valeur, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value) } : { defaultValue: defaut })}>
+      {valeur === "" && <option value="" disabled>Choisir la rubrique…</option>}
       {autre && !rubriques.some((r) => r.libelle === autre) && <option>{autre}</option>}
       {GROUPES_RUBRIQUES.map((g) => {
         const l = rubriques.filter((r) => r.groupe === g.code);

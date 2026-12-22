@@ -6,10 +6,14 @@ import { redirect } from "next/navigation";
 import { db } from "./db";
 import { versDate } from "./dates";
 import { envoiBloquant, exigerSiteGestion, libelleMois, moisSuivant, moisValide, decadeDuJour } from "./gestion";
-import { exigerCompte, moduleDuGroupe, pageDuGroupe, rubriquesFrais } from "./compte";
+import { exigerCompte, exigerSaisie, moduleDuGroupe, pageDuGroupe, rubriquesFrais } from "./compte";
 import { lireReference, provisionActive, provisionCouvre, POSTES_REFERENCE, RUBRIQUE_INTERIM, typePiece } from "./compte-calcul";
 import { moisVerrouille } from "./cloture";
 import { lireTableau } from "./import-mercuriale";
+import { lireFactureElectronique, lireFactureXml } from "./facture-electronique";
+import { lireAvecIA, preremplir } from "./lecture-facture";
+import type { ResultatLecture } from "./lecture-calcul";
+import { ErreurIA, iaConfiguree } from "./ia-recettes";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string) => txt(f, k) || null;
@@ -23,6 +27,37 @@ const err = (chemin: string, m: string): never => redirect(`${chemin}${chemin.in
 const TAILLE_MAX = 4 * 1024 * 1024;
 
 export type ResultatFacture = { erreur?: string };
+
+async function lirePiece(f: FormData): Promise<{ piece: { nom: string; type: string; contenu: Uint8Array<ArrayBuffer> } | null; erreur?: string }> {
+  const fichier = f.get("piece");
+  if (!(fichier instanceof File) || !fichier.size) return { piece: null };
+  if (fichier.size > TAILLE_MAX) return { piece: null, erreur: "Le fichier dépasse 4 Mo." };
+  const contenu = new Uint8Array(await fichier.arrayBuffer());
+  const type = typePiece(contenu) ?? (lireFactureXml(contenu) ? "application/xml" : null);
+  if (!type) return { piece: null, erreur: "Le fichier doit être un PDF, une photo (JPEG, PNG) ou une facture électronique (XML)." };
+  return { piece: { nom: fichier.name.slice(0, 200), type, contenu } };
+}
+
+/**
+ * Lit la facture choisie pour préremplir le formulaire ; rien n'est enregistré.
+ * Une facture électronique est lue sur place. L'IA n'est appelée que sur demande (« ia » = 1).
+ */
+export async function lireFacture(f: FormData): Promise<ResultatLecture> {
+  const { site, ouvert } = await exigerSaisie(ent(f, "siteId") ?? 0);
+  const { piece, erreur } = await lirePiece(f);
+  if (!piece) return { erreur: erreur ?? "Choisissez une facture." };
+  const rubriques = (await rubriquesFrais()).rubriques.filter((r) => ouvert(moduleDuGroupe(r.groupe))).map((r) => r.libelle);
+  const electronique = lireFactureElectronique(piece.contenu);
+  if (electronique) return { facture: await preremplir(site, electronique, "ELECTRONIQUE", rubriques, ouvert("personnel")) };
+  if (txt(f, "ia") !== "1") return { iaPossible: (await iaConfiguree()) !== null };
+  try {
+    const { facture, repartition } = await lireAvecIA(piece, rubriques);
+    return { facture: await preremplir(site, facture, "IA", rubriques, ouvert("personnel"), repartition) };
+  } catch (e) {
+    console.error("[IA factures]", e instanceof Error ? e.message : e);
+    return { iaPossible: true, erreur: e instanceof ErreurIA ? e.message : "La lecture a échoué. Réessayez, ou remplissez les cases à la main." };
+  }
+}
 
 /** Une facture : une dépense par rubrique, la même pièce jointe, et les provisions qu'elle remplace. */
 export async function enregistrerFactureFrais(_: ResultatFacture, f: FormData): Promise<ResultatFacture> {
@@ -48,15 +83,8 @@ export async function enregistrerFactureFrais(_: ResultatFacture, f: FormData): 
 
   for (const g of new Set(lignes.map((l) => groupeDe(l.categorie)))) await exigerSiteGestion(siteId, moduleDuGroupe(g));
 
-  const fichier = f.get("piece");
-  let piece: { nom: string; type: string; contenu: Uint8Array<ArrayBuffer> } | null = null;
-  if (fichier instanceof File && fichier.size > 0) {
-    if (fichier.size > TAILLE_MAX) return { erreur: "Le fichier dépasse 4 Mo." };
-    const contenu = new Uint8Array(await fichier.arrayBuffer());
-    const type = typePiece(contenu);
-    if (!type) return { erreur: "Le fichier doit être un PDF ou une photo (JPEG, PNG)." };
-    piece = { nom: fichier.name.slice(0, 200), type, contenu };
-  }
+  const { piece, erreur } = await lirePiece(f);
+  if (erreur) return { erreur };
 
   const ids = f.getAll("provision").map(Number).filter(Number.isInteger);
   const provisions = await db.provision.findMany({ where: { id: { in: ids }, siteId }, include: { soldes: { select: { mois: true } } } });

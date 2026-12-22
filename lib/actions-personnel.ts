@@ -1,6 +1,6 @@
 "use server";
 
-// Personnel : missions d'intérim, heures réelles des salariés et total du journal de paie.
+// Personnel : missions d'intérim, heures réelles des salariés, total du journal de paie (saisi ou importé).
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
@@ -8,6 +8,8 @@ import { versDate } from "./dates";
 import { exigerSiteGestion, moisValide } from "./gestion";
 import { decouperMission } from "./compte-calcul";
 import { moisVerrouille } from "./cloture";
+import { lireTableau } from "./import-mercuriale";
+import { entetePaie, type ColonnesPaie } from "./paie-calcul";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const ent = (f: FormData, k: string) => { const n = parseInt(txt(f, k), 10); return Number.isFinite(n) ? n : null; };
@@ -87,5 +89,42 @@ export async function enregistrerPaieReelle(f: FormData) {
     const data = { brut: arrondi(brut!), charges: arrondi(charges!) };
     await db.paieReelle.upsert({ where: { siteId_mois: { siteId, mois } }, update: data, create: { siteId, mois, ...data } });
   }
+  fin();
+}
+
+export type JournalLu = { nom?: string; entetes?: string[]; lignes?: string[][]; colonnes?: ColonnesPaie; erreur?: string };
+
+/** Lit le fichier du logiciel de paie ; rien n'est enregistré avant la vérification à l'écran. */
+export async function lireJournalPaie(_: JournalLu, f: FormData): Promise<JournalLu> {
+  await exigerSiteGestion(ent(f, "siteId") ?? 0, "personnel");
+  const fichier = f.get("fichier");
+  if (!(fichier instanceof File) || !fichier.size) return { erreur: "Choisissez un fichier Excel (.xlsx) ou CSV." };
+  if (fichier.size > 4 * 1024 * 1024) return { erreur: "Le fichier dépasse 4 Mo." };
+  let tableau: string[][];
+  try { tableau = await lireTableau(fichier.name, await fichier.arrayBuffer()); }
+  catch { return { erreur: "Le fichier n'a pas pu être lu. Enregistrez-le au format .xlsx ou CSV." }; }
+  const { ligne, colonnes } = entetePaie(tableau), lignes = tableau.slice(ligne + 1);
+  if (!lignes.length) return { erreur: "Le fichier ne contient aucune ligne de salarié." };
+  if (lignes.length > 2000) return { erreur: "Le fichier dépasse 2 000 lignes." };
+  const largeur = Math.max(tableau[ligne].length, ...lignes.map((l) => l.length));
+  return { nom: fichier.name, entetes: Array.from({ length: largeur }, (_, i) => tableau[ligne][i] || `Colonne ${i + 1}`), lignes, colonnes };
+}
+
+/** Enregistre le journal vérifié : ses totaux remplacent le calcul du mois, les heures vont aux salariés reconnus. */
+export async function importerJournalPaie(f: FormData) {
+  const { siteId, mois, erreur, fin } = await ouvrir(f, "salaries");
+  let recu: unknown;
+  try { recu = JSON.parse(txt(f, "lignes")); } catch { recu = null; }
+  const lignes = Array.isArray(recu) ? (recu as { salarieId: number | null; brut: number; charges: number; heures: number | null }[]) : [];
+  if (!lignes.length || lignes.some((l) => !l || !Number.isFinite(l.brut) || !Number.isFinite(l.charges))) erreur("Aucune ligne à importer. Relisez le fichier.");
+  const brut = arrondi(lignes.reduce((t, l) => t + l.brut, 0)), charges = arrondi(lignes.reduce((t, l) => t + l.charges, 0));
+  if (brut < 0) erreur("Le total brut est négatif : vérifiez la colonne choisie.");
+  const connus = new Set((await db.salarie.findMany({ where: { siteId }, select: { id: true } })).map((s) => s.id)), heures = new Map<number, number>();
+  for (const l of lignes) if (l.salarieId && connus.has(l.salarieId) && typeof l.heures === "number" && Number.isFinite(l.heures)) heures.set(l.salarieId, (heures.get(l.salarieId) ?? 0) + l.heures);
+  if ([...heures.values()].some((h) => h < 0 || h > 744)) erreur("Des heures ne sont pas valables : vérifiez la colonne choisie, ou laissez-la vide.");
+  await db.$transaction([
+    db.paieReelle.upsert({ where: { siteId_mois: { siteId, mois } }, update: { brut, charges }, create: { siteId, mois, brut, charges } }),
+    ...[...heures].map(([salarieId, h]) => db.heuresSalarie.upsert({ where: { salarieId_mois: { salarieId, mois } }, update: { heures: arrondi(h) }, create: { siteId, salarieId, mois, heures: arrondi(h) } })),
+  ]);
   fin();
 }

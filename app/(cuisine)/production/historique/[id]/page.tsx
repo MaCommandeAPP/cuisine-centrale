@@ -29,7 +29,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="ligne no-print" style={{ margin: 0 }}>
           <BoutonImprimer />
           <Link className="bouton second" href="/production/historique">Tous les plans</Link>
-          <Link className="bouton second" href={`/production?date=${versISO(plan.date)}&repas=${plan.repas}`}>Recalculer aujourd'hui</Link>
+          <Link className="bouton second" href={`/production?date=${versISO(plan.date)}&repas=${plan.repas}${p.base === "previ" ? "&base=previ" : ""}`}>Recalculer aujourd'hui</Link>
         </div>
       </div>
       {enregistre && <div className="ok no-print">Plan enregistré. Il restera consultable ici, tel quel.</div>}

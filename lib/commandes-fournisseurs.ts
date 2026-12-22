@@ -1,6 +1,7 @@
 import { stocksDe, espaceCuisine } from "./stock";
 import { db } from "./db";
 import { calculerProduction } from "./production";
+import type { Base } from "./previsionnel-calcul";
 import { ajouterJours, jourSemaine, versDate, versISO, aujourdhuiISO, heureLimiteCommande } from "./dates";
 import type { Fournisseur, Produit } from "@prisma/client";
 
@@ -58,13 +59,13 @@ export type Proposition = { fournisseur: Fournisseur | null; lignes: LignePropos
  * sur la période, moins le stock et ce qui est déjà commandé, plus le réassort des produits sous leur stock minimum.
  * La cuisine produit la veille (J-1) : la marchandise doit arriver au plus tard la veille de la consommation.
  */
-// cuisineId : cuisine centrale qui commande (ses clients, son stock, ses bons en cours)
-export async function propositionsCommande(debutISO: string, jours: number, cuisineId: number | null = null): Promise<Proposition[]> {
+// cuisineId : cuisine centrale qui commande (ses clients, son stock, ses bons en cours) ; base : commandes réelles ou prévisionnel
+export async function propositionsCommande(debutISO: string, jours: number, cuisineId: number | null = null, base: Base = "reel"): Promise<Proposition[]> {
   const besoins = new Map<number, { besoin: number; pourLe: Date }>();
   for (let i = 0; i < jours; i++) {
     const date = ajouterJours(versDate(debutISO), i);
     for (const repas of ["MIDI", "SOIR"] as const) {
-      const p = await calculerProduction(date, repas, cuisineId ? { etablissement: { cuisineId } } : {}, cuisineId);
+      const p = await calculerProduction(date, repas, cuisineId ? { etablissement: { cuisineId } } : {}, cuisineId, base);
       for (const b of p.besoins) {
         const x = besoins.get(b.produitId) ?? { besoin: 0, pourLe: ajouterJours(date, -1) };
         x.besoin += b.besoin;

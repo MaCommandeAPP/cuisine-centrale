@@ -1,5 +1,7 @@
 import { partsDuGrammage } from "./grammage-partage";
 import { db } from "./db";
+import { commandesPrevues } from "./previsionnel";
+import type { Base } from "./previsionnel-calcul";
 import { parametresCuisine } from "./parametres";
 import { stocksDe, espaceCuisine } from "./stock";
 import { heureLimiteCommande } from "./dates";
@@ -34,8 +36,10 @@ export type LigneBesoin = {
 
 // filtre : limite le calcul aux clients visibles par la personne (voir filtreCommandesClients)
 // cuisineId : cuisine centrale qui produit (son stock est déduit des besoins)
-export async function calculerProduction(date: Date, repas: Repas, filtre: Prisma.CommandeWhereInput = {}, cuisineId: number | null = null) {
-  const commandes = await db.commande.findMany({
+// base : commandes réelles, ou prévisionnel réparti sur les plats du menu
+export async function calculerProduction(date: Date, repas: Repas, filtre: Prisma.CommandeWhereInput = {}, cuisineId: number | null = null, base: Base = "reel") {
+  const prevues = base === "previ" ? await commandesPrevues(date, date, [repas], filtre) : null;
+  const commandes = prevues?.commandes ?? await db.commande.findMany({
     where: { ...filtre, date, repas, statut: { not: "BROUILLON" }, lignes: { some: {} } },
     include: {
       etablissement: { include: { tournee: true } },
@@ -54,13 +58,13 @@ export async function calculerProduction(date: Date, repas: Repas, filtre: Prism
     },
     orderBy: [{ etablissement: { tournee: { nom: "asc" } } }, { etablissement: { ordreTournee: "asc" } }, { etablissement: { nom: "asc" } }],
   });
-  const brouillons = await db.commande.count({ where: { ...filtre, date, repas, statut: "BROUILLON" } });
+  const brouillons = prevues ? 0 : await db.commande.count({ where: { ...filtre, date, repas, statut: "BROUILLON" } });
 
   // 1. Portions par recette, type de convive et texture
   const portions = new Map<string, { recette: string; composante: string; convive: string; texture: string; quantite: number }>();
   // 2. Besoins par produit
   const besoins = new Map<number, LigneBesoin>();
-  const alertes = new Set<string>();
+  const alertes = new Set<string>(prevues?.alertes);
 
   for (const c of commandes) {
     const parts = partsDuGrammage(c.lignes);
@@ -149,6 +153,7 @@ export function analyseRecette(recette: {
 
 // ---------- Plan sous forme de données simples (affichage, impression, enregistrement) ----------
 export type Instantane = {
+  base?: Base; // absent des plans enregistrés avant le prévisionnel : commandes réelles
   dateISO: string; repas: Repas; totalRepas: number; nbEtablissements: number; brouillons: number; alertes: string[];
   portions: { recette: string; composante: string; convive: string; texture: string; quantite: number }[];
   besoins: LigneBesoin[];
@@ -159,8 +164,8 @@ export type Instantane = {
   cuisine?: { nom: string; adresse: string | null; telephone: string | null; agrement: string | null; conservation: string; mention: string | null };
 };
 
-export async function instantaneProduction(date: Date, repas: Repas, filtre: Prisma.CommandeWhereInput = {}, cuisineId: number | null = null): Promise<Instantane> {
-  const plan = await calculerProduction(date, repas, filtre, cuisineId);
+export async function instantaneProduction(date: Date, repas: Repas, filtre: Prisma.CommandeWhereInput = {}, cuisineId: number | null = null, base: Base = "reel"): Promise<Instantane> {
+  const plan = await calculerProduction(date, repas, filtre, cuisineId, base);
   const recettes = await db.recette.findMany({
     where: { id: { in: plan.commandes.flatMap((c) => c.lignes.map((l) => l.recetteId)) } },
     include: { ingredients: { include: { produit: true } }, liees: { include: { enfant: { include: { ingredients: { include: { produit: true } } } } } } },
@@ -174,6 +179,7 @@ export async function instantaneProduction(date: Date, repas: Repas, filtre: Pri
     lignes: lignes.map((l) => ({ produit: l.produit, nbCond: l.nbCond, conditionnement: l.conditionnement, cout: l.cout })),
   }));
   return {
+    base,
     dateISO: date.toISOString().slice(0, 10), repas, totalRepas: plan.totalRepas, nbEtablissements: plan.commandes.length,
     brouillons: plan.brouillons, alertes: plan.alertes, portions: plan.portions, besoins: plan.besoins, fournisseurs,
     coutAchats: fournisseurs.reduce((s, f) => s + f.total, 0),

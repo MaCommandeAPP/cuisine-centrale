@@ -381,7 +381,7 @@ model LigneCommande {
 }
 
 // Prévisionnel : nombre de repas attendus d'un client, repris d'un jour passé.
-// Séparé des commandes réelles : il n'entre ni dans la production, ni dans les livraisons, ni dans les factures.
+// Séparé des commandes réelles : la production et les achats ne l'utilisent que si on le choisit ; jamais les livraisons ni les factures.
 model Prevision {
   id              Int              @id @default(autoincrement())
   etablissementId Int

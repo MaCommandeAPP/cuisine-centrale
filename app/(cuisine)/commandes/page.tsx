@@ -75,7 +75,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
         return (
           <div key={repas}>
             <h3>{repas === "MIDI" ? "Midi" : "Soir"} · {cmds.filter((c) => c.statut !== "BROUILLON").length} / {attendus.length} commandes reçues
-              {" "}<Link href={`/production?date=${versISO(date)}&repas=${repas}`} style={{ fontSize: 14, fontWeight: 400 }}>Voir le plan de production</Link></h3>
+              {" "}<Link href={`/production?date=${versISO(date)}&repas=${repas}`} style={{ fontSize: 14, fontWeight: 400 }}>Plan de production sur le réel</Link>
+              {" · "}<Link href={`/production?date=${versISO(date)}&repas=${repas}&base=previ`} style={{ fontSize: 14, fontWeight: 400 }}>sur le prévisionnel</Link></h3>
             <div className="tableau"><table className="table-commandes">
               <thead><tr><th><ToutCocher libelle={`Cocher tous les clients du ${repas === "MIDI" ? "midi" : "soir"}`} /></th><th>Établissement</th><th>Tournée</th><th>Heure limite</th><th>Statut</th>
                 <th className="n" title="Nombre de repas prévus">Prévi.</th><th className="n" title="Nombre de repas commandés">Réel</th>

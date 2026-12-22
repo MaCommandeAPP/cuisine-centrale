@@ -30,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
           <thead><tr><th>Jour de service</th><th>Repas</th><th className="n">Version</th><th className="n">Repas</th><th className="n">Achats</th><th>Enregistré le</th><th>Par</th><th>Commentaire</th><th></th></tr></thead>
           <tbody>{plans.map((p) => (
             <tr key={p.id}>
-              <td>{formatDate(p.date)}</td><td>{p.repas === "MIDI" ? "Midi" : "Soir"}</td><td className="n">{p.version}</td>
+              <td>{formatDate(p.date)}{(p.donnees as { base?: string }).base === "previ" && <> <span className="badge violet">prévisionnel</span></>}</td><td>{p.repas === "MIDI" ? "Midi" : "Soir"}</td><td className="n">{p.version}</td>
               <td className="n">{p.totalRepas.toLocaleString("fr-FR")}</td><td className="n">{eur.format(p.coutAchats)}</td>
               <td>{formatDateHeure(p.creeLe)}</td><td>{p.auteur?.nom ?? "—"}</td><td className="muted">{p.commentaire}</td>
               <td><Link href={`/production/historique/${p.id}`}>Ouvrir</Link></td>

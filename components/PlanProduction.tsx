@@ -71,6 +71,7 @@ export default function PlanProduction({ p }: { p: Instantane }) {
   );
   return (
     <>
+      {p.base === "previ" && <div className="alerte">Plan calculé sur le prévisionnel, et non sur les commandes reçues. Les repas prévus sont répartis sur les plats du menu d'après les habitudes du jour de référence.</div>}
       {p.brouillons > 0 && <div className="alerte">{p.brouillons} commande(s) encore en brouillon ne sont pas comptées (elles le seront à l'heure limite).</div>}
       {p.alertes.map((a) => <div key={a} className="alerte">{a}</div>)}
       <Onglets onglets={[

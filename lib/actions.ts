@@ -11,7 +11,7 @@ import { fixerStock, espaceCuisine } from "./stock";
 import { geocoder } from "./geo";
 import { versDate, versISO, heureLimiteCommande } from "./dates";
 import { exigerCarte, droitsMenus, carteIdEtablissement } from "./menus";
-import { associerReferences, estDateISO, joursAPrevoir } from "./previsionnel-calcul";
+import { associerReferences, baseDe, estDateISO, joursAPrevoir } from "./previsionnel-calcul";
 import { enregistrerPrevisions } from "./previsionnel";
 import type { Prisma, Repas, StatutCommande } from "@prisma/client";
 
@@ -470,7 +470,7 @@ export async function enregistrerPlan(f: FormData) {
   const date = versDate(dateISO);
   const repas = txt(f, "repas") as Repas;
   const codes = await codesClients(u);
-  const p = await instantaneProduction(date, repas, await filtreCommandesClients(u), await cuisineCourante(u));
+  const p = await instantaneProduction(date, repas, await filtreCommandesClients(u), await cuisineCourante(u), baseDe(txt(f, "base")));
   const der = await db.planProduction.aggregate({ where: { date, repas }, _max: { version: true } });
   const plan = await db.planProduction.create({
     data: {

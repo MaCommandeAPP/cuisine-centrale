@@ -1,5 +1,6 @@
 // Comptage des repas d'une commande (sans accès à la base : testé par tests/repas.test.ts)
 
+import { COMPOSANTES } from "./constantes";
 import { COMPOSANTES_PARTAGEES } from "./grammage-partage";
 
 /** Service de gestion correspondant au repas d'une commande. */
@@ -23,13 +24,49 @@ function convivesServis(lignes: LigneRepas[]): number {
   }, 0);
 }
 
-/** Repas d'une commande par type de convive : la composante la plus commandée (entrée + plat + dessert = 1 repas). */
-export function repasDeCommande(lignes: LigneRepas[]): Map<string, number> {
+function parConviveEtComposante(lignes: LigneRepas[]) {
   const parConvive = new Map<string, Map<string, LigneRepas[]>>();
   for (const l of lignes) {
     const m = parConvive.get(l.typeConvive.nom) ?? new Map<string, LigneRepas[]>();
     m.set(l.recette.composante, [...(m.get(l.recette.composante) ?? []), l]);
     parConvive.set(l.typeConvive.nom, m);
   }
-  return new Map([...parConvive].map(([c, comp]) => [c, Math.max(0, ...[...comp.values()].map(convivesServis))]));
+  return parConvive;
+}
+
+/** Repas d'une commande par type de convive : la composante la plus commandée (entrée + plat + dessert = 1 repas). */
+export function repasDeCommande(lignes: LigneRepas[]): Map<string, number> {
+  return new Map([...parConviveEtComposante(lignes)].map(([c, comp]) => [c, Math.max(0, ...[...comp.values()].map(convivesServis))]));
+}
+
+/** Services vendus en un seul élément (pas d'entrée, plat, dessert…). */
+export const SERVICES_SIMPLES = ["Petit-déjeuner", "Collation", "Goûter"];
+/** Clé d'un élément vendu : « Déjeuner · Entrée », « Dîner · Plat », ou le service seul s'il est simple (« Goûter »). */
+export const cleElement = (service: string, composante: string) => `${service} · ${composante}`;
+/** Éléments que l'on peut vendre pour un service. */
+export const elementsDuService = (service: string) => (SERVICES_SIMPLES.includes(service) ? [service] : COMPOSANTES.filter((c) => c !== "Goûter").map((c) => cleElement(service, c)));
+
+/**
+ * Quantités à facturer d'une commande, par « élément|type de convive ».
+ * Au repas : le service (« Déjeuner »), et le goûter à part s'il a son prix. À l'élément : chaque composante du
+ * service, deux garnitures servies ensemble comptant une fois ; le goûter est toujours un élément à lui seul.
+ */
+export function quantitesAFacturer(repas: string, lignes: LigneRepas[], mode: string, gouterAPart: boolean): Map<string, number> {
+  const service = SERVICE_DU_REPAS[repas];
+  const estGouter = (l: LigneRepas) => l.recette.composante === "Goûter";
+  if (mode === "ELEMENT") return new Map([...parConviveEtComposante(lignes)].flatMap(([c, comp]) => [...comp].map(([composante, l]) => [`${composante === "Goûter" ? "Goûter" : cleElement(service, composante)}|${c}`, convivesServis(l)] as [string, number])));
+  const compter = (nom: string, ls: LigneRepas[]) => [...repasDeCommande(ls)].map(([c, n]) => [`${nom}|${c}`, n] as [string, number]);
+  if (!gouterAPart) return new Map(compter(service, lignes));
+  return new Map([...compter(service, lignes.filter((l) => !estGouter(l))), ...compter("Goûter", lignes.filter(estGouter))]);
+}
+
+type PrixClient = { mode: string; element: string; convive: string; prixHT: number | null; tauxTva: number };
+/**
+ * Prix de vente d'un repas (element = service) ou d'un élément (« Déjeuner · Entrée ») pour un client.
+ * Au repas, un prix laissé vide reprend le tarif général de la cuisine ; à l'élément il n'y a pas de tarif général.
+ */
+export function prixClient(mode: string, element: string, convive: string, propres: PrixClient[], generaux: { service: string; convive: string; prixHT: number; tauxTva: number }[]) {
+  const p = propres.find((x) => x.mode === mode && x.element === element && x.convive === convive);
+  const g = mode === "ELEMENT" ? undefined : generaux.find((x) => x.service === element && x.convive === convive);
+  return { prixHT: p?.prixHT ?? g?.prixHT ?? null, tauxTva: p?.tauxTva ?? g?.tauxTva ?? 10 };
 }

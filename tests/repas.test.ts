@@ -1,7 +1,7 @@
 // Comptage des repas facturés et des totaux de facture.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { repasDeCommande, SERVICE_DU_REPAS } from "../lib/repas";
+import { quantitesAFacturer, prixClient, repasDeCommande, SERVICE_DU_REPAS } from "../lib/repas";
 import { totauxFacture } from "../lib/factures";
 
 let recetteId = 0; // chaque ligne : un plat différent
@@ -48,4 +48,23 @@ test("un avoir (quantités négatives) annule la facture", () => {
   const lignes = [{ quantite: 405, prixHT: 3.8, tauxTva: 10 }];
   const t = totauxFacture([...lignes, ...lignes.map((x) => ({ ...x, quantite: -x.quantite }))]);
   assert.equal(t.ttc, 0);
+});
+
+test("quantités à facturer : au repas, goûter compris ou à part, puis à l'élément", () => {
+  const lignes = [
+    l(50, "Entrée", "Adulte"), l(30, "Plat", "Adulte"), l(22, "Plat", "Adulte"), l(52, "Garniture", "Adulte"), l(52, "Garniture", "Adulte"), l(60, "Goûter", "Adulte"), l(10, "Plat", "Enfant"),
+  ];
+  assert.deepEqual([...quantitesAFacturer("MIDI", lignes, "REPAS", false)], [["Déjeuner|Adulte", 60], ["Déjeuner|Enfant", 10]]);
+  assert.deepEqual([...quantitesAFacturer("MIDI", lignes, "REPAS", true)], [["Déjeuner|Adulte", 52], ["Déjeuner|Enfant", 10], ["Goûter|Adulte", 60]]);
+  assert.deepEqual([...quantitesAFacturer("SOIR", lignes, "ELEMENT", false)], [["Dîner · Entrée|Adulte", 50], ["Dîner · Plat|Adulte", 52], ["Dîner · Garniture|Adulte", 52], ["Goûter|Adulte", 60], ["Dîner · Plat|Enfant", 10]]);
+});
+
+test("prix d'un client : le sien, sinon le tarif général (au repas seulement)", () => {
+  const generaux = [{ service: "Déjeuner", convive: "Adulte", prixHT: 5, tauxTva: 10 }];
+  const p = (mode: string, element: string, prixHT: number | null, tauxTva = 10) => ({ mode, element, convive: "Adulte", prixHT, tauxTva });
+  assert.deepEqual(prixClient("REPAS", "Déjeuner", "Adulte", [], generaux), { prixHT: 5, tauxTva: 10 });
+  assert.deepEqual(prixClient("REPAS", "Déjeuner", "Adulte", [p("REPAS", "Déjeuner", 4.2, 5.5)], generaux), { prixHT: 4.2, tauxTva: 5.5 });
+  assert.deepEqual(prixClient("REPAS", "Déjeuner", "Adulte", [p("REPAS", "Déjeuner", null, 5.5)], generaux), { prixHT: 5, tauxTva: 5.5 });
+  assert.deepEqual(prixClient("ELEMENT", "Déjeuner · Pain", "Adulte", [p("ELEMENT", "Déjeuner · Pain", 0)], generaux), { prixHT: 0, tauxTva: 10 });
+  assert.equal(prixClient("ELEMENT", "Plat", "Adulte", [p("REPAS", "Déjeuner", 4)], generaux).prixHT, null);
 });

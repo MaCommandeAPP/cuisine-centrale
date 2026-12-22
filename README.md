@@ -23,7 +23,7 @@ Application web organisée en espaces :
 4. les bons d'allotissement par établissement, dans l'ordre des tournées ;
 5. les étiquettes (estampille avec numéro d'agrément, lot, allergènes, date de fabrication, DLC).
 
-Le plan s'affiche en onglets et peut être **enregistré** : il est figé tel quel (versions successives conservées) et reste consultable et imprimable dans « Plans enregistrés », même si les recettes ou les commandes changent ensuite. Le numéro d'agrément et les mentions d'étiquette se règlent dans Administration > Paramètres.
+« Générer la production » calcule les conditionnements et les poids d'un ou plusieurs jours et les **enregistre** dans « Plans enregistrés » (une nouvelle version seulement si quelque chose a changé). Le plan s'affiche aussi en onglets et peut être **enregistré** : il est figé tel quel (versions successives conservées) et reste consultable et imprimable dans « Plans enregistrés », même si les recettes ou les commandes changent ensuite. Le numéro d'agrément et les mentions d'étiquette se règlent dans Administration > Paramètres.
 
 ## Comptes et droits
 
@@ -43,6 +43,8 @@ Le plan s'affiche en onglets et peut être **enregistré** : il est figé tel qu
 **Accueil en apps** : à la connexion, chaque personne arrive sur une page sans menu à gauche, où ses modules sont de petites tuiles à gauche (Production, Livraisons, Clients, HACCP…), avec les chiffres de son tableau de bord à droite. Sur téléphone, les tuiles passent au-dessus des chiffres. Un clic ouvre l'app dans un onglet en haut de l'écran, avec à gauche le menu de cette app seulement. Il y a un onglet par app, qui garde sa dernière page ; l'onglet « Accueil » et le bouton « Toutes les apps » ramènent aux tuiles. La recherche rapide (Ctrl ou ⌘ + K) trouve les pages de toutes les apps. Les apps et leurs pages sont décrites dans `lib/espaces.ts`, selon le rôle, les droits, les codes de gestion et les modules vendus.
 
 **Ma gestion** : dans un code de gestion, le compte du mois, le pilotage et les saisies sont réunis dans une seule app, avec un sous-onglet pour chacun en haut des pages. Le menu de gauche montre les pages du sous-onglet choisi. Une page rejoint un sous-onglet par son champ `onglet` dans `lib/espaces.ts`.
+
+**Prix de vente par client** (Ma gestion › Clients, pour une cuisine centrale) : chaque client livré se facture au repas ou à l'élément (entrée, plat, garniture… de chaque service), pour les services cochés dans les réglages du site, avec un prix HT par type de convive. Au repas, une case vide reprend le tarif général de Factures › Tarifs. Ces prix servent aux factures des clients livrés et au compte du mois.
 
 **Téléphone et tablette** : quand un tableau est plus large que l'écran, `components/TableauxMobiles.tsx` l'affiche en fiches (une par ligne) sur téléphone, ou le fait défiler de côté avec la première colonne figée. Sur tablette, seules les lignes à remplir passent en fiches. Pour garder un tableau en grille, ajoutez `data-tableau="defile"`. Les règles sont dans `lib/tableaux-mobiles.ts`.
 

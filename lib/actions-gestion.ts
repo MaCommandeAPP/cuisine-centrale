@@ -13,6 +13,7 @@ import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFac
 import { pageDuGroupe, rubriquesFrais } from "./compte";
 import { groupeValide } from "./compte-calcul";
 import { moisVerrouille } from "./cloture";
+import { elementsDuService } from "./repas";
 import { versDate } from "./dates";
 import { geocoder } from "./geo";
 import { livraisonsParDefaut } from "./parametres";
@@ -631,6 +632,39 @@ export async function enregistrerTarifsRepas(f: FormData) {
   redirect(`${retour}?ok=1`);
 }
 
+// Prix de vente d'un client livré (Ma gestion › Clients) : au repas ou à l'élément, par type de convive
+export async function enregistrerTarifsClient(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  await exigerSiteGestion(siteId, "factures");
+  const etablissementId = ent(f, "etablissementId") ?? 0;
+  const etab = await db.etablissement.findFirst({ where: { id: etablissementId, cuisineId: siteId } });
+  if (!etab) return redirect(`/gestion/${siteId}/clients`);
+  const facturation = txt(f, "facturation") === "ELEMENT" ? "ELEMENT" : "REPAS";
+  const retour = `/gestion/${siteId}/clients/${etab.id}`;
+  const convives = f.getAll("convive").map(String).filter(Boolean);
+  const generaux = await db.tarifRepas.findMany({ where: { siteId } });
+  const data: { etablissementId: number; mode: string; element: string; convive: string; prixHT: number | null; tauxTva: number }[] = [];
+  for (const [mode, elements] of [["REPAS", SERVICES_GESTION], ["ELEMENT", SERVICES_GESTION.flatMap(elementsDuService)]] as const) for (const convive of convives) {
+    const tauxTva = decf(f, `tva|${convive}`) ?? 10;
+    for (const element of elements) {
+      const champ = `prix|${mode}|${element}|${convive}`;
+      if (!f.has(champ)) continue; // service que l'écran ne propose pas
+      const brut = txt(f, champ), prixHT = dec(brut);
+      if (brut && (prixHT === null || prixHT < 0)) err(retour, `Prix invalide pour ${element} · ${convive}.`);
+      // Sans prix propre, la ligne ne sert que si la TVA du client diffère de celle du tarif général
+      const g = generaux.find((x) => x.service === element && x.convive === convive);
+      if (prixHT !== null || (mode === "REPAS" && g && g.tauxTva !== tauxTva)) data.push({ etablissementId: etab.id, mode, element, convive, prixHT, tauxTva });
+    }
+  }
+  await db.$transaction([
+    db.tarifClient.deleteMany({ where: { etablissementId: etab.id, convive: { in: convives } } }),
+    db.tarifClient.createMany({ data }),
+    db.etablissement.update({ where: { id: etab.id }, data: { facturation } }),
+  ]);
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(`${retour}?ok=1`);
+}
+
 // Crée (ou met à jour, tant qu'elle est en brouillon) la facture des repas du mois à partir des effectifs saisis
 export async function genererFactureRepas(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
@@ -677,7 +711,7 @@ export async function genererFacturesClients(f: FormData) {
   const date = aujourdhui < finMois ? aujourdhui : finMois;
   // Une seule facture par client à la fois : le brouillon couvre les commandes non facturées jusqu'à sa date
   for (const c of prets) {
-    const lignes = c.lignes.map((l, i) => ({ designation: `${l.service} · ${l.convive}`, quantite: l.nb, unite: "repas", prixHT: l.prixHT!, tauxTva: l.tauxTva, ordre: i + 1 }));
+    const lignes = c.lignes.map((l, i) => ({ designation: `${l.service} · ${l.convive}`, quantite: l.nb, unite: l.unite ?? "repas", prixHT: l.prixHT!, tauxTva: l.tauxTva, ordre: i + 1 }));
     const donnees = {
       date, echeance: new Date(date.getTime() + site.delaiPaiement * 86400000), etablissementId: c.etab.id,
       clientNom: c.etab.factureNom ?? c.etab.nom, clientAdresse: c.etab.factureAdresse ?? c.etab.adresse, clientSiret: c.etab.factureSiret, clientTva: c.etab.factureTva,

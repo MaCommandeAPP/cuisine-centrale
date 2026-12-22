@@ -93,7 +93,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <section className="carte facture-mensuelle" id="clients-livres">
           <div className="entete-page">
             <div><h3 style={{ margin: 0 }}>Factures des clients livrés</h3><p className="muted" style={{ margin: 0 }}>Une facture par client livré par cette cuisine centrale : repas commandés du mois jusqu&apos;à aujourd&apos;hui, pas encore facturés, × prix par repas. À l&apos;émission, ces commandes passent au statut « Facturée » ; les jours suivants iront sur une prochaine facture.</p></div>
-            <Link className="bouton second" href={`${b}/tarifs`}>Tarifs</Link>
+            <div className="ligne"><Link className="bouton second" href={`/gestion/${site.id}/clients`}>Prix par client</Link><Link className="bouton second" href={`${b}/tarifs`}>Tarifs</Link></div>
           </div>
           {navMois}
           {livres.clients.length ? (
@@ -105,8 +105,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                     <td><strong>{c.etab.nom}</strong><div className="muted">{c.lignes.map((l) => `${l.nb.toLocaleString("fr-FR")} ${l.service.toLowerCase()} ${l.convive}`).join(" · ")}</div></td>
                     <td>{c.etab.factureNom ?? c.etab.nom}</td>
                     <td className="n">{c.nbCommandes}</td>
-                    <td className="n">{c.lignes.reduce((n, l) => n + l.nb, 0).toLocaleString("fr-FR")}</td>
-                    <td className="n">{c.manquants.length ? <span className="badge orange">tarif manquant</span> : c.lignes.length ? euros(c.totalHT, 2) : "—"}</td>
+                    <td className="n">{c.nbRepas.toLocaleString("fr-FR")}</td>
+                    <td className="n">{c.manquants.length ? <Link href={`/gestion/${site.id}/clients/${c.etab.id}`} className="badge orange">tarif manquant</Link> : c.lignes.length ? euros(c.totalHT, 2) : "—"}</td>
                     <td>{[...c.emises, ...(c.facture ? [c.facture] : [])].map((x) => (
                       <div key={x.id}><Link href={`${b}/${x.id}`}>{x.numero ?? "Brouillon"}</Link> <span className={`badge ${COULEUR_STATUT_FACTURE[x.statut]}`}>{LIBELLE_STATUT_FACTURE[x.statut]}</span></div>
                     ))}{!c.emises.length && !c.facture && <span className="muted">—</span>}</td>
@@ -123,7 +123,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <form action={genererFacturesClients} className="ligne">
               <input type="hidden" name="siteId" value={site.id} /><input type="hidden" name="mois" value={moisRepas} />
               <button>Préparer toutes les factures de {libelleMois(moisRepas).toLowerCase()}</button>
-              {livres.clients.some((c) => c.manquants.length) && <span className="muted">Des tarifs manquent : complétez les <Link href={`${b}/tarifs`}>tarifs</Link>.</span>}
+              {livres.clients.some((c) => c.manquants.length) && <span className="muted">Des tarifs manquent : complétez les <Link href={`${b}/tarifs`}>tarifs généraux</Link> ou les <Link href={`/gestion/${site.id}/clients`}>prix par client</Link>.</span>}
             </form>
           )}
         </section>

@@ -38,6 +38,6 @@ export async function exigerModuleVendu(cle: string) {
 
 /** Module concerné par une page de l'espace d'un code de gestion (/gestion/<id>/<page>). */
 export function moduleDePageGestion(page: string | undefined): string | null {
-  const m: Record<string, string> = { menus: "menus", effectifs: "effectifs", achats: "achats", stocks: "achats", frais: "frais", personnel: "personnel", ventes: "ventes", factures: "factures", budget: "pilotage", rapport: "pilotage" };
+  const m: Record<string, string> = { menus: "menus", effectifs: "effectifs", achats: "achats", stocks: "achats", frais: "frais", personnel: "personnel", ventes: "ventes", factures: "factures", clients: "factures", budget: "pilotage", rapport: "pilotage" };
   return page ? m[page] ?? null : null;
 }

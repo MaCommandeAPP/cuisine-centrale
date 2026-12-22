@@ -2,6 +2,7 @@
 import { db } from "./db";
 import { commandesPrevues } from "./previsionnel";
 import type { Base } from "./previsionnel-calcul";
+import { repasDeCommande } from "./repas";
 import { partsDuGrammage } from "./grammage-partage";
 import type { Prisma, Repas } from "@prisma/client";
 import { COMPOSANTES } from "./constantes";
@@ -58,9 +59,20 @@ export async function initialiserContenants() {
   }
 }
 
+/** Repas et clients d'une production (pour l'enregistrer). */
+export async function comptesProduction(du: Date, au: Date, repas: Repas[], filtre: Prisma.CommandeWhereInput, base: Base) {
+  const commandes = base === "previ" ? (await commandesPrevues(du, au, repas, filtre)).commandes : await db.commande.findMany({
+    where: { ...filtre, date: { gte: du, lte: au }, repas: { in: repas }, statut: { not: "BROUILLON" }, lignes: { some: {} } },
+    include: { lignes: { include: { recette: { select: { composante: true } }, typeConvive: { select: { nom: true } } } } },
+  });
+  return { totalRepas: commandes.reduce((t, c) => t + [...repasDeCommande(c.lignes).values()].reduce((a, b) => a + b, 0), 0), nbEtablissements: new Set(commandes.map((c) => c.etablissementId)).size };
+}
+
 export type LigneCmd = { date: string; repas: Repas; client: string; etablissementId: number; recette: string; recetteId: number; composante: string; convive: string; texture: string; grammage: number; portions: number; poids: number; atelier: string };
 export type LigneCondi = { contenant: string; nb: number; poids: number; recettes: { nom: string; poids: number }[] };
 export type GroupeCondi = { cle: string; libelle: string; modele: string | null; texture: string; atelier: string; poidsTotal: number; lignes: LigneCondi[]; parClient: { client: string; lignes: LigneCondi[] }[] };
+/** Feuille de production gardée dans un plan enregistré. */
+export type FeuilleEnregistree = { du: string; au: string; auPoids: boolean; clients: string[]; jours: JourRecap[] };
 export type JourRecap = { date: string; groupes: GroupeCondi[]; production: { recette: string; poids: number; atelier: string; produitLe: string }[]; commandes: LigneCmd[] };
 
 const rang = (c: string) => { const i = COMPOSANTES.indexOf(c); return i < 0 ? 99 : i; };

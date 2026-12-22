@@ -24,7 +24,7 @@ const production = (titre: string, tableauDeBord: boolean): AppModule => ({
     p("/commandes", "commandes", "Commandes reçues"),
     p("/admin/menus", "menus", "Menus"),
     p("/production", "production", "Plan de production"),
-    p("/conditionnement", "production", "Générer les conditionnements"),
+    p("/conditionnement", "production", "Générer la production"),
     p("/production/historique", "historique", "Plans enregistrés"),
   ],
 });
@@ -264,6 +264,7 @@ export async function espaceGestion(u: UtilisateurConnecte, site: SiteGestion): 
     ...(compteOuvert ? sous("Compte du mois", [p(`${b}/compte`, "analyse", "Compte du mois"), ...(m("personnel") ? [personnel] : []), ...(cessionsOuvertes ? [cessions] : []), p(`${b}/compte/n-1`, "historique", "Chiffres N-1")]) : []),
     ...(m("pilotage") ? sous("Pilotage", [p(`${b}/budget`, "budget", "Budget"), p(`${b}/rapport`, "recettes", "Rapport et EGalim"), reglages]) : []),
     ...(ouvertes.length ? sous("Saisies", saisies.filter(([cle]) => m(cle)).map(([, page]) => page)) : []),
+    ...(m("factures") && site.accesCuisineCentrale ? sous("Clients", [p(`${b}/clients`, "clients", "Clients et prix de vente")]) : []),
     ...(m("pilotage") ? [] : sous("Réglages", [reglages])),
   ];
   const maGestion: AppModule = pagesGestion.length === 1

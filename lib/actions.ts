@@ -1,5 +1,6 @@
 "use server";
 
+import { createHash } from "node:crypto";
 import { LIBELLE_STATUT, OPTIONS_MENU } from "./constantes";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -463,23 +464,61 @@ export async function changerStatutCommande(id: number, statut: string) {
 }
 
 // ---------- Plans de production enregistrés ----------
-export async function enregistrerPlan(f: FormData) {
+/**
+ * Fige une production (un ou plusieurs jours, midi, soir ou les deux) avec sa feuille : conditionnements, poids, commandes.
+ * Un seul repas : le plan détaillé (achats, allotissement, étiquettes) est gardé aussi. Rien n'a changé : pas de nouvelle version.
+ */
+async function figerProduction(f: FormData, du: string, au: string) {
   const u = await exigerDroit("production");
-  const { instantaneProduction } = await import("./production");
-  const dateISO = txt(f, "date");
-  const date = versDate(dateISO);
-  const repas = txt(f, "repas") as Repas;
-  const codes = await codesClients(u);
-  const p = await instantaneProduction(date, repas, await filtreCommandesClients(u), await cuisineCourante(u), baseDe(txt(f, "base")));
-  const der = await db.planProduction.aggregate({ where: { date, repas }, _max: { version: true } });
+  const [{ instantaneProduction }, { comptesProduction, genererConditionnements }, { parametresCuisine }] = await Promise.all([import("./production"), import("./conditionnements"), import("./parametres")]);
+  const date = versDate(du), fin = versDate(au), base = baseDe(txt(f, "base")), choixRepas = txt(f, "repas");
+  const repas: Repas[] = choixRepas === "MIDI" || choixRepas === "SOIR" ? [choixRepas] : ["MIDI", "SOIR"];
+  const unique = du === au && repas.length === 1;
+  const [codes, visibles, cuisineId] = await Promise.all([codesClients(u), filtreCommandesClients(u), cuisineCourante(u)]);
+  const choisis = f.getAll("clients").map(Number).filter(Boolean);
+  const filtre: Prisma.CommandeWhereInput = choisis.length ? { AND: [visibles, { etablissementId: { in: choisis } }] } : visibles;
+  const mode = txt(f, "mode");
+  const auPoids = mode ? mode === "poids" : (await parametresCuisine(cuisineId))?.modeProduction === "POIDS";
+  const jours = await genererConditionnements(date, fin, repas, filtre, base);
+  if (!jours.length) return null;
+  const clients = choisis.length ? [...new Set(jours.flatMap((j) => j.commandes.map((c) => c.client)))].sort() : [];
+  const p = unique ? await instantaneProduction(date, repas[0], filtre, cuisineId, base) : { base, coutAchats: 0, ...(await comptesProduction(date, fin, repas, filtre, base)) };
+  const donnees = { ...p, feuille: { du, au, auPoids, clients, jours } };
+  const commentaire = txt(f, "commentaire") || null;
+  const empreinte = createHash("sha256").update(JSON.stringify([donnees, commentaire])).digest("hex");
+  const cles = { date, repas: unique || repas.length === 1 ? repas[0] : null };
+  const derniere = await db.planProduction.findFirst({ where: { ...cles, au: du === au ? null : fin, codes: { equals: codes?.map((c) => c.id) ?? [] } }, orderBy: { version: "desc" }, select: { id: true, empreinte: true } });
+  if (derniere?.empreinte === empreinte) return { id: derniere.id, deja: true };
+  const der = await db.planProduction.aggregate({ where: cles, _max: { version: true } });
   const plan = await db.planProduction.create({
     data: {
-      date, repas, version: (der._max.version ?? 0) + 1, commentaire: txt(f, "commentaire") || null,
-      totalRepas: p.totalRepas, coutAchats: p.coutAchats, donnees: p as unknown as object, auteurId: u.id, codes: codes?.map((c) => c.id) ?? [],
+      ...cles, au: du === au ? null : fin, version: (der._max.version ?? 0) + 1, commentaire, previsionnel: base === "previ", empreinte,
+      totalRepas: p.totalRepas, coutAchats: p.coutAchats, donnees: donnees as unknown as object, auteurId: u.id, codes: codes?.map((c) => c.id) ?? [],
     },
   });
   revalidatePath("/production/historique");
-  redirect(`/production/historique/${plan.id}?enregistre=1`);
+  return { id: plan.id, deja: false };
+}
+
+// « Enregistrer ce plan » (Plan de production)
+export async function enregistrerPlan(f: FormData) {
+  const date = txt(f, "date");
+  const r = estDateISO(date) ? await figerProduction(f, date, date) : null;
+  redirect(r ? `/production/historique/${r.id}?enregistre=1` : "/production");
+}
+
+// « Générer la production » : enregistre la feuille dans les plans de production, puis l'affiche
+export async function genererProduction(f: FormData) {
+  const du = txt(f, "du"), fin = txt(f, "au");
+  if (!estDateISO(du)) redirect("/conditionnement");
+  const au = estDateISO(fin) && fin > du ? fin : du;
+  const q = new URLSearchParams({ du, au, ...Object.fromEntries(["repas", "atelier", "mode", "par", "base"].map((k) => [k, txt(f, k)])), clients: f.getAll("clients").join(",") });
+  const trop = versDate(au).getTime() - versDate(du).getTime() > 31 * 86400000;
+  const r = trop ? null : await figerProduction(f, du, au);
+  if (trop) q.set("erreur", "Générez la production sur un mois au plus.");
+  else if (!r) q.set("erreur", "Rien à produire pour ces critères : aucune production n'a été enregistrée.");
+  else { q.set("plan", String(r.id)); if (r.deja) q.set("deja", "1"); }
+  redirect(`/conditionnement?${q}`);
 }
 
 // ---------- Paramètres de la cuisine ----------

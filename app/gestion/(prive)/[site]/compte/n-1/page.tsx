@@ -28,7 +28,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
       <form action={enregistrerReference} key={`${annee}-${refs.map((r) => r.montant).join()}`}>
         <input type="hidden" name="siteId" value={site.id} /><input type="hidden" name="annee" value={annee} />
-        <div className="tableau"><table className="table-gestion cm-n1">
+        <div className="tableau"><table className="table-gestion cm-n1" data-tableau="defile">
           <thead><tr><th>Montants HT</th>{MOIS.map((m) => <th key={m} className="n">{m}</th>)}</tr></thead>
           <tbody>{POSTES_REFERENCE.map((p) => (
             <tr key={p.code}><td>{p.libelle}</td>{MOIS.map((nom, i) => <td key={nom}><input name={`${p.code}_${i + 1}`} inputMode="decimal" aria-label={`${p.libelle}, ${nom} ${annee}`} defaultValue={valeur(p.code, i + 1)?.toString().replace(".", ",") ?? ""} /></td>)}</tr>

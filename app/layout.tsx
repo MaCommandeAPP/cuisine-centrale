@@ -9,6 +9,7 @@ import Aide from "@/components/Aide";
 import Ergonomie from "@/components/Ergonomie";
 import PageSociete from "@/components/PageSociete";
 import SiteVitrine from "@/components/SiteVitrine";
+import TableauxMobiles from "@/components/TableauxMobiles";
 import { NOM_LOGICIEL } from "@/lib/logiciel";
 import { DESCRIPTION_SITE } from "@/lib/site-vitrine";
 import { etatAdresse } from "@/lib/societes";
@@ -25,7 +26,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const bloque = etat.type === "inconnue" || etat.type === "suspendue";
   return (
     <html lang="fr">
-      <body>{etat.type === "racine" ? <SiteVitrine /> : bloque ? <PageSociete etat={etat} /> : children}<Ergonomie />{!bloque && <Aide />}</body>
+      <body>{etat.type === "racine" ? <SiteVitrine /> : bloque ? <PageSociete etat={etat} /> : children}<Ergonomie /><TableauxMobiles />{!bloque && <Aide />}</body>
     </html>
   );
 }

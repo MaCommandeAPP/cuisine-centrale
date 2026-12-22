@@ -11,7 +11,7 @@ const saisie = (n: number | null | undefined) => (n === null || n === undefined 
 
 export default async function Page({ params, searchParams }: { params: Promise<{ site: string; etab: string }>; searchParams: Promise<{ ok?: string; erreur?: string }> }) {
   const { site: id, etab } = await params;
-  const { site } = await exigerSiteGestion(Number(id) || 0, "factures");
+  const { site } = await exigerSiteGestion(Number(id) || 0, "prix_clients");
   const sp = await searchParams;
   const client = await db.etablissement.findFirst({ where: { id: Number(etab) || 0, cuisineId: site.id }, include: { tarifs: true, convives: { select: { typeConviveId: true } } } });
   if (!client) redirect(`/gestion/${site.id}/clients`);

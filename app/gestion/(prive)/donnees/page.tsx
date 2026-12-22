@@ -6,6 +6,7 @@ import { rubriquesFrais } from "@/lib/compte";
 import { provisionActive } from "@/lib/compte-calcul";
 import { analyseSite, debutMois, depensesDesMois, listeMois, moisSuivant, moisValide, libelleMois, euros, pct } from "@/lib/gestion";
 import { LIBELLE_STATUT_FACTURE, LIBELLE_TYPE_FACTURE, COULEUR_STATUT_FACTURE, totauxFacture } from "@/lib/factures";
+import { estLimite, modulesOuverts } from "@/lib/droits";
 import { formatDate } from "@/lib/dates";
 import MenuCuisine from "@/components/MenuCuisine";
 import MenuAdmin from "@/components/MenuAdmin";
@@ -48,7 +49,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   const choisi = tous.find((s) => s.id === Number(sp.code));
   const sites = choisi ? [choisi] : tous;
   const ids = sites.map((s) => s.id);
-  const onglet = ONGLETS.find((o) => o.cle === sp.onglet)?.cle ?? "effectifs";
+  const onglets = u.role === "CUISINE" ? ONGLETS.filter((o) => (o.cle === "haccp" ? !estLimite(u.droits) || u.droits.some((d) => d === "haccp" || d === "haccp_site") : modulesOuverts([o.cle], u.droits).includes(o.cle))) : [...ONGLETS];
+  if (!onglets.length) redirect("/profil");
+  const onglet = onglets.find((o) => o.cle === sp.onglet)?.cle ?? onglets[0].cle;
   const q = (x: Record<string, string | number | undefined>) => "?" + Object.entries({ onglet, mois, cumul: cumul ? 1 : undefined, code: choisi?.id, ...x }).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${v}`).join("&");
   const listeDesMois = listeMois(debut, mois);
   const periode = { gte: debutMois(debut), lt: debutMois(moisSuivant(mois)) };
@@ -212,7 +215,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
           <div className="puces"><Link className={`bouton ${cumul ? "second" : ""}`} href={`/gestion/donnees${q({ cumul: undefined })}`}>Mois</Link><Link className={`bouton ${cumul ? "" : "second"}`} href={`/gestion/donnees${q({ cumul: 1 })}`}>Cumul depuis janvier</Link></div>
         </div>
         <nav className="onglets onglets-donnees" aria-label="Modules">
-          {ONGLETS.map((o) => <Link key={o.cle} href={`/gestion/donnees${q({ onglet: o.cle })}`} className={`onglet${o.cle === onglet ? " actif" : ""}`}>{o.titre}</Link>)}
+          {onglets.map((o) => <Link key={o.cle} href={`/gestion/donnees${q({ onglet: o.cle })}`} className={`onglet${o.cle === onglet ? " actif" : ""}`}>{o.titre}</Link>)}
         </nav>
         <p className="muted">Période : {libPeriode}.</p>
         {contenu}

@@ -11,9 +11,9 @@ export const dynamic = "force-dynamic";
 const jour = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC" });
 const heure = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" });
 
-export default async function DetailEnvoi({ u, base, id, sp }: { u: UtilisateurConnecte; base: string; id: string; sp: { erreur?: string } }) {
+export default async function DetailEnvoi({ u, permis = null, base, id, sp }: { u: UtilisateurConnecte; permis?: number[] | null; base: string; id: string; sp: { erreur?: string } }) {
   const directeur = u.role === "DIRECTEUR";
-  const e = await db.envoiDecade.findFirst({ where: { id: Number(id) || 0, ...(directeur ? { site: { directeurId: u.id } } : {}) }, include: { site: true, depenses: { include: { missions: true }, orderBy: [{ date: "asc" }, { id: "asc" }] } } });
+  const e = await db.envoiDecade.findFirst({ where: { id: Number(id) || 0, ...(directeur ? { site: { directeurId: u.id } } : permis ? { siteId: { in: permis } } : {}) }, include: { site: true, depenses: { include: { missions: true }, orderBy: [{ date: "asc" }, { id: "asc" }] } } });
   if (!e) notFound();
   const tva = e.depenses.reduce((t, d) => t + d.montantHT * d.tauxTva / 100, 0);
   return (

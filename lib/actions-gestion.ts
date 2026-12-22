@@ -7,10 +7,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { db } from "./db";
-import { exigerRole, hacherMotDePasse, verifierMotDePasse, ouvrirSession, motDePasseValide, sitesAttribues } from "./auth";
+import { exigerRole, hacherMotDePasse, verifierMotDePasse, ouvrirSession, motDePasseValide, sitesAttribues, exigerSiegeOuDirecteur, peutModifier, refuserLecture } from "./auth";
 import { cookies } from "next/headers";
-import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, livraisonsAFacturer, commandesAFacturer, repasDeCommande, SERVICE_DU_REPAS, clientsDesEffectifs, libelleMois, moisSuivant, envoiBloquant, bornesDecade, decadeTerminee, decadeDuJour, produitsAInventorier } from "./gestion";
-import { pageDuGroupe, rubriquesFrais } from "./compte";
+import { modifierGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, livraisonsAFacturer, commandesAFacturer, repasDeCommande, SERVICE_DU_REPAS, clientsDesEffectifs, libelleMois, moisSuivant, envoiBloquant, bornesDecade, decadeTerminee, decadeDuJour, produitsAInventorier } from "./gestion";
+import { estLimite } from "./droits";
+import { moduleDuGroupe, pageDuGroupe, rubriquesFrais } from "./compte";
 import { groupeValide } from "./compte-calcul";
 import { moisVerrouille } from "./cloture";
 import { lignesDuService, MODES_FACTURATION } from "./repas";
@@ -142,7 +143,9 @@ export async function basculerSiteGestion(f: FormData) {
 // Réglages d'un site : le gestionnaire règle ses services et objectifs ; nom, type et statut restent à l'administrateur
 export async function enregistrerReglagesSite(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  const { u, site } = await exigerSiteGestion(siteId);
+  // Les réglages existent sur tous les codes ; un compte aux modules choisis doit avoir « Budget et rapport »
+  const { u, site } = await modifierGestion(siteId);
+  if (estLimite(u.droits) && !site.modules.includes("pilotage")) refuserLecture();
   const autorises = (u.role === "ADMIN" ? ["cuisine", ...TOUS_MODULES] : u.role === "DIRECTEUR" ? (await db.utilisateur.findUnique({ where: { id: u.id } }))?.modulesAutorises ?? [] : null)?.filter((m) => estVendu(u.vendus, m)) ?? null;
   const services = f.getAll("services").map(String).filter((s) => SERVICES_GESTION.includes(s));
   const convives = f.getAll("convives").map(String).filter(Boolean);
@@ -156,7 +159,7 @@ export async function enregistrerReglagesSite(f: FormData) {
       ...(autorises && txt(f, "nom") ? {
         nom: txt(f, "nom"), type,
         accesCuisineCentrale: autorises.includes("cuisine") ? type === "Cuisine centrale" || f.get("accesCuisineCentrale") === "on" : site.accesCuisineCentrale,
-        modules: [...f.getAll("modules").map(String).filter((m) => TOUS_MODULES.includes(m) && autorises.includes(m)), ...site.modules.filter((m) => !autorises.includes(m))],
+        modules: [...f.getAll("modules").map(String).filter((m) => TOUS_MODULES.includes(m) && autorises.includes(m)), ...site.modulesDuSite.filter((m) => !autorises.includes(m))],
         ...(convives.length ? { convives } : {}),
         ...(u.role === "ADMIN" ? { directeurId: ent(f, "directeurId") || null } : {}),
       } : {}),
@@ -171,11 +174,11 @@ export async function enregistrerReglagesSite(f: FormData) {
 // Identité d'une cuisine centrale (code de gestion « cuisine centrale ») : agrément, adresse, mentions d'étiquette, GLN
 export async function enregistrerReglagesCuisine(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  const { u, site } = await exigerSiteGestion(siteId);
+  const { u, site } = await modifierGestion(siteId);
   const retour = `/gestion/${siteId}/reglages`;
   if (!site.accesCuisineCentrale) err(retour, "Ce code de gestion n'a pas le module Cuisine centrale.");
   // Administrateur, directeur du secteur, compte du code, ou équipe avec le droit Production
-  if (u.role === "CUISINE" && !u.droits.includes("production")) err(retour, "Réglages de la cuisine réservés au droit Production.");
+  if (u.role === "CUISINE" && !peutModifier(u, "production")) err(retour, "Réglages de la cuisine réservés au droit Production.");
   const data = {
     nomCuisine: txt(f, "nomCuisine") || site.nom, adresse: opt(f, "adresseCuisine"), telephone: opt(f, "telephone"),
     numeroAgrement: opt(f, "numeroAgrement"), conservation: txt(f, "conservation") || "À conserver entre 0 et 3 °C",
@@ -274,7 +277,7 @@ export async function basculerCategorieGestion(f: FormData) {
 // Grille mensuelle : un champ par jour et par catégorie de convives, pour un service
 export async function enregistrerFrequentation(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "effectifs");
   const mois = moisValide(txt(f, "mois"));
   const service = txt(f, "service");
   const categories = f.getAll("categorie").map(String);
@@ -297,7 +300,7 @@ export async function enregistrerFrequentation(f: FormData) {
 /** Jours servis du mois (case verte du compte) ; vide : repris des effectifs. */
 export async function enregistrerJoursServis(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "frais", "pilotage");
   const mois = moisValide(txt(f, "mois")), poste = txt(f, "poste"), max = joursDuMois(mois);
   const retour = `/gestion/${siteId}/compte?mois=${mois}${poste ? `&poste=${encodeURIComponent(poste)}` : ""}`;
   await exigerMoisOuvert(siteId, retour, mois);
@@ -312,7 +315,7 @@ export async function enregistrerJoursServis(f: FormData) {
 /** Achat de denrées ; les autres factures passent par le compte du mois (lib/actions-compte.ts). */
 export async function ajouterDepense(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "achats");
   const retour = `/gestion/${siteId}/achats?mois=${txt(f, "date").slice(0, 7)}`;
   const date = txt(f, "date");
   let ht = decf(f, "montantHT");
@@ -334,8 +337,9 @@ export async function ajouterDepense(f: FormData) {
 
 export async function supprimerDepense(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "achats", "frais", "personnel");
   const d = await db.depense.findFirst({ where: { id: ent(f, "id") ?? 0, siteId } });
+  if (d) await modifierGestion(siteId, d.nature === "DENREES" ? "achats" : moduleDuGroupe((await rubriquesFrais()).groupeDe(d.categorie)));
   if (d && await envoiBloquant(siteId, d.date.toISOString().slice(0, 10))) err(`/gestion/${siteId}/${d.nature === "FRAIS" ? "compte" : "achats"}?mois=${d.date.toISOString().slice(0, 7)}`, "Cette facture a déjà été envoyée au siège : elle ne peut plus être supprimée.");
   const moisDepense = d ? d.mois ?? d.date.toISOString().slice(0, 7) : "";
   if (d) await exigerMoisOuvert(siteId, d.nature === "FRAIS" ? pageDuGroupe(siteId, (await rubriquesFrais()).groupeDe(d.categorie), moisDepense) : `/gestion/${siteId}/achats?mois=${moisDepense}`, moisDepense);
@@ -352,7 +356,7 @@ export async function supprimerDepense(f: FormData) {
 /** Range un achat dans une autre famille (réceptions enregistrées sous « Denrées ») ; le montant ne change pas. */
 export async function changerFamilleAchat(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId, "achats");
+  await modifierGestion(siteId, "achats");
   const d = await db.depense.findFirst({ where: { id: ent(f, "id") ?? 0, siteId, nature: "DENREES" } });
   const mois = d ? d.mois ?? d.date.toISOString().slice(0, 7) : "", retour = `/gestion/${siteId}/compte?mois=${mois}&poste=DENREES`;
   if (d) {
@@ -365,7 +369,7 @@ export async function changerFamilleAchat(f: FormData) {
 
 export async function ajouterVente(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "ventes");
   const date = txt(f, "date");
   const retour = `/gestion/${siteId}/ventes?mois=${date.slice(0, 7)}`;
   const taux = decf(f, "tauxTva") ?? 0;
@@ -384,7 +388,7 @@ export async function ajouterVente(f: FormData) {
 
 export async function supprimerVente(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "ventes");
   const v = await db.vente.findFirst({ where: { id: ent(f, "id") ?? 0, siteId } });
   if (v) {
     const mois = v.date.toISOString().slice(0, 7);
@@ -397,7 +401,7 @@ export async function supprimerVente(f: FormData) {
 
 export async function enregistrerSalarie(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "personnel");
   const id = ent(f, "id");
   const retour = `/gestion/${siteId}/personnel?mois=${moisValide(txt(f, "mois"))}`;
   const entree = txt(f, "entreeLe"), sortie = txt(f, "sortieLe");
@@ -419,7 +423,7 @@ export async function enregistrerSalarie(f: FormData) {
 
 export async function supprimerSalarie(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "personnel");
   const s = await db.salarie.findFirst({ where: { id: ent(f, "id") ?? 0, siteId } });
   if (s && await moisVerrouille(siteId, s.entreeLe.toISOString().slice(0, 7), s.sortieLe?.toISOString().slice(0, 7) ?? null))
     err(`/gestion/${siteId}/personnel?mois=${moisValide(txt(f, "mois"))}`, `${s.nom} figure dans un mois terminé ou clôturé : indiquez plutôt sa date de sortie.`);
@@ -430,7 +434,7 @@ export async function supprimerSalarie(f: FormData) {
 
 export async function ajouterVariablePaie(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "personnel");
   const mois = moisValide(txt(f, "mois"));
   const montant = decf(f, "montantBrut");
   const salarieId = ent(f, "salarieId"), nature = ["PRIME", "HEURES"].includes(txt(f, "nature")) ? txt(f, "nature") : "AUTRE";
@@ -445,7 +449,7 @@ export async function ajouterVariablePaie(f: FormData) {
 
 export async function supprimerVariablePaie(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "personnel");
   const v = await db.variablePaie.findFirst({ where: { id: ent(f, "id") ?? 0, siteId } });
   if (v) {
     await exigerMoisOuvert(siteId, `/gestion/${siteId}/personnel?mois=${v.mois}&onglet=${v.interim ? "interim" : "variables"}`, v.mois);
@@ -457,7 +461,7 @@ export async function supprimerVariablePaie(f: FormData) {
 
 export async function enregistrerInventaire(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "stocks");
   const mois = moisValide(txt(f, "mois"));
   const valeur = decf(f, "valeurHT");
   await exigerStockOuvert(siteId, mois);
@@ -469,7 +473,7 @@ export async function enregistrerInventaire(f: FormData) {
 
 export async function enregistrerBudget(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "pilotage");
   const annee = ent(f, "annee") ?? new Date().getFullYear();
   for (const poste of ["VENTES", "DENREES", "PERSONNEL", "FRAIS"]) {
     const v = decf(f, poste);
@@ -483,7 +487,7 @@ export async function enregistrerBudget(f: FormData) {
 // ---------- Factures : exceptionnelles, mise à disposition de personnel (MAD), avoirs ----------
 async function factureModifiable(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  const { site } = await exigerSiteGestion(siteId);
+  const { site } = await modifierGestion(siteId, "factures");
   const facture = await db.facture.findFirst({ where: { id: ent(f, "factureId") ?? 0, siteId } });
   if (!facture) redirect(`/gestion/${siteId}/factures`);
   const retour = `/gestion/${siteId}/factures/${facture.id}`;
@@ -493,7 +497,7 @@ async function factureModifiable(f: FormData) {
 
 export async function creerFacture(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  const { site } = await exigerSiteGestion(siteId);
+  const { site } = await modifierGestion(siteId, "factures");
   const type = txt(f, "type") === "MAD" ? "MAD" : "EXCEPTIONNELLE";
   const clientNom = txt(f, "clientNom");
   if (!clientNom) err(`/gestion/${siteId}/factures`, "Indiquez le client à facturer.");
@@ -592,7 +596,7 @@ export async function emettreFacture(f: FormData) {
 
 export async function marquerFacturePayee(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "factures");
   const facture = await db.facture.findFirst({ where: { id: ent(f, "factureId") ?? 0, siteId, statut: { in: ["EMISE", "PAYEE"] } } });
   if (facture) await db.facture.update({ where: { id: facture.id }, data: facture.statut === "PAYEE" ? { statut: "EMISE", payeeLe: null } : { statut: "PAYEE", payeeLe: new Date() } });
   revalidatePath(`/gestion/${siteId}`, "layout");
@@ -602,7 +606,7 @@ export async function marquerFacturePayee(f: FormData) {
 // Annulation d'une facture émise : avoir du même montant en négatif, émis immédiatement
 export async function creerAvoir(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "factures");
   const origine = await db.facture.findFirst({ where: { id: ent(f, "factureId") ?? 0, siteId, type: { not: "AVOIR" }, statut: { in: ["EMISE", "PAYEE"] } }, include: { lignes: true } });
   if (!origine) redirect(`/gestion/${siteId}/factures`);
   const date = versDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()));
@@ -630,7 +634,7 @@ export async function creerAvoir(f: FormData) {
 // Tarifs par service et type de convive, et client facturé chaque mois
 export async function enregistrerTarifsRepas(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  const { site } = await exigerSiteGestion(siteId);
+  const { site } = await modifierGestion(siteId, "factures");
   const retour = `/gestion/${siteId}/factures/tarifs`;
   const ops = [];
   for (const cle of f.getAll("cle").map(String)) {
@@ -650,7 +654,7 @@ export async function enregistrerTarifsRepas(f: FormData) {
 // Prix de vente d'un client livré (Ma gestion › Clients) : au repas, au nombre d'éléments ou à l'élément, par type de convive
 export async function enregistrerTarifsClient(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId, "factures");
+  await modifierGestion(siteId, "prix_clients");
   const etablissementId = ent(f, "etablissementId") ?? 0;
   const etab = await db.etablissement.findFirst({ where: { id: etablissementId, cuisineId: siteId } });
   if (!etab) return redirect(`/gestion/${siteId}/clients`);
@@ -683,7 +687,7 @@ export async function enregistrerTarifsClient(f: FormData) {
 // Crée (ou met à jour, tant qu'elle est en brouillon) la facture des repas du mois à partir des effectifs saisis
 export async function genererFactureRepas(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  const { site } = await exigerSiteGestion(siteId);
+  const { site } = await modifierGestion(siteId, "factures");
   const mois = moisValide(txt(f, "mois"));
   const retour = `/gestion/${siteId}/factures?mois=${mois}`;
   if (!site.clientNom) err(retour, "Indiquez d'abord le client à facturer dans « Tarifs et client ».");
@@ -711,7 +715,7 @@ export async function genererFactureRepas(f: FormData) {
 // Crée (ou met à jour tant qu'il est en brouillon) le brouillon de facture de chaque client livré dans le mois
 export async function genererFacturesClients(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  const { site } = await exigerSiteGestion(siteId, "factures");
+  const { site } = await modifierGestion(siteId, "factures");
   const mois = moisValide(txt(f, "mois"));
   const retour = `/gestion/${siteId}/factures?mois=${mois}`;
   if (!site.accesCuisineCentrale) redirect(retour);
@@ -744,7 +748,7 @@ export async function genererFacturesClients(f: FormData) {
 // Effectifs du mois repris des commandes (jusqu'à aujourd'hui) : clients livrés par la cuisine centrale, ou clients rattachés au code d'un site
 export async function reprendreEffectifsCommandes(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  const { site } = await exigerSiteGestion(siteId, "effectifs");
+  const { site } = await modifierGestion(siteId, "effectifs");
   const mois = moisValide(txt(f, "mois"));
   const retour = `/gestion/${siteId}/effectifs?mois=${mois}`;
   await exigerMoisOuvert(siteId, retour, mois);
@@ -776,7 +780,7 @@ export async function reprendreEffectifsCommandes(f: FormData) {
 // ---------- Envoi des factures fournisseurs au siège (par décade) ----------
 export async function envoyerDecade(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "achats");
   const mois = moisValide(txt(f, "mois"));
   const decade = ent(f, "decade") ?? 0;
   const retour = `/gestion/${siteId}/achats?mois=${mois}`;
@@ -806,10 +810,10 @@ export async function envoyerDecade(f: FormData) {
 export async function controlerEnvoi(f: FormData) { return traiterEnvoi(f, false); }
 export async function renvoyerEnvoi(f: FormData) { return traiterEnvoi(f, true); }
 async function traiterEnvoi(f: FormData, aCorriger: boolean) {
-  const u = await exigerRole("ADMIN", "DIRECTEUR");
+  const { u, sites } = await exigerSiegeOuDirecteur("siege_factures");
   const directeur = u.role === "DIRECTEUR";
   const base = directeur ? "/direction/envois" : "/admin/gestion/envois";
-  const envoi = await db.envoiDecade.findFirst({ where: { id: ent(f, "id") ?? 0, ...(directeur ? { site: { directeurId: u.id } } : {}) } });
+  const envoi = await db.envoiDecade.findFirst({ where: { id: ent(f, "id") ?? 0, ...(directeur ? { site: { directeurId: u.id } } : sites ? { siteId: { in: sites } } : {}) } });
   if (!envoi) redirect(base);
   // Le directeur vise les envois de son secteur ; le siège contrôle ensuite (ou directement si le site n'a pas de directeur)
   if (directeur && envoi.statut !== "ENVOYE") redirect(`${base}/${envoi.id}`);
@@ -843,7 +847,7 @@ async function recalculerInventaire(inventaireId: number) {
 
 export async function reprendreProduitsInventaire(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "stocks");
   const mois = moisValide(txt(f, "mois"));
   await exigerStockOuvert(siteId, mois);
   const produits = await produitsAInventorier(siteId, mois);
@@ -861,7 +865,7 @@ export async function reprendreProduitsInventaire(f: FormData) {
 
 export async function ajouterLigneInventaire(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "stocks");
   const mois = moisValide(txt(f, "mois"));
   const retour = `/gestion/${siteId}/stocks?mois=${mois}`;
   const produit = txt(f, "produit");
@@ -877,7 +881,7 @@ export async function ajouterLigneInventaire(f: FormData) {
 
 export async function enregistrerLignesInventaire(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "stocks");
   const mois = moisValide(txt(f, "mois"));
   const inv = await db.inventaire.findUnique({ where: { siteId_mois: { siteId, mois } }, include: { lignes: true } });
   await exigerStockOuvert(siteId, mois);
@@ -891,7 +895,7 @@ export async function enregistrerLignesInventaire(f: FormData) {
 
 export async function supprimerLigneInventaire(ligneId: number, f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId);
+  await modifierGestion(siteId, "stocks");
   const l = await db.ligneInventaire.findFirst({ where: { id: Number(ligneId) || 0, inventaire: { siteId } }, include: { inventaire: true } });
   if (l) {
     await exigerStockOuvert(siteId, l.inventaire.mois);

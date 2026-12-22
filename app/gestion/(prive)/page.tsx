@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import OublierGestion from "@/components/OublierGestion";
-import { aDroitCuisine, libelleFonction } from "@/lib/droits";
+import { libelleFonction, voitResultats } from "@/lib/droits";
 import Accueil from "@/components/Accueil";
 import MenuCuisine from "@/components/MenuCuisine";
 import { espaceEquipe } from "@/lib/espaces";
@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
     const espace = await espaceEquipe(u);
     const tableau = (
       <>
-        <VueConsolidee sites={details} mois={moisValide(sp.mois)} cumul={sp.cumul === "1"} base="/gestion" lienCodes="/gestion" code={Number(sp.code) || undefined} />
+        {voitResultats(u.droits) && <VueConsolidee sites={details} mois={moisValide(sp.mois)} cumul={sp.cumul === "1"} base="/gestion" lienCodes="/gestion" code={Number(sp.code) || undefined} />}
         <h3>Mes codes de gestion</h3>
         <div className="grille-sites">
           {details.map((x) => (

@@ -27,6 +27,8 @@ export type EspaceApps = {
   /** Accueil du compte lui-même : « Mon profil » y ramènerait sur place */
   estProfil: boolean;
   compte?: string;
+  /** Pages en consultation seule : débuts d'adresse, « * » pour un code de gestion */
+  lecture?: string[];
   apps: AppModule[];
 };
 
@@ -44,6 +46,9 @@ export function trouverPage(apps: AppModule[], chemin: string): { app: AppModule
   }
   return trouve;
 }
+
+/** La personne ne peut que consulter cette page. */
+export const enLecture = (e: EspaceApps, chemin: string) => (e.lecture ?? []).some((base) => contient(base, chemin.replace(/^\/gestion\/\d+/, "/gestion/*")));
 
 /** Sous-onglets d'une app, chacun avec sa première page ; vide si l'app n'en a pas au moins deux. */
 export function sousOnglets(app: AppModule): { titre: string; href: string }[] {

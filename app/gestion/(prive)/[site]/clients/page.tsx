@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 // Clients livrés par la cuisine centrale et leurs prix de vente
 export default async function Page({ params }: { params: Promise<{ site: string }> }) {
   const { site: id } = await params;
-  const { site } = await exigerSiteGestion(Number(id) || 0, "factures");
+  const { site } = await exigerSiteGestion(Number(id) || 0, "prix_clients");
   const clients = await db.etablissement.findMany({ where: { cuisineId: site.id }, include: { tarifs: true }, orderBy: [{ actif: "desc" }, { nom: "asc" }] });
   const b = `/gestion/${site.id}`;
   return (

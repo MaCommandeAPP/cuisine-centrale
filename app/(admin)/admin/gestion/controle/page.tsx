@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { SiteGestion } from "@prisma/client";
-import { exigerRole } from "@/lib/auth";
+import { exigerSiege } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { controlerCompte } from "@/lib/actions-cloture";
 import { compteDuMois, mouvementsDuMois, rubriquesFrais } from "@/lib/compte";
@@ -13,10 +13,10 @@ const quand = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit
 
 /** Contrôle du siège : ce qui entre dans la colonne Compte, ligne par ligne. */
 export default async function Page({ searchParams }: { searchParams: Promise<{ mois?: string; site?: string; ok?: string; erreur?: string }> }) {
-  await exigerRole("ADMIN");
+  const { sites: permis } = await exigerSiege("siege_controle");
   const sp = await searchParams;
   const mois = sp.mois ? moisValide(sp.mois) : moisSuivant(moisCourant(), -1);
-  const sites = await db.siteGestion.findMany({ where: { actif: true, OR: [{ modules: { has: "frais" } }, { modules: { has: "pilotage" } }] }, orderBy: { code: "asc" } });
+  const sites = await db.siteGestion.findMany({ where: { actif: true, ...(permis ? { id: { in: permis } } : {}), OR: [{ modules: { has: "frais" } }, { modules: { has: "pilotage" } }] }, orderBy: { code: "asc" } });
   const site = sites.find((s) => s.id === Number(sp.site)) ?? (sites.length === 1 ? sites[0] : null);
   const base = "/admin/gestion/controle";
   return (

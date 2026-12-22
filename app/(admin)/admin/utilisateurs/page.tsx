@@ -4,7 +4,7 @@ import { genererInvitation, supprimerUtilisateur } from "@/lib/actions-auth";
 import { urlBase, smtpConfigure } from "@/lib/acces";
 import { formatDateHeure } from "@/lib/dates";
 import { MODULE_CUISINE, MODULES_GESTION } from "@/lib/modules";
-import { DROITS, FONCTIONS, libelleFonction } from "@/lib/droits";
+import { FONCTIONS, libelleDroit, libelleFonction } from "@/lib/droits";
 import FormUtilisateur from "@/components/FormUtilisateur";
 import FiltreTableau from "@/components/FiltreTableau";
 import BoutonCopier from "@/components/BoutonCopier";
@@ -34,7 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   return (
     <>
       <h2>Utilisateurs</h2>
-      <p className="sous">Comptes de l&apos;équipe. Choisissez la fonction (Directeur de secteur, Chef de secteur, Directeur de cuisine centrale, Chef de cuisine, Chef gérant, Chargé de clientèle…) puis cochez ce à quoi elle donne droit. Attribuez-lui un ou plusieurs codes de gestion. Laissez le mot de passe vide pour obtenir un lien de connexion à remettre à la personne. Les clients se connectent par le lien de leur établissement ({nbClients} personne(s) côté clients).</p>
+      <p className="sous">Comptes de l&apos;équipe. Choisissez la fonction (contrôleur de gestion, chef de production, chef de cuisine, comptable, magasinier…), puis ajustez module par module : aucun accès, consultation ou modification. Attribuez-lui un ou plusieurs codes de gestion. Laissez le mot de passe vide pour obtenir un lien de connexion à remettre à la personne. Les clients se connectent par le lien de leur établissement ({nbClients} personne(s) côté clients).</p>
       {erreur && <div className="erreur">{erreur}</div>}
       {ok && <div className="ok">Compte enregistré.</div>}
       {supprime && <div className="ok">Compte de {supprime} supprimé.</div>}
@@ -60,7 +60,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
                   {enAttente && <span className="badge badge-attente">Non activé</span>}
                   {!u.actif && <span className="badge">Désactivé</span>}
                   <div className="muted">{u.email}{u.secteur ? ` · secteur ${u.secteur}` : ""} · dernière connexion : {u.derniereConnexion ? formatDateHeure(u.derniereConnexion) : "jamais"}</div>
-                  <div className="puces-droits">{u.droits.map((d) => <span key={d} className="puce-droit">{DROITS.find((x) => x.cle === d)?.libelle ?? d}</span>)}</div>
+                  <div className="puces-droits">{u.droits.map((d) => <span key={d} className="puce-droit">{(d.startsWith("g:") && d !== "g:limite" ? "Gestion · " : "") + (libelleDroit(d) ?? d)}</span>)}</div>
                   {sitesDe(u).length > 0 && <div className="puces-droits">{sitesDe(u).map((x) => <span key={x.id} className="code-gestion" title={x.nom}>{x.code}</span>)}</div>}
                 </div>
                 {u.id !== moi.id && (

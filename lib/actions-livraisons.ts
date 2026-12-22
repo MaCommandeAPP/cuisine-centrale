@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { idsClientsVisibles, filtreCuisine, cuisinePourCreation, perimetreLivraisons } from "./contexte";
-import { exigerRole, peut, hacherMotDePasse, motDePasseValide, type UtilisateurConnecte, exigerDroit } from "./auth";
+import { exigerRole, peutModifier, hacherMotDePasse, motDePasseValide, type UtilisateurConnecte, modifierDroit } from "./auth";
 import { versDate } from "./dates";
 import { randomBytes } from "node:crypto";
 import { geocoder } from "./geo";
@@ -39,7 +39,7 @@ async function exigerDeMaCuisine(u: UtilisateurConnecte, modele: "vehicule" | "c
 }
 
 export async function enregistrerVehicule(f: FormData) {
-  const u = await exigerDroit("livraisons");
+  const u = await modifierDroit("livraisons");
   const id = ent(f, "id");
   if (id) await exigerDeMaCuisine(u, "vehicule", id, "/admin/vehicules");
   const m = (k: string, max: number) => { const n = dec(f, k); return n !== null && Number.isFinite(n) && n > 0 && n <= max ? n : null; };
@@ -63,7 +63,7 @@ export async function enregistrerVehicule(f: FormData) {
 
 // Un chauffeur peut avoir un compte (rôle Chauffeur) pour son espace sur téléphone
 export async function enregistrerChauffeur(f: FormData) {
-  const u = await exigerDroit("livraisons");
+  const u = await modifierDroit("livraisons");
   const id = ent(f, "id");
   const retour = "/admin/chauffeurs";
   if (id) await exigerDeMaCuisine(u, "chauffeur", id, retour);
@@ -106,7 +106,7 @@ export async function enregistrerChauffeur(f: FormData) {
 }
 
 export async function enregistrerTournee(f: FormData) {
-  const u = await exigerDroit("livraisons");
+  const u = await modifierDroit("livraisons");
   const id = ent(f, "id");
   if (id) await exigerDeMaCuisine(u, "tournee", id, "/admin/tournees");
   const data = {
@@ -129,7 +129,7 @@ export async function enregistrerTournee(f: FormData) {
 
 // Ordre de passage d'une tournée type (glisser-déposer)
 export async function ordonnerTournee(tourneeId: number, etablissementIds: number[]) {
-  const u = await exigerDroit("livraisons");
+  const u = await modifierDroit("livraisons");
   // Compte limité à ses codes : il ne range que ses clients, les autres restent dans la tournée
   const visibles = await idsClientsVisibles(u);
   if (visibles) etablissementIds = etablissementIds.filter((id) => visibles.has(id));
@@ -144,7 +144,7 @@ export async function ordonnerTournee(tourneeId: number, etablissementIds: numbe
 // ---------- Plan de livraison du jour ----------
 // Déplace un établissement dans une tournée du jour, à une position donnée (null = retirer de toute tournée)
 export async function deplacerArret(dateISO: string, etablissementId: number, tourneeJourId: number | null, position: number) {
-  const u = await exigerDroit("livraisons");
+  const u = await modifierDroit("livraisons");
   const visibles = await idsClientsVisibles(u);
   if (visibles && !visibles.has(etablissementId)) return { erreur: "Ce client n'est pas rattaché à vos codes de gestion." };
   const date = versDate(dateISO);
@@ -172,7 +172,7 @@ export async function deplacerArret(dateISO: string, etablissementId: number, to
 }
 
 export async function affecterTourneeJour(f: FormData) {
-  await exigerDroit("livraisons");
+  await modifierDroit("livraisons");
   const id = ent(f, "id")!;
   const tj = await db.tourneeJour.findUnique({ where: { id } });
   if (!tj) return;
@@ -185,7 +185,7 @@ export async function affecterTourneeJour(f: FormData) {
 
 // Remet l'ordre de passage de la tournée type (annule les changements du jour)
 export async function reinitialiserTourneeJour(f: FormData) {
-  await exigerDroit("livraisons");
+  await modifierDroit("livraisons");
   const id = ent(f, "id")!;
   const tj = await db.tourneeJour.findUnique({ where: { id }, include: { arrets: { include: { etablissement: true } } } });
   if (!tj || tj.statut !== "PREVUE") return;
@@ -202,7 +202,7 @@ async function tourneeAutorisee(u: UtilisateurConnecte, tourneeJourId: number) {
   if (!tj) redirect("/chauffeur");
   if (u.role === "CHAUFFEUR" && tj.chauffeur?.utilisateurId !== u.id) redirect("/chauffeur");
   // Équipe : seuls les comptes qui ont le droit Livraisons peuvent agir à la place d'un chauffeur
-  if (u.role !== "CHAUFFEUR" && !peut(u, "livraisons")) redirect("/");
+  if (u.role !== "CHAUFFEUR" && !peutModifier(u, "livraisons")) redirect("/");
   // Équipe : seulement les tournées de sa cuisine centrale
   if (u.role !== "CHAUFFEUR") { const f = (await perimetreLivraisons(u)).filtre; if ("cuisineId" in f && tj.tournee.cuisineId !== f.cuisineId) redirect("/"); }
   return tj;
@@ -287,7 +287,7 @@ export async function terminerTournee(f: FormData) {
 
 // ---------- Solutions proposées pour les tournées qui ne tiennent pas ----------
 export async function appliquerSolution(f: FormData) {
-  const u = await exigerDroit("livraisons");
+  const u = await modifierDroit("livraisons");
   const dateISO = txt(f, "date");
   const demande = txt(f, "retour");
   const retour = demande.startsWith("/livraisons") ? demande : `/livraisons?date=${dateISO}`;
@@ -337,7 +337,7 @@ export async function resoudreIncident(f: FormData) {
 // ---------- Assistant de tournées ----------
 // Géolocalise la cuisine et les établissements qui ont une adresse mais pas encore de position
 export async function geolocaliserAdresses(f: FormData) {
-  const u = await exigerDroit("livraisons");
+  const u = await modifierDroit("livraisons");
   const retour = txt(f, "retour") || "/livraisons/assistant";
   // Position de la cuisine de travail (ses propres réglages s'ils existent, sinon les réglages communs)
   const { cuisine } = await perimetreLivraisons(u);
@@ -360,7 +360,7 @@ export async function geolocaliserAdresses(f: FormData) {
 
 // Applique la proposition de l'assistant : au plan du jour (mode jour) ou aux tournées types (mode types)
 export async function appliquerProposition(f: FormData) {
-  const u = await exigerDroit("livraisons");
+  const u = await modifierDroit("livraisons");
   const { visibles, cuisine } = await perimetreLivraisons(u);
   const mode = txt(f, "mode") === "types" ? "types" : "jour";
   const dateISO = txt(f, "date");
@@ -369,7 +369,7 @@ export async function appliquerProposition(f: FormData) {
   const sansPeage = txt(f, "peage") === "sans";
   const tourneeId = ent(f, "tournee");
   const retour = `/livraisons/assistant?mode=${mode}&date=${dateISO}&depart=${depart}&peage=${sansPeage ? "sans" : "avec"}${tourneeId ? `&tournee=${tourneeId}` : ""}`;
-  if (mode === "types") await exigerDroit("livraisons");
+  if (mode === "types") await modifierDroit("livraisons");
   const p = await proposerTournees(mode, date, depart, sansPeage, tourneeId, visibles, cuisine);
   if (!p.propositions.length) err(retour, "Aucune proposition à appliquer.");
   let couleur = p.tournees.length;
@@ -406,7 +406,7 @@ export async function appliquerProposition(f: FormData) {
 
 // ---------- Connexion des chauffeurs par QR code ----------
 export async function genererQrChauffeur(f: FormData) {
-  const u = await exigerDroit("livraisons");
+  const u = await modifierDroit("livraisons");
   const id = ent(f, "id") ?? 0;
   await exigerDeMaCuisine(u, "chauffeur", id, "/admin/chauffeurs");
   const c = await db.chauffeur.update({ where: { id }, data: { jetonAcces: randomBytes(24).toString("base64url") } });
@@ -417,7 +417,7 @@ export async function genererQrChauffeur(f: FormData) {
 }
 
 export async function supprimerQrChauffeur(f: FormData) {
-  await exigerDroit("livraisons");
+  await modifierDroit("livraisons");
   const id = ent(f, "id") ?? 0;
   const c = await db.chauffeur.update({ where: { id }, data: { jetonAcces: null } });
   if (c.utilisateurId) await db.session.deleteMany({ where: { utilisateurId: c.utilisateurId } });

@@ -31,6 +31,7 @@ Application web organisée en espaces :
 | --- | --- |
 | Administrateur | Tout, dont la gestion des utilisateurs |
 | Directeur de secteur, Chef de secteur (droit « Direction de secteur ») | Espace Direction (`/direction`) : crée et règle les codes de gestion de son secteur (dans la limite des modules que l'administrateur lui ouvre), ouvre la gestion de ses sites, analyse consolidée du secteur, vise les envois de factures avant le contrôle du siège ; ni cuisine centrale ni HACCP |
+| Autres fonctions de l'équipe (contrôleur de gestion, comptable, gestionnaire de paie, chef de production, chef de cuisine, magasinier…) | Ce que l'administrateur choisit dans **Utilisateurs** : chaque module de la cuisine et chaque module des gestions en « aucun », « voir » ou « modifier », et le contrôle de gestion (factures des sites, contrôle des comptes, clôture, cessions). La fonction préremplit ces accès (`lib/droits.ts`) |
 | Comptes cuisine centrale (Directeur de cuisine centrale, Chef de cuisine, Chef gérant, Chargé de clientèle…) | Uniquement les parties du module cuisine centrale cochées par l'administrateur : Production (commandes, menus, plans), Livraisons, Clients, Fiches et référentiels, HACCP |
 | Chauffeur | Uniquement ses tournées, depuis son téléphone |
 | Site en gestion | La gestion de son site, connexion par code de gestion ; plus l'application cuisine si l'option « cuisine centrale » est cochée |

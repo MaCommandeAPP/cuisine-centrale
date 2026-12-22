@@ -3,7 +3,7 @@
 // Cessions entre sites, ou du siège vers des sites : proposées par l'un, acceptées ou refusées par l'autre.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { exigerRole } from "./auth";
+import { exigerSiege } from "./auth";
 import { exigerCession, moduleCession, postesCession } from "./cessions";
 import { moisVerrouille } from "./cloture";
 import { db } from "./db";
@@ -15,7 +15,7 @@ const rafraichir = () => { revalidatePath("/gestion", "layout"); revalidatePath(
 
 /** Un site envoie une charge à un autre. */
 export async function creerCession(f: FormData) {
-  const { u, site, ouvert } = await exigerCession(Number(txt(f, "siteId")) || 0);
+  const { u, site, ouvert } = await exigerCession(Number(txt(f, "siteId")) || 0, true);
   const mois = moisValide(txt(f, "mois")), page = `/gestion/${site.id}/cessions?mois=${mois}`;
   const erreur = (m: string): never => redirect(`${page}&erreur=${encodeURIComponent(m)}`);
   const poste = (await postesCession()).find((p) => p.valeur === txt(f, "poste")), montantHT = nombre(txt(f, "montantHT")), description = txt(f, "description");
@@ -32,12 +32,12 @@ export async function creerCession(f: FormData) {
 
 /** Le siège répartit une charge : un montant par site. */
 export async function creerCessionsSiege(f: FormData) {
-  const u = await exigerRole("ADMIN");
+  const { u, sites: permis } = await exigerSiege("siege_cessions");
   const mois = moisValide(txt(f, "mois")), page = `/admin/gestion/cessions?mois=${mois}`;
   const erreur = (m: string): never => redirect(`${page}&erreur=${encodeURIComponent(m)}`);
   const poste = (await postesCession()).find((p) => p.valeur === txt(f, "poste")), description = txt(f, "description");
   if (!poste || !description) return erreur("Choisissez une rubrique et indiquez une description.");
-  const sites = await db.siteGestion.findMany({ where: { actif: true }, orderBy: { code: "asc" } });
+  const sites = await db.siteGestion.findMany({ where: { actif: true, ...(permis ? { id: { in: permis } } : {}) }, orderBy: { code: "asc" } });
   const lignes = [];
   for (const s of sites) {
     const v = txt(f, `montant_${s.id}`), montantHT = nombre(v);
@@ -56,7 +56,7 @@ export async function creerCessionsSiege(f: FormData) {
 
 /** Le site qui reçoit accepte ou refuse : une cession acceptée compte aussitôt chez les deux. */
 export async function repondreCession(f: FormData) {
-  const { site, ouvert } = await exigerCession(Number(txt(f, "siteId")) || 0);
+  const { site, ouvert } = await exigerCession(Number(txt(f, "siteId")) || 0, true);
   const c = await db.cession.findFirst({ where: { id: Number(txt(f, "cessionId")) || 0, versSiteId: site.id } });
   const page = `/gestion/${site.id}/cessions?mois=${c?.mois ?? ""}`;
   const erreur = (m: string): never => redirect(`${page}&erreur=${encodeURIComponent(m)}`);
@@ -72,7 +72,7 @@ export async function repondreCession(f: FormData) {
 /** L'expéditeur retire une cession que l'autre n'a pas acceptée. */
 export async function retirerCession(f: FormData) {
   const siteId = Number(txt(f, "siteId")) || null;
-  const ouvert = siteId ? (await exigerCession(siteId)).ouvert : (await exigerRole("ADMIN"), () => true);
+  const ouvert = siteId ? (await exigerCession(siteId, true)).ouvert : (await exigerSiege("siege_cessions"), () => true);
   const c = await db.cession.findFirst({ where: { id: Number(txt(f, "cessionId")) || 0, deSiteId: siteId } });
   if (c && ouvert(await moduleCession(c))) await db.cession.deleteMany({ where: { id: c.id, statut: { not: "ACCEPTEE" } } });
   rafraichir();

@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
-import { exigerRole } from "./auth";
+import { exigerSiege, exigerSiegeOuDirecteur } from "./auth";
 import { etatDuMois } from "./cloture";
 import { exigerCompte, mouvementsDuMois, rubriquesFrais } from "./compte";
 import { cleControle, lignesAControler, memeMontant } from "./compte-calcul";
@@ -18,18 +18,18 @@ const json = (x: unknown) => JSON.parse(JSON.stringify(x)) as Prisma.InputJsonVa
 const rafraichir = (siteId: number) => { revalidatePath(`/gestion/${siteId}`, "layout"); revalidatePath("/admin/gestion/cloture"); revalidatePath("/admin/gestion/controle"); revalidatePath("/direction", "layout"); };
 
 async function moisDuSite(f: FormData) {
-  const r = await exigerCompte(Number(txt(f, "siteId")) || 0);
+  const r = await exigerCompte(Number(txt(f, "siteId")) || 0, true);
   const mois = moisValide(txt(f, "mois")), page = `/gestion/${r.site.id}/compte?mois=${mois}`;
   return { ...r, mois, page, erreur: (m: string): never => redirect(`${page}&erreur=${encodeURIComponent(m)}`) };
 }
 
 /** Le site a terminé : ses saisies du mois sont bloquées et sa paie est figée. */
 export async function terminerMois(f: FormData) {
-  const { u, site, mois, page, ouvert, erreur } = await moisDuSite(f);
+  const { u, site, mois, page, decades, erreur } = await moisDuSite(f);
   if (mois >= moisCourant()) erreur("Le mois n'est pas fini : vous pourrez le terminer à partir du 1er du mois suivant.");
   const ancienne = await db.clotureMois.findUnique({ where: { siteId_mois: { siteId: site.id, mois } } });
   if (ancienne && ancienne.statut !== "A_CORRIGER") erreur("Les saisies de ce mois sont déjà terminées.");
-  const { site: reste } = await etatDuMois(site, mois, ouvert("achats"));
+  const { site: reste } = await etatDuMois(site, mois, decades);
   if (reste.length) erreur(`Avant de terminer : ${reste.map((x) => x.texte).join(", ")}.`);
   const data = { statut: "SOUMIS", soumisLe: new Date(), soumisPar: u.nom, valideLe: null, validePar: null, clotureLe: null, cloturePar: null, commentaire: null, paie: json(await paieAFiger(site.id, mois)), compte: Prisma.DbNull };
   await db.clotureMois.upsert({ where: { siteId_mois: { siteId: site.id, mois } }, update: data, create: { siteId: site.id, mois, ...data } });
@@ -48,9 +48,9 @@ export async function reprendreMois(f: FormData) {
 
 /** Directeur : valider ou renvoyer. Administrateur : clôturer, renvoyer ou rouvrir. */
 export async function traiterCloture(f: FormData) {
-  const u = await exigerRole("ADMIN", "DIRECTEUR");
+  const { u, sites } = await exigerSiegeOuDirecteur("siege_cloture");
   const directeur = u.role === "DIRECTEUR", base = directeur ? "/direction/cloture" : "/admin/gestion/cloture";
-  const c = await db.clotureMois.findFirst({ where: { id: Number(txt(f, "clotureId")) || 0, ...(directeur ? { site: { directeurId: u.id } } : {}) }, include: { site: true } });
+  const c = await db.clotureMois.findFirst({ where: { id: Number(txt(f, "clotureId")) || 0, ...(directeur ? { site: { directeurId: u.id } } : sites ? { siteId: { in: sites } } : {}) }, include: { site: true } });
   if (!c) redirect(base);
   const page = `${base}?mois=${c.mois}`, action = txt(f, "decision"), commentaire = txt(f, "commentaire");
   const erreur = (m: string): never => redirect(`${page}&erreur=${encodeURIComponent(`${c.site.nom} : ${m}`)}`);
@@ -82,8 +82,8 @@ export async function traiterCloture(f: FormData) {
  * « vu » porte les montants affichés : un montant changé entre-temps n'est pas contrôlé à l'aveugle.
  */
 export async function controlerCompte(f: FormData) {
-  const u = await exigerRole("ADMIN");
-  const site = await db.siteGestion.findUnique({ where: { id: Number(txt(f, "siteId")) || 0 } }), mois = moisValide(txt(f, "mois"));
+  const { u, sites } = await exigerSiege("siege_controle"), siteId = Number(txt(f, "siteId")) || 0;
+  const site = sites && !sites.includes(siteId) ? null : await db.siteGestion.findUnique({ where: { id: siteId } }), mois = moisValide(txt(f, "mois"));
   if (!site) redirect("/admin/gestion/controle");
   const page = `/admin/gestion/controle?mois=${mois}&site=${site.id}`, [action, poste, ...nom] = txt(f, "decision").split("|"), libelle = nom.join("|");
   const erreur = (m: string): never => redirect(`${page}&erreur=${encodeURIComponent(m)}`);
@@ -105,7 +105,7 @@ export async function controlerCompte(f: FormData) {
 
 /** Date limite des saisies d'un mois, la même pour tous les sites ; vide : aucune. */
 export async function fixerDateCloture(f: FormData) {
-  await exigerRole("ADMIN");
+  await exigerSiege("siege_cloture");
   const mois = moisValide(txt(f, "mois")), v = txt(f, "date"), page = `/admin/gestion/cloture?mois=${mois}`;
   if (!v) await db.dateCloture.deleteMany({ where: { mois } });
   else {

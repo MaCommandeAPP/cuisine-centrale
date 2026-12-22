@@ -2,7 +2,8 @@ import type { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { db } from "./db";
-import { exigerRole, utilisateurConnecte, type UtilisateurConnecte, sitesAttribues } from "./auth";
+import { exigerRole, utilisateurConnecte, type UtilisateurConnecte, sitesAttribues, refuserLecture } from "./auth";
+import { modulesOuverts } from "./droits";
 import { aujourdhuiISO, versDate } from "./dates";
 import { lignesDuService, prixClient, quantitesAFacturer, repasDeCommande, SERVICE_DU_REPAS } from "./repas";
 import { ecartATraiter, groupeValide, heuresMission, HEURES_TEMPS_PLEIN, montantMission, provisionActive, RUBRIQUE_INTERIM, RUBRIQUE_PERSONNEL_CEDE, montantCession, type GroupeFrais } from "./compte-calcul";
@@ -108,7 +109,12 @@ export async function referentielsGestion() {
 }
 
 // ---------- Accès ----------
-export async function exigerSiteGestion(siteId: number, module?: string): Promise<{ u: UtilisateurConnecte; site: NonNullable<Awaited<ReturnType<typeof db.siteGestion.findUnique>>> }> {
+type SiteOuvert = NonNullable<Awaited<ReturnType<typeof db.siteGestion.findUnique>>> & { modulesDuSite: string[] };
+/**
+ * Entrée dans une gestion. site.modules : les modules que la personne peut ouvrir (stocks et prix_clients compris) ;
+ * site.modulesDuSite : ceux du code, à utiliser pour les règles qui ne dépendent pas de la personne.
+ */
+export async function exigerSiteGestion(siteId: number, module?: string, modifier = false): Promise<{ u: UtilisateurConnecte; site: SiteOuvert }> {
   if (!(await utilisateurConnecte())) redirect("/gestion/connexion");
   const u = await exigerRole("ADMIN", "GESTION", "DIRECTEUR", "CUISINE");
   const site = await db.siteGestion.findUnique({ where: { id: siteId } });
@@ -121,8 +127,18 @@ export async function exigerSiteGestion(siteId: number, module?: string): Promis
     redirect(`/gestion/ouvrir?code=${encodeURIComponent(site.code)}&suite=${encodeURIComponent(`/gestion/${site.id}`)}`);
   }
   // Module non ouvert par ce code de gestion : retour au tableau de bord du site
-  if (module && !site.modules.includes(module)) redirect(`/gestion/${site.id}?module=ferme`);
-  return { u, site };
+  const droits = u.role === "CUISINE" ? u.droits : null, modules = modulesOuverts(site.modules, droits, modifier);
+  if (module && !modules.includes(module)) {
+    if (modifier && modulesOuverts(site.modules, droits).includes(module)) refuserLecture();
+    redirect(`/gestion/${site.id}?module=ferme`);
+  }
+  return { u, site: { ...site, modules, modulesDuSite: site.modules } };
+}
+/** Pour une action qui enregistre : l'un de ces modules doit être ouvert, et pas seulement en consultation. */
+export async function modifierGestion(siteId: number, ...modules: string[]) {
+  const r = await exigerSiteGestion(siteId, undefined, true);
+  if (modules.length && !modules.some((m) => r.site.modules.includes(m))) await exigerSiteGestion(siteId, modules[0], true);
+  return r;
 }
 
 // ---------- Périodes ----------

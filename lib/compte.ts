@@ -2,21 +2,22 @@
 import { redirect } from "next/navigation";
 import type { SiteGestion } from "@prisma/client";
 import { db } from "./db";
-import { analyseSite, depensesDesMois, euros, exigerSiteGestion, livraisonsAFacturer, moisSuivant, repasAFacturer } from "./gestion";
+import { analyseSite, depensesDesMois, euros, exigerSiteGestion, modifierGestion, livraisonsAFacturer, moisSuivant, repasAFacturer } from "./gestion";
 import { ACTIVITE, cleControle, construireCompte, groupeValide, JOURS_SERVIS, ligneControlee, REPAS, provisionActive, GROUPES_FRAIS, RUBRIQUE_INTERIM, RUBRIQUE_PERSONNEL_CEDE, type GroupeFrais, type LigneCompte, type Mouvements } from "./compte-calcul";
 import { estVendu } from "./modules-vendus";
 
 /** Le compte s'ouvre avec le module « Frais généraux » ou « Budget et rapport » ; les saisies demandent « Frais généraux ». */
-export async function exigerCompte(siteId: number) {
-  const r = await exigerSiteGestion(siteId);
+export async function exigerCompte(siteId: number, modifier = false) {
+  const r = await exigerSiteGestion(siteId, undefined, modifier);
   const ouvert = (m: string) => r.site.modules.includes(m) && estVendu(r.u.vendus, m);
   if (!ouvert("frais") && !ouvert("pilotage")) redirect(`/gestion/${siteId}?module=ferme`);
-  return { ...r, ouvert };
+  // Les décades à envoyer dépendent du code, pas de ce que la personne peut ouvrir
+  return { ...r, ouvert, decades: r.site.modulesDuSite.includes("achats") && estVendu(r.u.vendus, "achats") };
 }
 
 /** Saisie d'une facture ou d'une provision : frais généraux, personnel, ou les deux. */
 export async function exigerSaisie(siteId: number) {
-  const r = await exigerSiteGestion(siteId);
+  const r = await modifierGestion(siteId, "frais", "personnel");
   const ouvert = (m: string) => r.site.modules.includes(m) && estVendu(r.u.vendus, m);
   if (!ouvert("frais") && !ouvert("personnel")) redirect(`/gestion/${siteId}?module=ferme`);
   return { ...r, ouvert };
@@ -38,12 +39,13 @@ export async function rubriquesFrais() {
 
 /** Lignes du compte calculées sur les saisies du moment, même si le mois est clôturé. */
 export async function mouvementsDuMois(site: SiteGestion, mois: string, groupeDe: (r: string) => GroupeFrais): Promise<Mouvements> {
-  const [a, depenses, toutesProvisions, aFacturer, controles] = await Promise.all([
+  const [a, depenses, toutesProvisions, aFacturer, controles, { modules }] = await Promise.all([
     analyseSite(site.id, mois, mois),
     db.depense.findMany({ where: { siteId: site.id, ...depensesDesMois([mois]) }, select: { nature: true, categorie: true, montantHT: true, envoi: { select: { statut: true } } } }),
     db.provision.findMany({ where: { siteId: site.id, moisDebut: { lte: mois } }, include: { soldes: { select: { mois: true } } } }),
     resteAFacturer(site, mois),
     db.controleCompte.findMany({ where: { siteId: site.id, mois } }),
+    db.siteGestion.findUniqueOrThrow({ where: { id: site.id }, select: { modules: true } }), // ceux du code, quelle que soit la personne
   ]);
   const provisions = toutesProvisions.filter((x) => provisionActive(x, mois));
   const p = a.paies[0];
@@ -52,7 +54,7 @@ export async function mouvementsDuMois(site: SiteGestion, mois: string, groupeDe
 
   const parCle = new Map(controles.map((c) => [cleControle(c.poste, c.libelle), c.montant]));
   // Sans le module Achats, le site n'envoie pas de décade : ses factures se contrôlent avec le reste de la ligne
-  const parDecade = site.modules.includes("achats");
+  const parDecade = modules.includes("achats");
   const ligne = (poste: string, libelle: string, fdm: number, concerne?: (d: (typeof depenses)[number]) => boolean, note?: string) => {
     const l = concerne ? depenses.filter((d) => concerne(d) && (parDecade || d.envoi)) : [], controlees = l.filter((d) => d.envoi?.statut === "CONTROLE");
     const total = (x: typeof l) => -x.reduce((t, d) => t + d.montantHT, 0);

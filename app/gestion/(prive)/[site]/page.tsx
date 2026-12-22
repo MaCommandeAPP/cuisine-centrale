@@ -7,6 +7,7 @@ import Kpi from "@/components/gestion/Kpi";
 import ChoixSite from "@/components/ChoixSite";
 import Accueil from "@/components/Accueil";
 import GrilleApps from "@/components/GrilleApps";
+import { voitResultats } from "@/lib/droits";
 import { espaceGestion } from "@/lib/espaces";
 import GraphiqueCout from "@/components/gestion/GraphiqueCout";
 
@@ -21,8 +22,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const mois = moisValide(sp.mois);
   const espace = await espaceGestion(u, site);
   const choix = u.role !== "GESTION" && <div className="choix-site no-print"><ChoixSite u={u} site={site} />{u.role === "ADMIN" && <Link href="/admin">Vue consolidée de tous les sites</Link>}</div>;
-  // Code sans module de gestion (cuisine centrale seule) : ses apps, sans indicateurs
-  if (site.modules.length === 0) return <><h2>{site.nom}</h2><p className="sous">{site.type}</p>{choix}<GrilleApps espace={espace} /></>;
+  // Code sans module de gestion (cuisine centrale seule) : ou compte qui ne voit pas les résultats : ses apps, sans indicateurs
+  if (site.modules.length === 0 || !voitResultats(u.role === "CUISINE" ? u.droits : [])) return <><h2>{site.nom}</h2><p className="sous">{site.type}</p>{sp.module === "ferme" && <div className="alerte">Votre compte n&apos;ouvre pas ce module.</div>}{choix}<GrilleApps espace={espace} /></>;
   const [a, serie] = await Promise.all([analyseSite(site.id, mois, mois), serieMensuelle(site.id, mois)]);
   const al = alertes(a, site);
   const [rappel, aEnvoyer] = await Promise.all([rappelFactureRepas(site), decadesAEnvoyer(site.id)]);

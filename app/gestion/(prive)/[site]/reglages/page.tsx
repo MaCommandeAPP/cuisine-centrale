@@ -1,3 +1,6 @@
+import { redirect } from "next/navigation";
+import { peutModifier } from "@/lib/auth";
+import { estLimite } from "@/lib/droits";
 import { ChoixModules } from "@/components/FormCodeGestion";
 import { exigerSiteGestion, SERVICES_GESTION, TYPES_SITE, referentielsGestion } from "@/lib/gestion";
 import { enregistrerReglagesSite, enregistrerReglagesCuisine } from "@/lib/actions-gestion";
@@ -9,6 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ ok?: string; erreur?: string }> }) {
   const { site: id } = await params;
   const { u, site } = await exigerSiteGestion(Number(id) || 0);
+  if (estLimite(u.droits) && !site.modules.includes("pilotage")) redirect(`/gestion/${site.id}?module=ferme`);
   const sp = await searchParams;
   // L'administrateur, ou le directeur du secteur dans la limite de ses droits, règle l'identité et les modules du code
   const admin = u.role === "ADMIN" || u.role === "DIRECTEUR";
@@ -20,7 +24,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const listeConvives = [...new Set([...site.convives, ...convives])];
   const cc = site.accesCuisineCentrale ? await parametresCuisine(site.id) : null;
   const propres = cc ? await db.parametres.findUnique({ where: { siteId: site.id }, select: { latitude: true, longitude: true } }) : null;
-  const modifCuisine = u.role !== "CUISINE" || u.droits.includes("production");
+  const modifCuisine = u.role !== "CUISINE" || peutModifier(u, "production");
   return (
     <>
       <h2>Réglages du site</h2>
@@ -40,7 +44,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <fieldset className="coches"><legend>Convives servis (colonnes des effectifs){!admin && " : réglés par l'administrateur"}</legend>
           {listeConvives.map((c) => <label key={c} className="coche"><input type="checkbox" name="convives" value={c} defaultChecked={site.convives.includes(c)} disabled={!admin} /> {c}</label>)}
         </fieldset>
-        <ChoixModules cuisine={site.accesCuisineCentrale} estCuisine={site.type === "Cuisine centrale"} modules={site.modules} desactive={!admin} autorises={autorises} />
+        <ChoixModules cuisine={site.accesCuisineCentrale} estCuisine={site.type === "Cuisine centrale"} modules={site.modulesDuSite} desactive={!admin} autorises={autorises} />
         {!admin && <p className="muted">Les modules ouverts par votre code sont choisis par l&apos;administrateur.</p>}
         <label className="champ">Objectif de coût denrées par repas (€ HT)<input name="coutDenreeCible" inputMode="decimal" defaultValue={site.coutDenreeCible !== null ? String(site.coutDenreeCible).replace(".", ",") : ""} className="moyen" /></label>
         <h3>Facturation</h3>

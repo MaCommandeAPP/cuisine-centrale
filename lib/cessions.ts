@@ -11,8 +11,8 @@ export const COULEUR_CESSION: Record<string, string> = { PROPOSEE: "orange", ACC
 const MODULES = ["achats", "personnel", "frais"];
 
 /** Les cessions s'ouvrent avec un module de charges ; chaque cession demande celui de sa rubrique. */
-export async function exigerCession(siteId: number) {
-  const r = await exigerSiteGestion(siteId);
+export async function exigerCession(siteId: number, modifier = false) {
+  const r = await exigerSiteGestion(siteId, undefined, modifier);
   const ouvert = (m: string) => r.site.modules.includes(m) && estVendu(r.u.vendus, m);
   if (!MODULES.some(ouvert)) redirect(`/gestion/${siteId}?module=ferme`);
   return { ...r, ouvert };

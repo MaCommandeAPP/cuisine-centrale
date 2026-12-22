@@ -4,6 +4,7 @@ import { alertes, analyseSite, bornesDecade, COULEUR_ENVOI, DECADES, decadeTermi
 import { compteDuMois, exigerCompte, pageDuGroupe, rubriquesFrais } from "@/lib/compte";
 import { GROUPES_FRAIS, montantMission, POSTES_COMPTE, provisionActive, type PosteCompte } from "@/lib/compte-calcul";
 import { db } from "@/lib/db";
+import { modulesOuverts } from "@/lib/droits";
 import { aujourdhuiISO } from "@/lib/dates";
 import BoutonImprimer from "@/components/BoutonImprimer";
 import Kpi from "@/components/gestion/Kpi";
@@ -23,13 +24,15 @@ const SAISIES: Record<string, { module: string; page: string; titre: string }[]>
 };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ mois?: string; poste?: string; onglet?: string; ok?: string; erreur?: string }> }) {
-  const { u, site, ouvert } = await exigerCompte(Number((await params).site) || 0);
+  const { u, site, ouvert, decades } = await exigerCompte(Number((await params).site) || 0);
   const sp = await searchParams;
   const mois = moisValide(sp.mois);
   const poste = POSTES_COMPTE.find((p) => p.code === sp.poste)?.code ?? null;
   if (poste === "PERSONNEL" && ouvert("personnel")) redirect(`/gestion/${site.id}/personnel?mois=${mois}`);
   const [c, verrou] = await Promise.all([compteDuMois(site, mois), moisVerrouille(site.id, mois)]);
   const b = `/gestion/${site.id}`, q = `mois=${mois}`;
+  // Boutons de saisie : pas pour un module ouvert en consultation seule
+  const saisissables = modulesOuverts(site.modulesDuSite, u.role === "CUISINE" ? u.droits : null, true), saisie = (m: string) => ouvert(m) && saisissables.includes(m);
   const groupe = GROUPES_FRAIS.find((g) => g.code === poste);
   const titre = POSTES_COMPTE.find((p) => p.code === poste)?.libelle ?? "Compte du mois";
   return (
@@ -37,14 +40,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="entete-page">
         <div><h2>{titre}</h2><p className="sous">{site.nom} · {libelleMois(mois)}</p></div>
         <div className="ligne no-print" style={{ margin: 0 }}>
-          {u.role === "ADMIN" && <Link className="bouton second" href={`/admin/gestion/controle?${q}&site=${site.id}`}>Contrôler ce compte</Link>}
+          {(u.role === "ADMIN" || u.droits.includes("siege_controle")) && <Link className="bouton second" href={`/admin/gestion/controle?${q}&site=${site.id}`}>Contrôler ce compte</Link>}
           {!poste && <BoutonImprimer libelle="Imprimer / PDF" />}
-          {!verrou && ouvert("achats") && poste === "DENREES" && <>
+          {!verrou && saisie("achats") && poste === "DENREES" && <>
             <Link className="bouton second" href={`${b}/cessions?${q}&poste=DENREES`}>Céder à un site</Link>
-            <Link className="bouton second" href={`${b}/stocks?${q}`}>Saisir l&apos;inventaire</Link>
+            {saisie("stocks") && <Link className="bouton second" href={`${b}/stocks?${q}`}>Saisir l&apos;inventaire</Link>}
             <Link className="bouton" href={`${b}/achats?${q}`}>Ajouter un achat</Link>
           </>}
-          {!verrou && ouvert("frais") && (groupe || !poste) && <>
+          {!verrou && saisie("frais") && (groupe || !poste) && <>
             <Link className="bouton second" href={`${b}/compte/provision?${q}&poste=${poste ?? "GENERAUX"}`}>Ajouter une provision</Link>
             <Link className="bouton" href={`${b}/compte/facture?${q}&poste=${poste ?? "GENERAUX"}`}>Ajouter une facture</Link>
           </>}
@@ -57,8 +60,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <PanneauCompte siteId={site.id} c={c} mois={mois} poste={poste} base={`${b}/compte`} />
         <section className="cm-detail">
           {!poste ? <VueEnsemble />
-            : groupe ? <><DetailFrais siteId={site.id} mois={mois} groupe={groupe.code} modifiable={ouvert("frais") && !verrou} /><ListeCessions siteId={site.id} mois={mois} poste={groupe.code} ouvert={ouvert} masquerVide /></>
-            : poste === "DENREES" && ouvert("achats") ? <DetailDenrees site={site} a={await analyseSite(site.id, mois, mois)} onglet={sp.onglet} ouvert={ouvert} modifiable={!verrou} />
+            : groupe ? <><DetailFrais siteId={site.id} mois={mois} groupe={groupe.code} modifiable={saisie("frais") && !verrou} /><ListeCessions siteId={site.id} mois={mois} poste={groupe.code} ouvert={ouvert} masquerVide /></>
+            : poste === "DENREES" && ouvert("achats") ? <DetailDenrees site={site} a={await analyseSite(site.id, mois, mois)} onglet={sp.onglet} ouvert={ouvert} modifiable={saisie("achats") && !verrou} />
             : <DetailSimple poste={poste} />}
         </section>
       </div>
@@ -133,14 +136,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {!rappels.length && !attendues.length && !agences.size && !a.ecartsInterim.length && <li>Rien à signaler.</li>}
             </ul>
           </div>
-          <CarteCloture site={site} mois={mois} ouvert={ouvert} aFacturer={c.postes[0].lignes.some((l) => l.libelle.startsWith("Repas à facturer") && !!l.fdm)} />
+          <CarteCloture site={site} mois={mois} achats={decades} aFacturer={c.postes[0].lignes.some((l) => l.libelle.startsWith("Repas à facturer") && !!l.fdm)} />
           <div className="carte">
             <h3>Factures envoyées au siège</h3>
             <ul className="cm-liste">{DECADES.map((d) => {
               const e = envois.find((x) => x.decade === d), lib = bornesDecade(mois, d).libelle;
               return <li key={d}><span>Décade {lib}</span>{e ? <span className={`badge ${COULEUR_ENVOI[e.statut]}`}>{LIBELLE_ENVOI[e.statut]}</span> : <small>{decadeTerminee(mois, d) ? "à envoyer" : "en cours ou à venir"}</small>}</li>;
             })}</ul>
-            <p className="muted" style={{ marginBottom: 0 }}>Une facture entre dans la colonne Compte quand le siège a contrôlé sa décade ; les autres lignes, quand il les contrôle une à une.{ouvert("achats") && <> <Link href={`${b}/achats?${q}`}>Envoyer une décade</Link></>}</p>
+            <p className="muted" style={{ marginBottom: 0 }}>Une facture entre dans la colonne Compte quand le siège a contrôlé sa décade ; les autres lignes, quand il les contrôle une à une.{saisie("achats") && <> <Link href={`${b}/achats?${q}`}>Envoyer une décade</Link></>}</p>
           </div>
         </div>
       </>

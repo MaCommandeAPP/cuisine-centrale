@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { versDate } from "./dates";
-import { exigerSiteGestion, moisValide } from "./gestion";
+import { modifierGestion, moisValide } from "./gestion";
 import { decouperMission } from "./compte-calcul";
 import { moisVerrouille } from "./cloture";
 import { lireTableau } from "./import-mercuriale";
@@ -19,7 +19,7 @@ const dateOk = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Dat
 
 async function ouvrir(f: FormData, onglet: string) {
   const siteId = ent(f, "siteId") ?? 0;
-  await exigerSiteGestion(siteId, "personnel");
+  await modifierGestion(siteId, "personnel");
   const mois = moisValide(txt(f, "mois"));
   const page = (m = mois) => `/gestion/${siteId}/personnel?mois=${m}&onglet=${onglet}`;
   const verrou = await moisVerrouille(siteId, mois);
@@ -96,7 +96,7 @@ export type JournalLu = { nom?: string; entetes?: string[]; lignes?: string[][];
 
 /** Lit le fichier du logiciel de paie ; rien n'est enregistré avant la vérification à l'écran. */
 export async function lireJournalPaie(_: JournalLu, f: FormData): Promise<JournalLu> {
-  await exigerSiteGestion(ent(f, "siteId") ?? 0, "personnel");
+  await modifierGestion(ent(f, "siteId") ?? 0, "personnel");
   const fichier = f.get("fichier");
   if (!(fichier instanceof File) || !fichier.size) return { erreur: "Choisissez un fichier Excel (.xlsx) ou CSV." };
   if (fichier.size > 4 * 1024 * 1024) return { erreur: "Le fichier dépasse 4 Mo." };

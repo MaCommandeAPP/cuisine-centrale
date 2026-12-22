@@ -4,6 +4,7 @@ import { opStock } from "./stock";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma, type Repas } from "@prisma/client";
+import { refuserLecture } from "./auth";
 import { db } from "./db";
 import { versDate, ajouterJours, aujourdhuiISO } from "./dates";
 import {
@@ -20,7 +21,9 @@ const hhmm = (f: FormData, k: string) => (/^([01]?\d|2[0-3]):[0-5]\d$/.test(txt(
 const repasDe = (f: FormData): Repas => (txt(f, "repas") === "SOIR" ? "SOIR" : "MIDI");
 
 async function contexte(f: FormData) {
-  return exigerEspaceHaccp(txt(f, "espace"));
+  const c = await exigerEspaceHaccp(txt(f, "espace"));
+  if (c.u.lecture.includes("haccp")) refuserLecture();
+  return c;
 }
 function retour(f: FormData, page: string, extra = "") {
   const base = `/haccp/${txt(f, "espace")}${page}`;

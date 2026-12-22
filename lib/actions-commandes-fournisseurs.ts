@@ -5,7 +5,7 @@ import { cuisineCourante } from "./contexte";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "./db";
-import { exigerDroit, siteCommandes } from "./auth";
+import { modifierDroit, siteCommandes } from "./auth";
 import { aujourdhuiISO, versDate, formatDate } from "./dates";
 import { envoyerEmail, smtpConfigure, urlBase } from "./acces";
 import { baseDe } from "./previsionnel-calcul";
@@ -22,7 +22,7 @@ const err = (chemin: string, m: string): never => redirect(`${chemin}${chemin.in
 
 // Contexte : qui commande (cuisine centrale ou site du code de gestion) et au nom de qui
 async function contexte() {
-  const u = await exigerDroit("fournisseurs");
+  const u = await modifierDroit("fournisseurs");
   const siteId = await siteCommandes(u);
   const site = siteId ? await db.siteGestion.findUnique({ where: { id: siteId } }) : null;
   // Bons de la cuisine centrale : rattachés à la cuisine de travail (son code de gestion)

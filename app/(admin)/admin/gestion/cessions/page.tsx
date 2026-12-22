@@ -1,4 +1,4 @@
-import { exigerRole } from "@/lib/auth";
+import { exigerSiege } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { euros, libelleMois, moisValide } from "@/lib/gestion";
 import { COULEUR_CESSION, LIBELLE_CESSION, postesCession } from "@/lib/cessions";
@@ -9,12 +9,12 @@ import ChoixPosteCession from "@/components/gestion/ChoixPosteCession";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ mois?: string; ok?: string; erreur?: string }> }) {
-  await exigerRole("ADMIN");
+  const { sites: permis } = await exigerSiege("siege_cessions");
   const sp = await searchParams, mois = moisValide(sp.mois);
   const [postes, sites, cessions] = await Promise.all([
     postesCession(),
-    db.siteGestion.findMany({ where: { actif: true, modules: { isEmpty: false } }, orderBy: { code: "asc" }, select: { id: true, code: true, nom: true } }),
-    db.cession.findMany({ where: { mois }, include: { deSite: { select: { code: true } }, versSite: { select: { code: true } } }, orderBy: { id: "desc" } }),
+    db.siteGestion.findMany({ where: { actif: true, ...(permis ? { id: { in: permis } } : {}), modules: { isEmpty: false } }, orderBy: { code: "asc" }, select: { id: true, code: true, nom: true } }),
+    db.cession.findMany({ where: { mois, ...(permis ? { OR: [{ deSiteId: { in: permis } }, { versSiteId: { in: permis } }] } : {}) }, include: { deSite: { select: { code: true } }, versSite: { select: { code: true } } }, orderBy: { id: "desc" } }),
   ]);
   return (
     <>

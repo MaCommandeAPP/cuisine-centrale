@@ -9,9 +9,9 @@ import { reprendreMois, terminerMois } from "@/lib/actions-cloture";
 const quand = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "Europe/Paris" });
 
 /** Où en est la clôture du mois, et ce que le site doit encore faire. */
-export default async function CarteCloture({ site, mois, ouvert, aFacturer }: { site: SiteGestion; mois: string; ouvert: (module: string) => boolean; aFacturer: boolean }) {
+export default async function CarteCloture({ site, mois, achats, aFacturer }: { site: SiteGestion; mois: string; achats: boolean; aFacturer: boolean }) {
   const [c, limite, etat] = await Promise.all([
-    db.clotureMois.findUnique({ where: { siteId_mois: { siteId: site.id, mois } } }), db.dateCloture.findUnique({ where: { mois } }), etatDuMois(site, mois, ouvert("achats")),
+    db.clotureMois.findUnique({ where: { siteId_mois: { siteId: site.id, mois } } }), db.dateCloture.findUnique({ where: { mois } }), etatDuMois(site, mois, achats),
   ]);
   const nom = libelleMois(mois).toLowerCase(), fini = mois < moisCourant(), saisie = !c || c.statut === "A_CORRIGER";
   const caches = <><input type="hidden" name="siteId" value={site.id} /><input type="hidden" name="mois" value={mois} /></>;

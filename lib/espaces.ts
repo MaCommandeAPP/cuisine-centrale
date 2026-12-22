@@ -4,7 +4,7 @@ import { accueilUtilisateur, peut, sitesAttribues, type UtilisateurConnecte } fr
 import type { AppModule, EspaceApps, PageApp } from "./apps";
 import { cuisineCourante, gestionActive } from "./contexte";
 import { db } from "./db";
-import { aDroitCuisine, libelleFonction } from "./droits";
+import { aDroitCuisine, estLimite, libelleFonction, modulesOuverts, pagesEnLecture, type DroitSiege } from "./droits";
 import { multiSocietes } from "./hote";
 import { adresseLogo } from "./logo";
 import { droitVendu, estVendu } from "./modules-vendus";
@@ -137,6 +137,18 @@ function appsCuisine(u: UtilisateurConnecte, tableauDeBord: boolean): AppModule[
   ];
 }
 
+/** Contrôle de gestion donné à un compte de l'équipe : les pages du siège qui lui sont ouvertes. */
+function controleGestion(u: UtilisateurConnecte): AppModule[] {
+  const pages: [DroitSiege, PageApp][] = [
+    ["siege_factures", p("/admin/gestion/envois", "fournisseurs", "Factures des sites")],
+    ["siege_controle", p("/admin/gestion/controle", "budget", "Contrôle des comptes")],
+    ["siege_cloture", p("/admin/gestion/cloture", "cle", "Clôture des mois")],
+    ["siege_cessions", p("/admin/gestion/cessions", "livraison", "Cessions et frais du siège")],
+  ];
+  const ouvertes = pages.filter(([d]) => u.droits.includes(d)).map(([, page]) => page);
+  return ouvertes.length ? [{ cle: "siege", titre: "Contrôle de gestion", icone: "budget", detail: "Factures, comptes et clôtures des sites", principale: true, pages: ouvertes }] : [];
+}
+
 /* ----- Espaces ----- */
 
 export async function espaceAdministration(u: UtilisateurConnecte): Promise<EspaceApps> {
@@ -191,7 +203,7 @@ export async function espaceDirection(u: UtilisateurConnecte): Promise<EspaceApp
     adresseLogo(),
   ]);
   return {
-    contexte: `${u.nom} · Direction`, accueil: "/direction", nom: "Direction", sousTitre: `${u.nom} · ${moi?.secteur ?? "Mon secteur"}`, sigle: null, logo, estProfil: true, compte: "/direction/compte",
+    contexte: `${u.nom} · Direction`, accueil: "/direction", nom: "Direction", sousTitre: `${u.nom} · ${moi?.secteur ?? "Mon secteur"}`, sigle: null, logo, estProfil: true, compte: "/direction/compte", lecture: pagesEnLecture(u.droits, u.lecture),
     apps: [
       {
         cle: "codes", titre: "Codes de gestion", icone: "cle", detail: "Codes, modules, factures des sites", badge: aViser + aValider ? `${aViser + aValider} à traiter` : undefined, principale: true,
@@ -215,7 +227,8 @@ export async function espaceEquipe(u: UtilisateurConnecte): Promise<EspaceApps> 
     contexte: sites.length ? `${u.nom} · Mon profil` : `${u.nom} · ${cuisine}`, accueil,
     ...(sites.length ? { nom: u.nom, sousTitre: fonctionDe(u), sigle: sigleDe(u.nom), logo: null } : { nom: cuisine, sousTitre: `${u.nom} · ${fonctionDe(u)}`, sigle: null, logo }),
     estProfil: u.role !== "ADMIN", compte: "/compte",
-    apps: [...appsCuisine(u, accueil !== "/"), ...(sites.length ? [mesGestions(sites, accueil !== "/gestion")] : []), monCompte("/compte")],
+    lecture: pagesEnLecture(u.droits, u.lecture),
+    apps: [...controleGestion(u), ...appsCuisine(u, accueil !== "/"), ...(sites.length ? [mesGestions(sites, accueil !== "/gestion")] : []), monCompte("/compte")],
   };
 }
 
@@ -229,7 +242,8 @@ export async function espaceGestion(u: UtilisateurConnecte, site: SiteGestion): 
   const equipe = u.role === "CUISINE";
   const b = `/gestion/${site.id}`;
   // Seuls les modules vendus à la société s'affichent
-  const m = (cle: string) => site.modules.includes(cle) && estVendu(u.vendus, cle);
+  const limite = equipe && estLimite(u.droits), modules = modulesOuverts(site.modules, equipe ? u.droits : null);
+  const m = (cle: string) => modules.includes(cle) && estVendu(u.vendus, cle);
   // Un directeur de secteur pilote la gestion sans la cuisine ni le HACCP ; s'il a aussi des droits cuisine
   // (ex. directeur de cuisine centrale qui dirige aussi un secteur), il ouvre ces modules comme l'équipe.
   const cuisine = site.accesCuisineCentrale && estVendu(u.vendus, "cuisine") && (!(equipe || directeur) || aDroitCuisine(u.droits));
@@ -250,13 +264,13 @@ export async function espaceGestion(u: UtilisateurConnecte, site: SiteGestion): 
   const saisies: [string, PageApp][] = [
     ["effectifs", p(`${b}/effectifs`, "convives", "Effectifs")],
     ["achats", p(`${b}/achats`, "panier", "Achats (factures)")],
-    ["achats", p(`${b}/stocks`, "produits", "Stocks et inventaire")],
+    ["stocks", p(`${b}/stocks`, "produits", "Stocks et inventaire")],
     ...(compteOuvert ? [] : [["personnel", personnel] as [string, PageApp]]),
     ["ventes", p(`${b}/ventes`, "commandes", "Ventes")],
     ["factures", p(`${b}/factures`, "recettes", "Factures et MAD")],
   ];
   if (!compteOuvert) saisies.push([m("achats") ? "achats" : "personnel", cessions]);
-  const NOMS: Record<string, string> = { effectifs: "effectifs", achats: "achats", personnel: "paie", ventes: "ventes", factures: "factures" };
+  const NOMS: Record<string, string> = { effectifs: "effectifs", achats: "achats", stocks: "stocks", personnel: "paie", ventes: "ventes", factures: "factures" };
   const ouvertes = Object.keys(NOMS).filter((x) => m(x) && saisies.some(([cle]) => cle === x));
   const reglages = p(`${b}/reglages`, "parametres", "Réglages du site");
   // Une seule app pour le compte, le pilotage et les saisies : un sous-onglet pour chacun
@@ -265,10 +279,10 @@ export async function espaceGestion(u: UtilisateurConnecte, site: SiteGestion): 
     ...(compteOuvert ? sous("Compte du mois", [p(`${b}/compte`, "analyse", "Compte du mois"), ...(m("personnel") ? [personnel] : []), ...(cessionsOuvertes ? [cessions] : []), p(`${b}/compte/n-1`, "historique", "Chiffres N-1")]) : []),
     ...(m("pilotage") ? sous("Pilotage", [p(`${b}/budget`, "budget", "Budget"), p(`${b}/rapport`, "recettes", "Rapport et EGalim"), reglages]) : []),
     ...(ouvertes.length ? sous("Saisies", saisies.filter(([cle]) => m(cle)).map(([, page]) => page)) : []),
-    ...(m("factures") && site.accesCuisineCentrale ? sous("Clients", [p(`${b}/clients`, "clients", "Clients et prix de vente")]) : []),
-    ...(m("pilotage") ? [] : sous("Réglages", [reglages])),
+    ...(m("prix_clients") && site.accesCuisineCentrale ? sous("Clients", [p(`${b}/clients`, "clients", "Clients et prix de vente")]) : []),
+    ...(m("pilotage") || limite ? [] : sous("Réglages", [reglages])),
   ];
-  const maGestion: AppModule = pagesGestion.length === 1
+  const maGestion: AppModule = pagesGestion.length === 1 && pagesGestion[0].href === reglages.href
     ? { cle: "gestion", titre: "Réglages du site", icone: "parametres", detail: "Modules et paramètres du site", pages: pagesGestion }
     : {
       cle: "gestion", titre: "Ma gestion", icone: "analyse", principale: true, badge: compteOuvert && aAccepter && cessionsOuvertes ? `${aAccepter} à accepter` : undefined,
@@ -276,10 +290,10 @@ export async function espaceGestion(u: UtilisateurConnecte, site: SiteGestion): 
     };
   return {
     contexte: `${site.code} · ${site.nom}`, accueil: b, nom: site.code, sousTitre: site.nom, sigle: sigleDe(site.nom), logo,
-    estProfil: u.role === "GESTION", compte: equipe ? "/compte" : undefined,
+    estProfil: u.role === "GESTION", compte: equipe ? "/compte" : undefined, lecture: equipe || directeur ? pagesEnLecture(u.droits, u.lecture) : [],
     apps: [
-      maGestion,
-      ...((m("menus") || nbMenus > 0) && !cuisine ? [{ cle: "menus", titre: "Menus", icone: "menus", detail: "Menus du site", principale: true, pages: [p(`${b}/menus`, "menus", "Menus du site")] }] : []),
+      ...(pagesGestion.length ? [maGestion] : []),
+      ...((m("menus") || (nbMenus > 0 && !limite)) && !cuisine ? [{ cle: "menus", titre: "Menus", icone: "menus", detail: "Menus du site", principale: true, pages: [p(`${b}/menus`, "menus", "Menus du site")] }] : []),
       ...(cuisine ? [
         ...(d("production") ? [production("Cuisine centrale", true), conditionnement] : []),
         ...(d("livraisons") ? [livraisons] : []),

@@ -6,7 +6,7 @@ import GrilleApps from "@/components/GrilleApps";
 import { filtreCommandesClients, perimetreLivraisons, cuisineCourante } from "@/lib/contexte";
 import { espaceCuisine } from "@/lib/stock";
 import { redirect } from "next/navigation";
-import { aDroitCuisine, DROITS } from "@/lib/droits";
+import { aDroitCuisine, DROITS_MODULES } from "@/lib/droits";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { verrouillerCommandesEchues } from "@/lib/production";
@@ -39,7 +39,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
   if (sansCuisine && !accueil) redirect(espace.accueil);
   await exigerModuleVendu("cuisine");
   const { refuse } = await searchParams;
-  const refuseLib = refuse !== undefined ? DROITS.find((d) => d.cle === refuse)?.libelle ?? "cette page" : null;
+  const refuseLib = refuse !== undefined ? DROITS_MODULES.find((d) => d.cle === refuse)?.libelle ?? "cette page" : null;
   await verrouillerCommandesEchues();
   const demain = ajouterJours(versDate(aujourdhuiISO()), 1);
   // Seuls les clients rattachés aux codes de gestion de la personne

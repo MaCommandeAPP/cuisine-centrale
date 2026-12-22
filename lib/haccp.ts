@@ -52,7 +52,7 @@ export async function exigerEspaceHaccp(espace: string): Promise<ContexteHaccp> 
     return { u, espace: espaceHaccpCuisine(cuisineId), nom: p.nomCuisine, cuisine: true, siteId: cuisineId, auteur: u.nom };
   }
   const u = await exigerRole("ADMIN", "GESTION", "CUISINE", "DIRECTEUR");
-  const site = await db.siteGestion.findUnique({ where: { id: Number(espace) || 0 }, include: { equipe: { select: { id: true } } } });
+  const site = await db.siteGestion.findUnique({ where: { id: Number(espace) || 0 } });
   if (!site) redirect("/");
   // Code « cuisine centrale » : son propre HACCP de cuisine (droit HACCP de l'équipe sur ce code, ou le compte du code)
   if (site.accesCuisineCentrale) {
@@ -65,7 +65,7 @@ export async function exigerEspaceHaccp(espace: string): Promise<ContexteHaccp> 
   }
   if (u.role === "DIRECTEUR") redirect("/direction");
   // Compte de l'équipe : code de gestion attribué qui a le module HACCP
-  if (u.role === "CUISINE" && (!site.equipe.some((x) => x.id === u.id) || !site.modules.includes("haccp") || !(u.droits.includes("haccp") || u.droits.includes("haccp_site")))) redirect("/");
+  if (u.role === "CUISINE" && (!(await sitesAttribues(u)).some((s) => s.id === site.id) || !site.modules.includes("haccp") || !(u.droits.includes("haccp") || u.droits.includes("haccp_site")))) redirect("/");
   if (u.role === "GESTION" && (site.utilisateurId !== u.id || !site.actif || !site.modules.includes("haccp"))) redirect("/gestion");
   return { u, espace: String(site.id), nom: site.nom, cuisine: false, siteId: site.id, auteur: u.role === "GESTION" ? site!.responsable ?? site!.nom : u.nom };
 }

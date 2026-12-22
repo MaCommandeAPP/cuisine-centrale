@@ -33,7 +33,7 @@ const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").t
 function lirePages(espace: EspaceApps | null): Page[] {
   if (espace) return [
     { href: espace.accueil, titre: "Accueil", groupe: "Toutes les apps", icone: "accueil" },
-    ...espace.apps.flatMap((a) => a.pages.filter((p) => !p.nouvelOnglet).map((p) => ({ href: p.href, titre: p.titre, groupe: a.titre, icone: p.icone }))),
+    ...espace.apps.flatMap((a) => a.pages.filter((p) => !p.nouvelOnglet).map((p) => ({ href: p.href, titre: p.titre, groupe: p.onglet ? `${a.titre} › ${p.onglet}` : a.titre, icone: p.icone }))),
   ];
   return Array.from(document.querySelectorAll<HTMLAnchorElement>("nav.menu a.lien"))
     .filter((a) => a.target !== "_blank" && a.getAttribute("href"))

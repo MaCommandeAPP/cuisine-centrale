@@ -1,4 +1,5 @@
 import type { SiteGestion } from "@prisma/client";
+import type { EspaceApps } from "@/lib/apps";
 import type { UtilisateurConnecte } from "@/lib/auth";
 import { libelleFonction } from "@/lib/droits";
 import { espaceGestion } from "@/lib/espaces";
@@ -9,8 +10,8 @@ import PiedMenu from "./PiedMenu";
 
 // Apps d'un code de gestion : tous les modules ouverts par le code (gestion, cuisine centrale, HACCP).
 // Le code du site ouvert reste affiché en grand en haut du menu de chaque app.
-export default async function MenuGestion({ u, site }: { u: UtilisateurConnecte; site: SiteGestion }) {
-  const espace = await espaceGestion(u, site);
+export default async function MenuGestion({ u, site, espace: dejaLu }: { u: UtilisateurConnecte; site: SiteGestion; espace?: EspaceApps }) {
+  const espace = dejaLu ?? await espaceGestion(u, site);
   const entete = (
     <>
       <div className="gs-code-bloc">

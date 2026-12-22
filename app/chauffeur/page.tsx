@@ -10,10 +10,10 @@ export const dynamic = "force-dynamic";
 
 const LIBELLE = { PREVUE: "À démarrer", EN_COURS: "En cours", TERMINEE: "Terminée" };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string; apercu?: string }> }) {
   const u = await exigerRole("CHAUFFEUR", "ADMIN", "CUISINE", "DIRECTEUR");
   if (u.role !== "CHAUFFEUR" && !peut(u, "livraisons")) redirect("/");
-  const { date: q } = await searchParams;
+  const { date: q, apercu } = await searchParams;
   const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(q ?? "") ? q! : aujourdhuiISO();
   const date = versDate(dateISO);
   await preparerLivraisons(date);
@@ -25,6 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   });
   return (
     <>
+      {apercu && u.role !== "CHAUFFEUR" && <div className="ch-message ok">Ce QR code est fait pour le téléphone du chauffeur. Vous restez connecté avec votre compte : voici l&apos;espace chauffeur tel qu&apos;il le verra.</div>}
       <p className="ch-surtitre">Bonjour {(chauffeur?.nom ?? u.nom).split(" ")[0]}</p>
       <h1 className="ch-titre">{formatDate(date)}</h1>
       <div className="ch-jours">

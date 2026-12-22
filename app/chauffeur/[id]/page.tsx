@@ -3,9 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { exigerRole, peut } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { horairesTournee, lignesBonLivraison, TEMPERATURE_MAX, dureeLisible } from "@/lib/livraisons";
+import { horairesTournee, lignesBonLivraison, TEMPERATURE_MAX, dureeLisible, depotCuisine } from "@/lib/livraisons";
 import { lienNavigation, lienWaze, lienItineraire } from "@/lib/geo";
-import { lireParametres } from "@/lib/parametres";
 import { demarrerTournee, signalerArrivee, validerLivraison, terminerTournee, signalerIncident, resoudreIncident } from "@/lib/actions-livraisons";
 import { TYPES_INCIDENT, libelleIncident } from "@/lib/incidents";
 import CarteRoutiere from "@/components/CarteRoutiere";
@@ -36,9 +35,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const livres = tj.arrets.filter((a) => a.livreLe).length;
   const contenus = new Map<number, Awaited<ReturnType<typeof lignesBonLivraison>>>();
   for (const a of tj.arrets) if (a.id === ouvert) contenus.set(a.id, await lignesBonLivraison(tj.date, a.etablissementId));
-  const [h, prm] = await Promise.all([horairesTournee(tj.heureDepart, tj.arrets.map((a) => a.etablissement), tj.tournee), lireParametres()]);
+  // Départ et retour : la cuisine centrale de la tournée (sa propre position, sinon celle des réglages communs)
+  const [h, { point: cuisine }] = await Promise.all([horairesTournee(tj.heureDepart, tj.arrets.map((a) => a.etablissement), tj.tournee), depotCuisine(tj.tournee.cuisineId)]);
   const pos = (e: { latitude: number | null; longitude: number | null }) => (e.latitude !== null && e.longitude !== null ? { lat: e.latitude, lon: e.longitude } : null);
-  const cuisine = pos(prm);
   const restants = tj.arrets.filter((a) => !a.livreLe).map((a) => pos(a.etablissement)).filter((p): p is { lat: number; lon: number } => !!p);
   const parcours = lienItineraire(cuisine, restants);
   // Lien avec l'allotissement : place de chaque client et non-conformités constatées au chargement

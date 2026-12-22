@@ -33,6 +33,7 @@ model TypeConvive {
   grammages      Grammage[]
   etablissements EtablissementConvive[]
   lignes         LigneCommande[]
+  previsions     LignePrevision[]
   cartes         CarteMenu[]
 }
 
@@ -263,6 +264,7 @@ model Etablissement {
   services           ServiceEtablissement[]
   convives           EtablissementConvive[]
   commandes          Commande[]
+  previsions         Prevision[]
   lienAcces          String?                @unique // jeton du lien d'accès client, généré à la création
   acces              AccesEtablissement[]
   carteId            Int? // menu proposé à cet établissement (sinon le premier menu)
@@ -376,6 +378,32 @@ model LigneCommande {
   option        String? // plat commandé comme option de régime (Sans porc…), d'après le menu
 
   @@unique([commandeId, recetteId, typeConviveId, texture])
+}
+
+// Prévisionnel : nombre de repas attendus d'un client, repris d'un jour passé.
+// Séparé des commandes réelles : il n'entre ni dans la production, ni dans les livraisons, ni dans les factures.
+model Prevision {
+  id              Int              @id @default(autoincrement())
+  etablissementId Int
+  etablissement   Etablissement    @relation(fields: [etablissementId], references: [id], onDelete: Cascade)
+  date            DateTime         @db.Date
+  repas           Repas
+  reference       DateTime         @db.Date // jour dont les commandes ont servi de base
+  lignes          LignePrevision[]
+  creeLe          DateTime         @default(now())
+
+  @@unique([etablissementId, date, repas])
+  @@index([date])
+}
+
+model LignePrevision {
+  previsionId   Int
+  prevision     Prevision   @relation(fields: [previsionId], references: [id], onDelete: Cascade)
+  typeConviveId Int
+  typeConvive   TypeConvive @relation(fields: [typeConviveId], references: [id], onDelete: Cascade)
+  quantite      Int // repas
+
+  @@id([previsionId, typeConviveId])
 }
 
 enum Role {

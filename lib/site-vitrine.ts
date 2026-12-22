@@ -51,17 +51,20 @@ export const SOLUTIONS: Solution[] = [
   },
 ];
 
-export const AVANTAGES: { titre: string; texte: string }[] = [
-  { titre: "Finies les commandes au téléphone", texte: "Vos clients saisissent eux-mêmes leurs quantités. Vous voyez tout de suite qui n'a pas encore commandé." },
-  { titre: "Des coûts matière à jour", texte: "Un prix change dans la mercuriale ? Le coût de vos recettes change aussi." },
-  { titre: "Un registre HACCP prêt à sortir", texte: "Plus de classeur à compléter la veille d'une visite : les relevés sont déjà datés et rangés." },
-  { titre: "Chacun son accès", texte: "Le chef voit sa production, le chauffeur sa tournée, le responsable son site. Rien de plus." },
+/** Encadrés sous la présentation : début en gras, suite en clair. */
+export const AVANTAGES: { fort: string; suite: string }[] = [
+  { fort: "Vos clients commandent", suite: "en ligne, sans vous appeler" },
+  { fort: "Coût matière", suite: "recalculé à chaque changement de prix" },
+  { fort: "Registre HACCP", suite: "daté et prêt à imprimer le jour du contrôle" },
+  { fort: "Modules à la carte,", suite: "ajoutés quand vous en avez besoin" },
+  { fort: "Un seul outil", suite: "de la commande du client à la facture" },
 ];
 
 export const METIERS: { nom: string; texte: string }[] = [
-  { nom: "Restaurants scolaires et crèches", texte: "Grammages par âge, effectifs du jour, part de bio et de produits durables pour EGalim." },
-  { nom: "EHPAD et santé", texte: "Textures normales, hachées ou mixées, régimes, service midi et soir, sept jours sur sept." },
-  { nom: "Restaurants d'entreprise", texte: "Ventes, stocks, personnel et coût du repas suivis au mois et comparés au budget." },
+  { nom: "Cuisines centrales", texte: "Commandes, production, allotissement et tournées" },
+  { nom: "Écoles et crèches", texte: "Grammages par âge, effectifs et EGalim" },
+  { nom: "EHPAD et santé", texte: "Textures, régimes, service 7 jours sur 7" },
+  { nom: "Restaurants d'entreprise", texte: "Ventes, stocks et coût du repas" },
 ];
 
 export const QUESTIONS: { question: string; reponse: string }[] = [

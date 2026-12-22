@@ -36,9 +36,9 @@ function Plateau({ x, nom, l, etiquette = 24, fond, bord, children }: { x: numbe
 const HARICOTS = [[-46, 22, -20], [-40, 34, 8], [-30, 44, -8], [-50, 8, 14], [-26, 26, 24], [-16, 50, -16], [-34, 14, -30]];
 const CAROTTES = [[30, -34], [48, -16], [26, -10], [50, 8], [34, 14], [12, -44]];
 
-export function LignePlateaux({ className }: { className?: string }) {
+export function LignePlateaux({ className, cadre = "0 0 1440 460", titre = "Trois plateaux-repas vus de dessus sur une ligne de self : un pour un EHPAD, un pour une école, un pour une entreprise" }: { className?: string; cadre?: string; titre?: string }) {
   return (
-    <svg className={className} viewBox="0 0 1440 460" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Trois plateaux-repas vus de dessus sur une ligne de self : un pour un EHPAD, un pour une école, un pour une entreprise">
+    <svg className={className} viewBox={cadre} preserveAspectRatio="xMidYMid slice" role="img" aria-label={titre}>
       {/* Rails du self */}
       <path d="M0 40h1440v380H0z" fill="#dbe3f0" /><path d="M0 40h1440v14H0z" fill="#fff" /><path d="M0 406h1440v10H0z" fill="#fff" /><path d="M0 416h1440v44H0z" fill="#aebbd2" />
       {[110, 190, 270, 350].map((y) => <g key={y}><path d={`M0 ${y}h1440v16H0z`} fill="#f6f9fe" /><path d={`M0 ${y + 16}h1440v7H0z`} fill="#aebbd2" /></g>)}

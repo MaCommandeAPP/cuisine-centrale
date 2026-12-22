@@ -6,7 +6,7 @@ export const MODULE_MENUS = { cle: "menus", libelle: "Menus", detail: "menus du 
 export const MODULES_GESTION = [
   { cle: "effectifs", libelle: "Effectifs", detail: "saisie des effectifs par type de convive" },
   { cle: "achats", libelle: "Achats et stocks", detail: "factures fournisseurs, envois au siège, inventaire" },
-  { cle: "frais", libelle: "Frais généraux", detail: "loyers, énergie, entretien…" },
+  { cle: "frais", libelle: "Frais généraux", detail: "compte du mois, factures hors denrées, provisions" },
   { cle: "personnel", libelle: "Personnel et paie", detail: "salariés, masse salariale, charges" },
   { cle: "ventes", libelle: "Ventes", detail: "recettes encaissées" },
   { cle: "factures", libelle: "Facturation", detail: "facture mensuelle des effectifs, factures exceptionnelles, MAD" },

@@ -4,6 +4,7 @@ import { db } from "./db";
 import { exigerRole, utilisateurConnecte, type UtilisateurConnecte, sitesAttribues } from "./auth";
 import { aujourdhuiISO, versDate } from "./dates";
 import { repasDeCommande, SERVICE_DU_REPAS } from "./repas";
+import { provisionActive, type GroupeFrais } from "./compte-calcul";
 export { repasDeCommande, SERVICE_DU_REPAS };
 
 // ---------- Référentiels par défaut ----------
@@ -25,12 +26,20 @@ export const POSTES_BUDGET = [
   { code: "FRAIS", libelle: "Frais généraux" },
 ] as const;
 
+// Rubriques de frais : ligne du compte du mois où elles s'additionnent
+const RUBRIQUES_FRAIS_DEFAUT: Record<GroupeFrais, string[]> = {
+  GENERAUX: ["Énergie (électricité, gaz)", "Eau", "Entretien et maintenance", "Produits d'entretien", "Petit matériel et vaisselle", "Blanchisserie", "Analyses et laboratoire", "Assurances", "Loyers et charges locatives", "Télécoms et informatique", "Honoraires", "Amortissements", "Autres frais"],
+  TRANSPORTS: ["Transport", "Location de véhicules", "Carburant", "Entretien des véhicules", "Déplacements"],
+  FINANCIERS: ["Frais bancaires et agios"],
+  GESTION: ["Frais de siège"],
+};
 const CATEGORIES_DEFAUT: Record<string, string[]> = {
   CONVIVE: ["Petite enfance", "Maternelle", "Élémentaire", "Collège / lycée", "Adultes", "Personnel", "Personnes âgées", "Patients / résidents", "Extérieurs"],
   ACHAT: [FAMILLE_VIANDES_POISSONS, "Fruits et légumes", "Produits laitiers et œufs", "Épicerie", "Pain et viennoiseries", "Surgelés", "Boissons", "Autres denrées"],
-  FRAIS: ["Énergie (électricité, gaz)", "Eau", "Entretien et maintenance", "Produits d'entretien", "Petit matériel et vaisselle", "Blanchisserie", "Assurances", "Loyers et charges locatives", "Transport", "Télécoms et informatique", "Honoraires", "Amortissements", "Autres frais"],
+  FRAIS: Object.values(RUBRIQUES_FRAIS_DEFAUT).flat(),
   VENTE: ["Repas élèves / enfants", "Repas adultes", "Repas personnel", "Repas extérieurs", "Subventions et participations", "Autres recettes"],
 };
+const groupeFraisDefaut = (libelle: string) => (Object.keys(RUBRIQUES_FRAIS_DEFAUT) as GroupeFrais[]).find((g) => RUBRIQUES_FRAIS_DEFAUT[g].includes(libelle)) ?? "GENERAUX";
 
 // Taux 2026 (Urssaf, synthèse CCI Paris Île-de-France) ; accidents du travail : taux moyen à ajuster selon la notification CARSAT
 const COTISATIONS_NON_CADRE: [string, number, number][] = [
@@ -67,7 +76,7 @@ export async function initialiserParametresGestion() {
     ] });
   }
   if ((await db.categorieGestion.count()) === 0) {
-    await db.categorieGestion.createMany({ data: Object.entries(CATEGORIES_DEFAUT).flatMap(([type, l]) => l.map((libelle, ordre) => ({ type, libelle, ordre }))) });
+    await db.categorieGestion.createMany({ data: Object.entries(CATEGORIES_DEFAUT).flatMap(([type, l]) => l.map((libelle, ordre) => ({ type, libelle, ordre, groupe: type === "FRAIS" ? groupeFraisDefaut(libelle) : null }))) });
   }
   if ((await db.profilCharges.count()) === 0) {
     const profils: [string, string, [string, number, number][]][] = [
@@ -137,6 +146,11 @@ export const pct = (n: number | null) => (n === null || !Number.isFinite(n) ? "�
 export const ttc = (ht: number, taux: number) => ht * (1 + taux / 100);
 
 // ---------- Masse salariale ----------
+/** Dépenses rattachées à ces mois : le mois du compte s'il est précisé, sinon la date de la facture. */
+export const depensesDesMois = (mois: string[]) => ({
+  OR: [{ mois: { in: mois } }, { mois: null, date: { gte: debutMois(mois[0]), lt: debutMois(moisSuivant(mois[mois.length - 1])) } }],
+});
+
 type SalarieCalc = { id: number; nom: string; poste: string; etp: number; salaireBrut: number; entreeLe: Date; sortieLe: Date | null; profil: { nom: string; lignes: { tauxPatronal: number; tauxSalarial: number }[] } };
 
 export const tauxPatronal = (p: { lignes: { tauxPatronal: number }[] }) => p.lignes.reduce((s, l) => s + l.tauxPatronal, 0);
@@ -150,7 +164,10 @@ export function prorata(s: { entreeLe: Date; sortieLe: Date | null }, m: string)
   return b <= a ? 0 : (b - a) / (fin.getTime() - debut.getTime());
 }
 
-export function paieDuMois(salaries: SalarieCalc[], variables: { salarieId: number | null; mois: string; montantBrut: number }[], m: string) {
+export function paieDuMois(salaries: SalarieCalc[], toutes: { salarieId: number | null; mois: string; montantBrut: number; interim?: boolean }[], m: string) {
+  // Intérim : le montant de l'agence comprend déjà les charges
+  const interim = toutes.filter((v) => v.mois === m && v.interim).reduce((t, v) => t + v.montantBrut, 0);
+  const variables = toutes.filter((v) => !v.interim);
   const lignes = salaries.map((s) => {
     const p = prorata(s, m);
     const variable = variables.filter((v) => v.mois === m && v.salarieId === s.id).reduce((t, v) => t + v.montantBrut, 0);
@@ -163,7 +180,7 @@ export function paieDuMois(salaries: SalarieCalc[], variables: { salarieId: numb
   const tauxMoyen = lignes.length ? lignes.reduce((t, l) => t + l.charges, 0) / Math.max(1, lignes.reduce((t, l) => t + l.brut, 0)) : 0;
   const brut = lignes.reduce((t, l) => t + l.brut, 0) + sansSalarie;
   const charges = lignes.reduce((t, l) => t + l.charges, 0) + sansSalarie * tauxMoyen;
-  return { lignes, brut, charges, cout: brut + charges, etp: lignes.reduce((t, l) => t + l.etpMois, 0) };
+  return { lignes, brut, charges, interim, cout: brut + charges + interim, etp: lignes.reduce((t, l) => t + l.etpMois, 0) };
 }
 
 // ---------- Analyse d'un site sur une période (mois inclus de debut à fin) ----------
@@ -171,9 +188,9 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
   const debut = debutMois(mDebut), fin = debutMois(moisSuivant(mFin));
   const mois = listeMois(mDebut, mFin);
   const periode = { gte: debut, lt: fin };
-  const [freq, depenses, ventes, inventaires, salaries, variables, budgets, factures] = await Promise.all([
+  const [freq, depenses, ventes, inventaires, salaries, variables, budgets, factures, toutesProvisions] = await Promise.all([
     db.frequentation.findMany({ where: { siteId, date: periode } }),
-    db.depense.findMany({ where: { siteId, date: periode } }),
+    db.depense.findMany({ where: { siteId, ...depensesDesMois(mois) } }),
     db.vente.findMany({ where: { siteId, date: periode } }),
     db.inventaire.findMany({ where: { siteId, mois: { in: [moisSuivant(mDebut, -1), ...mois] } } }),
     db.salarie.findMany({ where: { siteId }, include: { profil: { include: { lignes: true } } } }),
@@ -181,6 +198,7 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
     db.budget.findMany({ where: { siteId, annee: { in: [...new Set(mois.map((m) => Number(m.slice(0, 4))))] } } }),
     // Factures émises (une facture annulée reste comptée : son avoir la compense)
     db.facture.findMany({ where: { siteId, date: periode, statut: { in: ["EMISE", "PAYEE", "ANNULEE"] } }, include: { lignes: true } }),
+    db.provision.findMany({ where: { siteId, moisDebut: { lte: mFin } }, include: { soldes: { select: { mois: true } } } }),
   ]);
   const somme = <T,>(l: T[], f: (x: T) => number) => l.reduce((t, x) => t + f(x), 0);
 
@@ -192,19 +210,25 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
   const achats = depenses.filter((d) => d.nature === "DENREES");
   const frais = depenses.filter((d) => d.nature === "FRAIS");
   const achatsHT = somme(achats, (d) => d.montantHT);
-  const fraisHT = somme(frais, (d) => d.montantHT);
+  // Provisions en cours : elles comptent tant que leur facture n'est pas arrivée
+  const provisions = mois.flatMap((m) => toutesProvisions.filter((p) => provisionActive(p, m)));
+  const provisionsHT = somme(provisions, (p) => p.montantHT);
+  const fraisHT = somme(frais, (d) => d.montantHT) + provisionsHT;
   const fraisParCategorie = new Map<string, number>();
+  for (const p of provisions) fraisParCategorie.set(p.categorie, (fraisParCategorie.get(p.categorie) ?? 0) + p.montantHT);
   for (const d of frais) fraisParCategorie.set(d.categorie, (fraisParCategorie.get(d.categorie) ?? 0) + d.montantHT);
 
   const stockDebut = inventaires.find((i) => i.mois === moisSuivant(mDebut, -1))?.valeurHT ?? null;
   const stockFin = inventaires.find((i) => i.mois === mFin)?.valeurHT ?? null;
   const stockComplet = stockDebut !== null && stockFin !== null;
-  const denrees = achatsHT + (stockDebut ?? 0) - (stockFin ?? 0);
+  // Sans les deux inventaires, la consommation est estimée sur les seuls achats
+  const denrees = achatsHT + (stockComplet ? stockDebut! - stockFin! : 0);
 
   const paies = mois.map((m) => ({ mois: m, ...paieDuMois(salaries, variables, m) }));
   const masseBrute = somme(paies, (p) => p.brut);
   const chargesPatronales = somme(paies, (p) => p.charges);
-  const personnel = masseBrute + chargesPatronales;
+  const interim = somme(paies, (p) => p.interim);
+  const personnel = masseBrute + chargesPatronales + interim;
   const etp = mois.length ? somme(paies, (p) => p.etp) / mois.length : 0;
 
   const lignesFact = factures.flatMap((fa) => fa.lignes.map((l) => ({ type: fa.type, ht: l.quantite * l.prixHT, tva: l.quantite * l.prixHT * l.tauxTva / 100 })));
@@ -240,15 +264,15 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
 
   return {
     mois, repas, jours, moyenneJour: jours ? repas / jours : null, parCategorie, parService,
-    achatsHT, stockDebut, stockFin, stockComplet, denrees, fraisHT, fraisParCategorie,
-    paies, masseBrute, chargesPatronales, personnel, etp, repasParEtp: etp ? repas / etp / mois.length : null,
+    achatsHT, stockDebut, stockFin, stockComplet, denrees, fraisHT, fraisParCategorie, provisionsHT,
+    paies, masseBrute, chargesPatronales, interim, personnel, etp, repasParEtp: etp ? repas / etp / mois.length : null,
     ventesHT, ventesRepasHT, facturesHT, madHT, repasVendus, tvaCollectee, tvaDeductible, tvaAReverser: tvaCollectee - tvaDeductible,
     coutTotal, coutRepas: parRepas(coutTotal), denreeRepas: coutVariable, personnelRepas: parRepas(personnel), fraisRepas: parRepas(fraisHT),
     resultat, margeRepas: parRepas(resultat), prixMoyen, seuil,
     ratioMasseSalariale: ventesHT ? (personnel / ventesHT) * 100 : null, ratioDenrees: ventesHT ? (denrees / ventesHT) * 100 : null,
     egalim,
     budget: { VENTES: budget("VENTES"), DENREES: budget("DENREES"), PERSONNEL: budget("PERSONNEL"), FRAIS: budget("FRAIS") },
-    saisies: { frequentation: freq.length > 0, achats: achats.length > 0, frais: frais.length > 0, ventes: ventes.length > 0, personnel: salaries.length > 0, inventaire: stockFin !== null },
+    saisies: { frequentation: freq.length > 0, achats: achats.length > 0, frais: frais.length > 0 || provisions.length > 0, ventes: ventes.length > 0, personnel: salaries.length > 0, inventaire: stockFin !== null },
   };
 }
 

@@ -30,8 +30,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const b = `/gestion/${site.id}`;
   const postes = [
     { nom: "Denrées consommées", v: a.denrees, budget: a.budget.DENREES, lien: `${b}/achats?mois=${mois}` },
-    { nom: "Personnel (brut + charges)", v: a.personnel, budget: a.budget.PERSONNEL, lien: `${b}/personnel?mois=${mois}` },
-    { nom: "Frais généraux", v: a.fraisHT, budget: a.budget.FRAIS, lien: `${b}/frais?mois=${mois}` },
+    { nom: "Personnel (intérim compris)", v: a.personnel, budget: a.budget.PERSONNEL, lien: `${b}/personnel?mois=${mois}` },
+    { nom: "Frais (provisions comprises)", v: a.fraisHT, budget: a.budget.FRAIS, lien: `${b}/compte?mois=${mois}` },
   ];
   return (
     <>

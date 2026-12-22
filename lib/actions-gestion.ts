@@ -9,6 +9,8 @@ import { db } from "./db";
 import { exigerRole, hacherMotDePasse, verifierMotDePasse, ouvrirSession, motDePasseValide, sitesAttribues } from "./auth";
 import { cookies } from "next/headers";
 import { exigerSiteGestion, SERVICES_GESTION, moisValide, joursDuMois, repasAFacturer, livraisonsAFacturer, commandesAFacturer, repasDeCommande, SERVICE_DU_REPAS, libelleMois, moisSuivant, envoiBloquant, bornesDecade, decadeTerminee, decadeDuJour, produitsAInventorier } from "./gestion";
+import { rubriquesFrais } from "./compte";
+import { groupeValide } from "./compte-calcul";
 import { versDate } from "./dates";
 import { geocoder } from "./geo";
 import { livraisonsParDefaut } from "./parametres";
@@ -237,9 +239,18 @@ export async function enregistrerTauxTva(f: FormData) {
 export async function ajouterCategorieGestion(f: FormData) {
   await exigerRole("ADMIN");
   const type = txt(f, "type"), libelle = txt(f, "libelle");
+  const groupe = type === "FRAIS" ? groupeValide(txt(f, "groupe")) : null;
   if (["CONVIVE", "ACHAT", "FRAIS", "VENTE"].includes(type) && libelle) {
-    await db.categorieGestion.upsert({ where: { type_libelle: { type, libelle } }, update: { actif: true }, create: { type, libelle, ordre: await db.categorieGestion.count({ where: { type } }) } });
+    await db.categorieGestion.upsert({ where: { type_libelle: { type, libelle } }, update: { actif: true, groupe }, create: { type, libelle, groupe, ordre: await db.categorieGestion.count({ where: { type } }) } });
   }
+  revalidatePath("/admin/gestion/parametres");
+  redirect("/admin/gestion/parametres?ok=1#categories");
+}
+
+/** Ligne du compte du mois où s'additionne une rubrique de frais. */
+export async function changerGroupeCategorie(f: FormData) {
+  await exigerRole("ADMIN");
+  await db.categorieGestion.updateMany({ where: { id: ent(f, "id") ?? 0, type: "FRAIS" }, data: { groupe: groupeValide(txt(f, "groupe")) } });
   revalidatePath("/admin/gestion/parametres");
   redirect("/admin/gestion/parametres?ok=1#categories");
 }
@@ -275,12 +286,11 @@ export async function enregistrerFrequentation(f: FormData) {
   redirect(`/gestion/${siteId}/effectifs?mois=${mois}&service=${encodeURIComponent(service)}&ok=1`);
 }
 
+/** Achat de denrées ; les autres factures passent par le compte du mois (lib/actions-compte.ts). */
 export async function ajouterDepense(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
   await exigerSiteGestion(siteId);
-  const nature = txt(f, "nature") === "FRAIS" ? "FRAIS" : "DENREES";
-  const page = nature === "FRAIS" ? "frais" : "achats";
-  const retour = `/gestion/${siteId}/${page}?mois=${txt(f, "date").slice(0, 7)}`;
+  const retour = `/gestion/${siteId}/achats?mois=${txt(f, "date").slice(0, 7)}`;
   const date = txt(f, "date");
   let ht = decf(f, "montantHT");
   const taux = decf(f, "tauxTva") ?? 0;
@@ -290,22 +300,28 @@ export async function ajouterDepense(f: FormData) {
   if (await envoiBloquant(siteId, date)) err(retour, `Les factures du ${decadeDuJour(Number(date.slice(8, 10)))}${decadeDuJour(Number(date.slice(8, 10))) === 1 ? "re" : "e"} décade ont déjà été envoyées au siège : cette période est close.`);
   await db.depense.create({
     data: {
-      siteId, nature, date: versDate(date), fournisseur: opt(f, "fournisseur"), categorie: txt(f, "categorie"), libelle: opt(f, "libelle"), numeroFacture: opt(f, "numeroFacture"),
-      montantHT: arrondi(ht!), tauxTva: taux, egalim: nature === "DENREES" ? (txt(f, "egalim") || "NON") : null,
+      siteId, nature: "DENREES", date: versDate(date), fournisseur: opt(f, "fournisseur"), categorie: txt(f, "categorie"), libelle: opt(f, "libelle"), numeroFacture: opt(f, "numeroFacture"),
+      montantHT: arrondi(ht!), tauxTva: taux, egalim: txt(f, "egalim") || "NON",
     },
   });
   revalidatePath(`/gestion/${siteId}`, "layout");
-  redirect(`/gestion/${siteId}/${page}?mois=${date.slice(0, 7)}&ok=1`);
+  redirect(`/gestion/${siteId}/achats?mois=${date.slice(0, 7)}&ok=1`);
 }
 
 export async function supprimerDepense(f: FormData) {
   const siteId = ent(f, "siteId") ?? 0;
   await exigerSiteGestion(siteId);
   const d = await db.depense.findFirst({ where: { id: ent(f, "id") ?? 0, siteId } });
-  if (d && await envoiBloquant(siteId, d.date.toISOString().slice(0, 10))) err(`/gestion/${siteId}/${d.nature === "FRAIS" ? "frais" : "achats"}?mois=${d.date.toISOString().slice(0, 7)}`, "Cette facture a déjà été envoyée au siège : elle ne peut plus être supprimée.");
-  if (d) await db.depense.delete({ where: { id: d.id } });
+  if (d && await envoiBloquant(siteId, d.date.toISOString().slice(0, 10))) err(`/gestion/${siteId}/${d.nature === "FRAIS" ? "compte" : "achats"}?mois=${d.date.toISOString().slice(0, 7)}`, "Cette facture a déjà été envoyée au siège : elle ne peut plus être supprimée.");
+  if (d) {
+    await db.depense.delete({ where: { id: d.id } });
+    // La pièce jointe part avec la dernière rubrique de la facture
+    if (d.pieceId) await db.pieceJointe.deleteMany({ where: { id: d.pieceId, depenses: { none: {} } } });
+  }
   revalidatePath(`/gestion/${siteId}`, "layout");
-  redirect(`/gestion/${siteId}/${d?.nature === "FRAIS" ? "frais" : "achats"}?mois=${d ? d.date.toISOString().slice(0, 7) : ""}`);
+  const mois = d ? d.mois ?? d.date.toISOString().slice(0, 7) : "";
+  if (d?.nature === "FRAIS") redirect(`/gestion/${siteId}/compte?mois=${mois}&poste=${(await rubriquesFrais()).groupeDe(d.categorie)}`);
+  redirect(`/gestion/${siteId}/achats?mois=${mois}`);
 }
 
 export async function ajouterVente(f: FormData) {
@@ -370,11 +386,13 @@ export async function ajouterVariablePaie(f: FormData) {
   await exigerSiteGestion(siteId);
   const mois = moisValide(txt(f, "mois"));
   const montant = decf(f, "montantBrut");
-  const salarieId = ent(f, "salarieId");
+  // « INTERIM » : facture d'agence, reprise telle quelle dans la masse salariale
+  const interim = txt(f, "salarieId") === "INTERIM";
+  const salarieId = interim ? null : ent(f, "salarieId");
   const retour = `/gestion/${siteId}/personnel?mois=${mois}`;
-  if (montant === null || !txt(f, "libelle")) err(retour, "Libellé et montant brut obligatoires.");
+  if (montant === null || !txt(f, "libelle")) err(retour, "Libellé et montant obligatoires.");
   if (salarieId && !(await db.salarie.findFirst({ where: { id: salarieId, siteId } }))) err(retour, "Salarié introuvable.");
-  await db.variablePaie.create({ data: { siteId, salarieId, mois, libelle: txt(f, "libelle"), montantBrut: montant! } });
+  await db.variablePaie.create({ data: { siteId, salarieId, mois, libelle: txt(f, "libelle"), montantBrut: montant!, interim } });
   revalidatePath(`/gestion/${siteId}`, "layout");
   redirect(`${retour}&ok=1#variables`);
 }

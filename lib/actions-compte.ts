@@ -1,0 +1,179 @@
+"use server";
+
+// Compte du mois : factures hors denrées (pièce jointe, plusieurs rubriques), provisions et chiffres N-1.
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { db } from "./db";
+import { versDate } from "./dates";
+import { envoiBloquant, exigerSiteGestion, libelleMois, moisSuivant, moisValide, decadeDuJour } from "./gestion";
+import { exigerCompte, rubriquesFrais } from "./compte";
+import { lireReference, provisionActive, provisionCouvre, POSTES_REFERENCE, typePiece } from "./compte-calcul";
+import { lireTableau } from "./import-mercuriale";
+
+const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const opt = (f: FormData, k: string) => txt(f, k) || null;
+const ent = (f: FormData, k: string) => { const n = parseInt(txt(f, k), 10); return Number.isFinite(n) ? n : null; };
+const nombre = (v: string) => { const s = v.replace(/[\s\u00a0\u202f€]/g, "").replace(",", "."); if (!s) return null; const n = Number(s); return Number.isFinite(n) ? n : null; };
+const arrondi = (n: number) => Math.round(n * 100) / 100;
+const dateOk = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+const moisOk = (v: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
+const err = (chemin: string, m: string): never => redirect(`${chemin}${chemin.includes("?") ? "&" : "?"}erreur=${encodeURIComponent(m)}`);
+
+const TAILLE_MAX = 4 * 1024 * 1024;
+
+export type ResultatFacture = { erreur?: string };
+
+/** Une facture : une dépense par rubrique, la même pièce jointe, et les provisions qu'elle remplace. */
+export async function enregistrerFactureFrais(_: ResultatFacture, f: FormData): Promise<ResultatFacture> {
+  const siteId = ent(f, "siteId") ?? 0;
+  await exigerSiteGestion(siteId, "frais");
+  const date = txt(f, "date"), echeance = txt(f, "echeance");
+  if (!dateOk(date)) return { erreur: "Indiquez la date de la facture." };
+  if (echeance && !dateOk(echeance)) return { erreur: "La date d'échéance n'est pas valable." };
+  const mois = moisOk(txt(f, "mois")) ? txt(f, "mois") : date.slice(0, 7);
+  if (await envoiBloquant(siteId, date)) {
+    const d = decadeDuJour(Number(date.slice(8, 10)));
+    return { erreur: `Les factures de la ${d}${d === 1 ? "re" : "e"} décade de ${libelleMois(date.slice(0, 7)).toLowerCase()} ont déjà été envoyées au siège : cette période est close.` };
+  }
+
+  const { rubriques, groupeDe } = await rubriquesFrais();
+  const [cats, hts, taux] = [f.getAll("categorie"), f.getAll("montantHT"), f.getAll("tauxTva")].map((l) => l.map((x) => String(x).trim()));
+  const lignes = cats.map((categorie, i) => ({ categorie, montantHT: nombre(hts[i] ?? ""), tauxTva: nombre(taux[i] ?? "") ?? 0 })).filter((l) => l.montantHT !== 0 && (l.montantHT !== null || hts.length === 1));
+  if (!lignes.length || lignes.some((l) => l.montantHT === null)) return { erreur: "Indiquez le montant HT de chaque rubrique." };
+  if (lignes.some((l) => !rubriques.some((r) => r.libelle === l.categorie))) return { erreur: "Choisissez une rubrique pour chaque montant." };
+
+  const fichier = f.get("piece");
+  let piece: { nom: string; type: string; contenu: Uint8Array<ArrayBuffer> } | null = null;
+  if (fichier instanceof File && fichier.size > 0) {
+    if (fichier.size > TAILLE_MAX) return { erreur: "Le fichier dépasse 4 Mo." };
+    const contenu = new Uint8Array(await fichier.arrayBuffer());
+    const type = typePiece(contenu);
+    if (!type) return { erreur: "Le fichier doit être un PDF ou une photo (JPEG, PNG)." };
+    piece = { nom: fichier.name.slice(0, 200), type, contenu };
+  }
+
+  const ids = f.getAll("provision").map(Number).filter(Number.isInteger);
+  const provisions = await db.provision.findMany({ where: { id: { in: ids }, siteId }, include: { soldes: { select: { mois: true } } } });
+  if (provisions.length !== new Set(ids).size || provisions.some((p) => !provisionActive(p, mois))) return { erreur: `Une provision choisie ne compte plus en ${libelleMois(mois).toLowerCase()}. Rechargez la page.` };
+
+  await db.$transaction(async (tx) => {
+    const pieceId = piece ? (await tx.pieceJointe.create({ data: { siteId, ...piece }, select: { id: true } })).id : null;
+    const creees: { id: number; categorie: string }[] = [];
+    for (const l of lignes) creees.push(await tx.depense.create({
+      data: {
+        siteId, nature: "FRAIS", date: versDate(date), fournisseur: opt(f, "fournisseur"), numeroFacture: opt(f, "numeroFacture"), libelle: opt(f, "libelle"),
+        echeance: echeance ? versDate(echeance) : null, mois: mois === date.slice(0, 7) ? null : mois, pieceId,
+        categorie: l.categorie, montantHT: arrondi(l.montantHT!), tauxTva: l.tauxTva,
+      },
+      select: { id: true, categorie: true },
+    }));
+    for (const p of provisions) await tx.soldeProvision.create({ data: { provisionId: p.id, mois, depenseId: (creees.find((d) => d.categorie === p.categorie) ?? creees[0]).id } });
+  });
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(`/gestion/${siteId}/compte?mois=${mois}&poste=${groupeDe(lignes[0].categorie)}&ok=facture`);
+}
+
+/** Création, ou modification à partir du mois affiché (les mois d'avant gardent leur montant). */
+export async function enregistrerProvision(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  await exigerSiteGestion(siteId, "frais");
+  const mois = moisValide(txt(f, "mois")), id = ent(f, "id");
+  const retour = `/gestion/${siteId}/compte/provision?mois=${mois}${id ? `&id=${id}` : ""}`;
+  const { rubriques, groupeDe } = await rubriquesFrais();
+  const montant = nombre(txt(f, "montantHT")), categorie = txt(f, "categorie");
+  const ancienne = id ? await db.provision.findFirst({ where: { id, siteId } }) : null;
+  if (id && (!ancienne || !provisionCouvre({ ...ancienne, soldes: [] }, mois))) err(`/gestion/${siteId}/compte?mois=${mois}`, "Provision introuvable pour ce mois.");
+  if (!montant || montant < 0) err(retour, "Indiquez un montant HT supérieur à zéro.");
+  if (!rubriques.some((r) => r.libelle === categorie) && categorie !== ancienne?.categorie) err(retour, "Choisissez une rubrique.");
+  const repetee = txt(f, "repetition") === "MOIS", finSaisie = txt(f, "moisFin");
+  if (repetee && finSaisie && (!moisOk(finSaisie) || finSaisie < mois)) err(retour, "Le dernier mois doit être égal ou postérieur au mois affiché.");
+  const data = { categorie, fournisseur: opt(f, "fournisseur"), libelle: opt(f, "libelle"), montantHT: arrondi(montant!), moisFin: repetee ? finSaisie || null : mois };
+  await db.$transaction(async (tx) => {
+    if (!ancienne) await tx.provision.create({ data: { siteId, moisDebut: mois, ...data } });
+    else if (ancienne.moisDebut === mois) await tx.provision.update({ where: { id: ancienne.id }, data });
+    else {
+      await tx.provision.update({ where: { id: ancienne.id }, data: { moisFin: moisSuivant(mois, -1) } });
+      const suite = await tx.provision.create({ data: { siteId, moisDebut: mois, ...data } });
+      await tx.soldeProvision.updateMany({ where: { provisionId: ancienne.id, mois: { gte: mois } }, data: { provisionId: suite.id } });
+    }
+  });
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(`/gestion/${siteId}/compte?mois=${mois}&poste=${groupeDe(categorie)}&ok=provision`);
+}
+
+async function provisionDuMois(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0;
+  await exigerSiteGestion(siteId, "frais");
+  const mois = moisValide(txt(f, "mois"));
+  const p = await db.provision.findFirst({ where: { id: ent(f, "id") ?? 0, siteId }, include: { soldes: { select: { mois: true } } } });
+  const page = `/gestion/${siteId}/compte?mois=${mois}`;
+  if (!p || !provisionCouvre(p, mois)) err(page, "Provision introuvable pour ce mois.");
+  const { groupeDe } = await rubriquesFrais();
+  return { siteId, mois, p: p!, retour: `${page}&poste=${groupeDe(p!.categorie)}` };
+}
+
+/** Solder sans facture : la charge n'aura pas lieu ce mois-ci. */
+export async function solderProvision(f: FormData) {
+  const { siteId, mois, p, retour } = await provisionDuMois(f);
+  await db.soldeProvision.upsert({ where: { provisionId_mois: { provisionId: p.id, mois } }, update: {}, create: { provisionId: p.id, mois } });
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(retour);
+}
+
+export async function reprendreProvision(f: FormData) {
+  const { siteId, mois, p, retour } = await provisionDuMois(f);
+  await db.soldeProvision.deleteMany({ where: { provisionId: p.id, mois } });
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(retour);
+}
+
+/** Retire la provision à partir du mois affiché ; les mois d'avant ne changent pas. */
+export async function arreterProvision(f: FormData) {
+  const { siteId, mois, p, retour } = await provisionDuMois(f);
+  if (p.moisDebut >= mois) await db.provision.delete({ where: { id: p.id } });
+  else await db.$transaction([
+    db.soldeProvision.deleteMany({ where: { provisionId: p.id, mois: { gte: mois } } }),
+    db.provision.update({ where: { id: p.id }, data: { moisFin: moisSuivant(mois, -1) } }),
+  ]);
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(retour);
+}
+
+// ---------- Chiffres N-1 ----------
+const anneeDe = (f: FormData) => { const a = ent(f, "annee"); return a && a >= 2000 && a <= 2100 ? a : null; };
+const moisDe = (annee: number, m: number) => `${annee}-${String(m).padStart(2, "0")}`;
+const ecrire = (siteId: number, mois: string, poste: string, montant: number) =>
+  db.compteReference.upsert({ where: { siteId_mois_poste: { siteId, mois, poste } }, update: { montant }, create: { siteId, mois, poste, montant } });
+
+export async function enregistrerReference(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0, annee = anneeDe(f);
+  await exigerCompte(siteId);
+  const page = `/gestion/${siteId}/compte/n-1`;
+  if (!annee) err(page, "Année non valable.");
+  const ops = [];
+  for (const { code } of POSTES_REFERENCE) for (let m = 1; m <= 12; m++) {
+    const v = txt(f, `${code}_${m}`), n = nombre(v), mois = moisDe(annee!, m);
+    if (v && n === null) err(`${page}?annee=${annee}`, `« ${v} » n'est pas un nombre. Rien n'a été enregistré.`);
+    ops.push(n === null ? db.compteReference.deleteMany({ where: { siteId, mois, poste: code } }) : ecrire(siteId, mois, code, arrondi(Math.abs(n))));
+  }
+  await db.$transaction(ops);
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(`${page}?annee=${annee}&ok=1`);
+}
+
+export async function importerReference(f: FormData) {
+  const siteId = ent(f, "siteId") ?? 0, annee = anneeDe(f);
+  await exigerCompte(siteId);
+  const page = `/gestion/${siteId}/compte/n-1?annee=${annee ?? ""}`;
+  const fichier = f.get("fichier");
+  if (!annee || !(fichier instanceof File) || !fichier.size) err(page, "Choisissez un fichier Excel (.xlsx) ou CSV.");
+  let tableau: string[][] = [];
+  try { tableau = await lireTableau((fichier as File).name, await (fichier as File).arrayBuffer()); }
+  catch { err(page, "Le fichier n'a pas pu être lu. Enregistrez-le au format .xlsx ou CSV."); }
+  const { valeurs, erreurs } = lireReference(tableau);
+  if (erreurs.length) err(page, `Rien n'a été importé. ${erreurs.slice(0, 3).join(" ")}`);
+  if (!valeurs.length) err(page, "Aucun montant trouvé. Partez du modèle à télécharger.");
+  await db.$transaction(valeurs.map((v) => ecrire(siteId, moisDe(annee!, v.mois), v.poste, arrondi(v.montant))));
+  revalidatePath(`/gestion/${siteId}`, "layout");
+  redirect(`${page}&ok=${valeurs.length}`);
+}

@@ -1,0 +1,129 @@
+import Link from "next/link";
+import { alertes, analyseSite, bornesDecade, COULEUR_ENVOI, DECADES, decadeTerminee, euros, libelleMois, LIBELLE_ENVOI, moisSuivant, moisValide, pct } from "@/lib/gestion";
+import { compteDuMois, exigerCompte, rubriquesFrais } from "@/lib/compte";
+import { GROUPES_FRAIS, POSTES_COMPTE, provisionActive, type PosteCompte } from "@/lib/compte-calcul";
+import { db } from "@/lib/db";
+import BoutonImprimer from "@/components/BoutonImprimer";
+import Kpi from "@/components/gestion/Kpi";
+import PanneauCompte from "@/components/gestion/PanneauCompte";
+import DetailFrais from "@/components/gestion/DetailFrais";
+
+export const dynamic = "force-dynamic";
+const OK: Record<string, string> = { facture: "Facture enregistrée.", provision: "Provision enregistrée." };
+// Pages de saisie des lignes qui ne se saisissent pas dans le compte
+const SAISIES: Record<string, { module: string; page: string; titre: string }[]> = {
+  VENTES: [{ module: "ventes", page: "ventes", titre: "Ventes" }, { module: "factures", page: "factures", titre: "Factures et MAD" }],
+  DENREES: [{ module: "achats", page: "achats", titre: "Achats (factures)" }, { module: "achats", page: "stocks", titre: "Stocks et inventaire" }],
+  PERSONNEL: [{ module: "personnel", page: "personnel", titre: "Personnel et paie" }],
+};
+
+export default async function Page({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ mois?: string; poste?: string; ok?: string; erreur?: string }> }) {
+  const { site, ouvert } = await exigerCompte(Number((await params).site) || 0);
+  const sp = await searchParams;
+  const mois = moisValide(sp.mois);
+  const poste = POSTES_COMPTE.find((p) => p.code === sp.poste)?.code ?? null;
+  const c = await compteDuMois(site, mois);
+  const b = `/gestion/${site.id}`, q = `mois=${mois}`;
+  const groupe = GROUPES_FRAIS.find((g) => g.code === poste);
+  const titre = POSTES_COMPTE.find((p) => p.code === poste)?.libelle ?? "Compte du mois";
+  return (
+    <div className="cm">
+      <div className="entete-page">
+        <div><h2>{titre}</h2><p className="sous">{site.nom} · {libelleMois(mois)}</p></div>
+        <div className="ligne no-print" style={{ margin: 0 }}>
+          {!poste && <BoutonImprimer libelle="Imprimer / PDF" />}
+          {ouvert("frais") && (groupe || !poste) && <>
+            <Link className="bouton second" href={`${b}/compte/provision?${q}&poste=${poste ?? "GENERAUX"}`}>Ajouter une provision</Link>
+            <Link className="bouton" href={`${b}/compte/facture?${q}&poste=${poste ?? "GENERAUX"}`}>Ajouter une facture</Link>
+          </>}
+        </div>
+      </div>
+      {sp.ok && OK[sp.ok] && <div className="ok">{OK[sp.ok]}</div>}
+      {sp.erreur && <div className="erreur">{sp.erreur}</div>}
+      <div className="cm-colonnes">
+        <PanneauCompte c={c} mois={mois} poste={poste} base={`${b}/compte`} />
+        <section className="cm-detail">
+          {!poste ? <VueEnsemble />
+            : groupe ? <DetailFrais siteId={site.id} mois={mois} groupe={groupe.code} modifiable={ouvert("frais")} />
+            : <DetailSimple poste={poste} />}
+        </section>
+      </div>
+    </div>
+  );
+
+  function DetailSimple({ poste }: { poste: PosteCompte }) {
+    const p = c.postes.find((x) => x.code === poste)!;
+    const lignes = p.lignes.filter((l) => l.fdm || l.n1 || l.compte);
+    const liens = SAISIES[poste].filter((s) => ouvert(s.module));
+    return (
+      <>
+        <div className="tableau"><table className="table-gestion">
+          <thead><tr><th>Détail</th><th className="n">N-1</th><th className="n">FDM</th><th className="n">Compte</th></tr></thead>
+          <tbody>{lignes.map((l) => <tr key={l.libelle}><td>{l.libelle}</td><td className="n">{l.n1 === null ? "—" : euros(l.n1, 2)}</td><td className="n">{euros(l.fdm ?? 0, 2)}</td><td className="n">{l.compte === null ? "—" : euros(l.compte, 2)}</td></tr>)}
+            {!lignes.length && <tr><td colSpan={4} className="muted">Aucune saisie ce mois-ci.</td></tr>}</tbody>
+        </table></div>
+        {poste === "PERSONNEL" && <p className="muted">La colonne Compte reste vide tant que la paie réelle n&apos;est pas importée.</p>}
+        {liens.length > 0 && <div className="ligne">{liens.map((s) => <Link key={s.page} className="bouton second" href={`${b}/${s.page}?${q}`}>{s.titre}</Link>)}</div>}
+      </>
+    );
+  }
+
+  async function VueEnsemble() {
+    const [a, provisions, envois, { groupeDe }] = await Promise.all([
+      analyseSite(site.id, mois, mois),
+      db.provision.findMany({ where: { siteId: site.id, moisDebut: { lte: mois } }, include: { soldes: { select: { mois: true } } } }),
+      db.envoiDecade.findMany({ where: { siteId: site.id, mois } }), rubriquesFrais(),
+    ]);
+    const ventes = c.postes[0].fdm, repas = c.repas.fdm, repas1 = c.repas.n1;
+    const coutRepas = repas ? -c.depenses.fdm / repas : null, coutRepas1 = repas1 && c.depenses.n1 !== null ? -c.depenses.n1 / repas1 : null;
+    const ecarts = c.postes.slice(1).filter((p) => p.fdm || p.n1).map((p) => ({ code: p.code, libelle: p.libelle, fdm: repas ? -p.fdm / repas : 0, n1: repas1 && p.n1 !== null ? -p.n1 / repas1 : null }));
+    const max = Math.max(0.01, ...ecarts.flatMap((e) => [e.fdm, e.n1 ?? 0]));
+    const attendues = provisions.filter((p) => p.moisFin === p.moisDebut && provisionActive(p, mois));
+    const rappels = alertes(a, site).filter((x) => !x.startsWith("Résultat négatif") && !x.startsWith("EGalim"));
+    return (
+      <>
+        <div className="gs-kpis cm-kpis">
+          <Kpi titre="Résultat estimé" valeur={euros(c.resultat.fdm)} detail={c.resultat.n1 === null ? undefined : `N-1 : ${euros(c.resultat.n1)}`} ton={repas ? (c.resultat.fdm < 0 ? "alerte" : "bon") : undefined} />
+          <Kpi titre="Coût par repas" valeur={coutRepas === null ? "—" : euros(coutRepas, 2)} detail={coutRepas1 === null ? undefined : `N-1 : ${euros(coutRepas1, 2)}`} ton={coutRepas === null || coutRepas1 === null ? undefined : coutRepas > coutRepas1 ? "alerte" : "bon"} />
+          <Kpi titre="Masse salariale" valeur={pct(ventes ? (a.personnel / ventes) * 100 : null)} detail="des ventes, intérim compris" />
+          <Kpi titre="Encore en provision" valeur={euros(a.provisionsHT)} detail="factures pas encore reçues" />
+        </div>
+        {repas > 0 && ecarts.length > 0 && (
+          <div className="carte">
+            <h3>Coût par repas{repas1 ? `, comparé à ${libelleMois(moisSuivant(mois, -12)).toLowerCase()}` : ""}</h3>
+            <table className="table-gestion cm-ecarts">
+              <thead><tr><th>Poste</th><th>{repas1 ? "Ce mois-ci, avec le repère N-1" : "Ce mois-ci"}</th><th className="n">N-1</th><th className="n">FDM</th><th className="n">Écart</th></tr></thead>
+              <tbody>{ecarts.map((e) => {
+                const d = e.n1 === null ? null : Math.round((e.fdm - e.n1) * 100) / 100;
+                return (
+                  <tr key={e.code}><td><Link href={`${b}/compte?${q}&poste=${e.code}`}>{e.libelle}</Link></td>
+                    <td className="cm-barre"><div><i className={`cm-fond-${e.code}`} style={{ width: `${Math.max(0, e.fdm / max) * 100}%` }} />{e.n1 !== null && <u style={{ left: `${Math.max(0, e.n1 / max) * 100}%` }} />}</div></td>
+                    <td className="n">{e.n1 === null ? "—" : euros(e.n1, 2)}</td><td className="n"><strong>{euros(e.fdm, 2)}</strong></td>
+                    <td className={`n${d ? (d > 0 ? " depasse" : " cm-mieux") : ""}`}>{d === null ? "—" : d === 0 ? "=" : `${d > 0 ? "+" : ""}${euros(d, 2)}`}</td></tr>
+                );
+              })}</tbody>
+            </table>
+          </div>
+        )}
+        <div className="cm-deux">
+          <div className="carte">
+            <h3>À compléter</h3>
+            <ul className="cm-liste">
+              {rappels.map((x) => <li key={x}>{x}</li>)}
+              {attendues.map((p) => <li key={p.id}><Link href={`${b}/compte?${q}&poste=${groupeDe(p.categorie)}`}>Facture attendue : {p.fournisseur ?? p.categorie}</Link><small>provision de {euros(p.montantHT, 2)}</small></li>)}
+              {!rappels.length && !attendues.length && <li>Rien à signaler.</li>}
+            </ul>
+          </div>
+          <div className="carte">
+            <h3>Factures envoyées au siège</h3>
+            <ul className="cm-liste">{DECADES.map((d) => {
+              const e = envois.find((x) => x.decade === d), lib = bornesDecade(mois, d).libelle;
+              return <li key={d}><span>Décade {lib}</span>{e ? <span className={`badge ${COULEUR_ENVOI[e.statut]}`}>{LIBELLE_ENVOI[e.statut]}</span> : <small>{decadeTerminee(mois, d) ? "à envoyer" : "en cours ou à venir"}</small>}</li>;
+            })}</ul>
+            <p className="muted" style={{ marginBottom: 0 }}>Une facture entre dans la colonne Compte quand le siège l&apos;a contrôlée.{ouvert("achats") && <> <Link href={`${b}/achats?${q}`}>Envoyer une décade</Link></>}</p>
+          </div>
+        </div>
+      </>
+    );
+  }
+}

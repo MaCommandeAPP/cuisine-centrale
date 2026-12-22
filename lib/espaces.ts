@@ -245,18 +245,21 @@ export async function espaceGestion(u: UtilisateurConnecte, site: SiteGestion): 
     ["effectifs", p(`${b}/effectifs`, "convives", "Effectifs")],
     ["achats", p(`${b}/achats`, "panier", "Achats (factures)")],
     ["achats", p(`${b}/stocks`, "produits", "Stocks et inventaire")],
-    ["frais", p(`${b}/frais`, "euro", "Frais généraux")],
     ["personnel", p(`${b}/personnel`, "utilisateurs", "Personnel et paie")],
     ["ventes", p(`${b}/ventes`, "commandes", "Ventes")],
     ["factures", p(`${b}/factures`, "recettes", "Factures et MAD")],
   ];
-  const NOMS: Record<string, string> = { effectifs: "effectifs", achats: "achats", frais: "frais", personnel: "paie", ventes: "ventes", factures: "factures" };
+  const NOMS: Record<string, string> = { effectifs: "effectifs", achats: "achats", personnel: "paie", ventes: "ventes", factures: "factures" };
   const ouvertes = Object.keys(NOMS).filter(m);
   const reglages = p(`${b}/reglages`, "parametres", "Réglages du site");
   return {
     contexte: `${site.code} · ${site.nom}`, accueil: b, nom: site.code, sousTitre: site.nom, sigle: sigleDe(site.nom), logo,
     estProfil: u.role === "GESTION", compte: equipe ? "/compte" : undefined,
     apps: [
+      ...(m("frais") || m("pilotage") ? [{
+        cle: "compte-mois", titre: "Compte du mois", icone: "analyse", principale: true, detail: m("frais") ? "Résultat, factures hors denrées, provisions" : "Résultat du mois, comparé à N-1",
+        pages: [p(`${b}/compte`, "analyse", "Compte du mois"), p(`${b}/compte/n-1`, "historique", "Chiffres N-1")],
+      }] : []),
       m("pilotage")
         ? { cle: "pilotage", titre: "Pilotage", icone: "budget", detail: "Budget, rapport EGalim, réglages", pages: [p(`${b}/budget`, "budget", "Budget"), p(`${b}/rapport`, "recettes", "Rapport et EGalim"), reglages] }
         : { cle: "pilotage", titre: "Réglages du site", icone: "parametres", detail: "Modules et paramètres du site", pages: [reglages] },

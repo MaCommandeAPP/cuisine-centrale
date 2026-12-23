@@ -1,4 +1,5 @@
 import Link from "next/link";
+import CarteRepliable from "@/components/CarteRepliable";
 import type { axesDuSite } from "@/lib/axes";
 import type { Axe, CleAxe } from "@/lib/axes-calcul";
 import { aujourdhuiISO } from "@/lib/dates";
@@ -52,8 +53,7 @@ export default function AxesAmelioration({ siteId, analyse, modules, clients }: 
   };
   const reste = analyse?.axes.slice(VISIBLES) ?? [];
   return (
-    <section className="carte axes">
-      <div className="ligne-entre"><h3>Axes d&apos;amélioration du résultat</h3><span className="muted">au {aujourdhuiISO().split("-").reverse().join("/")}</span></div>
+    <CarteRepliable cle="axes" className="axes" titre={<><h3>Axes d&apos;amélioration du résultat</h3><span className="muted">au {aujourdhuiISO().split("-").reverse().join("/")}</span></>}>
       {!analyse ? <p className="muted">L&apos;analyse commence dès qu&apos;un mois fini a des repas saisis.</p> : <>
         <p className="muted">Dernier mois fini : {analyse.nomMois}, résultat estimé de <strong>{euros(analyse.resultat)}</strong> pour {euros(analyse.ca)} de chiffre d&apos;affaires.</p>
         {analyse.axes.length ? <ol>{analyse.axes.slice(0, VISIBLES).map(ligne)}</ol>
@@ -61,6 +61,6 @@ export default function AxesAmelioration({ siteId, analyse, modules, clients }: 
         {reste.length > 0 && <details className="axes-suite"><summary>Voir {reste.length > 1 ? `les ${reste.length} autres axes` : "un autre axe"}</summary><ol start={VISIBLES + 1}>{reste.map(ligne)}</ol></details>}
         <p className="muted">Calculé par l&apos;application sur vos saisies, à titre indicatif. Les gains sont des ordres de grandeur et ne s&apos;additionnent pas : plusieurs axes peuvent viser la même dépense.</p>
       </>}
-    </section>
+    </CarteRepliable>
   );
 }

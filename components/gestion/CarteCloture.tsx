@@ -18,7 +18,7 @@ export default async function CarteCloture({ site, mois, achats, aFacturer }: { 
   const etapes = [
     { titre: "Site", fait: !saisie, detail: !saisie ? `terminé le ${quand.format(c.soumisLe)}` : limite ? `avant le ${versISO(limite.date).split("-").reverse().join("/")}` : "saisies en cours" },
     ...(site.directeurId || c?.valideLe ? [{ titre: "Directeur", fait: !!c?.valideLe, detail: c?.valideLe ? `validé le ${quand.format(c.valideLe)}` : c?.statut === "CLOTURE" ? "sans validation" : "à valider" }] : []),
-    { titre: "Siège", fait: c?.statut === "CLOTURE", detail: c?.clotureLe ? `clôturé le ${quand.format(c.clotureLe)}` : "à clôturer" },
+    { titre: "Siège", fait: c?.statut === "CLOTURE", detail: c?.clotureLe ? `clôturé le ${quand.format(c.clotureLe)}` : limite?.compte ? `avant le ${versISO(limite.compte).split("-").reverse().join("/")}` : "à clôturer" },
   ];
   return (
     <div className="carte">

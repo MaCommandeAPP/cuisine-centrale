@@ -35,10 +35,11 @@ export default async function ListeClotures({ u, permis = null, base, sp }: { u:
       {sp.ok && <div className="ok">Enregistré.</div>}
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
       <div className="carte ligne">
-        {directeur ? <span>{limite ? <>Date limite des saisies : <strong>{jour(limite.date)}</strong></> : "Aucune date limite fixée pour ce mois."}</span> : (
-          <form action={fixerDateCloture} className="ligne" style={{ margin: 0 }} key={`${mois}-${limite?.date}`}>
+        {directeur ? <span>{limite ? <>Date limite des saisies : <strong>{jour(limite.date)}</strong>{limite.compte && <> · Clôture globale du compte : <strong>{jour(limite.compte)}</strong></>}</> : "Aucune date limite fixée pour ce mois."}</span> : (
+          <form action={fixerDateCloture} className="ligne" style={{ margin: 0 }} key={`${mois}-${limite?.date}-${limite?.compte}`}>
             <input type="hidden" name="mois" value={mois} />
             <label className="champ">Date limite des saisies de {libelleMois(mois).toLowerCase()}<input type="date" name="date" min={`${moisSuivant(mois)}-01`} defaultValue={limite ? versISO(limite.date) : ""} /></label>
+            <label className="champ">Clôture globale du compte<input type="date" name="compte" min={`${moisSuivant(mois)}-01`} defaultValue={limite?.compte ? versISO(limite.compte) : ""} /></label>
             <button className="second">Enregistrer</button>
           </form>
         )}

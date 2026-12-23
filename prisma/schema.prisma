@@ -874,10 +874,11 @@ model ClotureMois {
   @@unique([siteId, mois])
 }
 
-// Date limite des saisies d'un mois, fixée par l'administrateur pour tous les sites
+// Dates de clôture d'un mois, fixées par l'administrateur pour tous les sites
 model DateCloture {
-  mois String   @id // AAAA-MM
-  date DateTime @db.Date
+  mois   String    @id // AAAA-MM
+  date   DateTime  @db.Date // fin des saisies des sites
+  compte DateTime? @db.Date // clôture globale du compte par le siège
 }
 
 model Frequentation {

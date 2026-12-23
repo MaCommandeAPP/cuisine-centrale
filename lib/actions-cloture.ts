@@ -103,15 +103,19 @@ export async function controlerCompte(f: FormData) {
   redirect(`${page}&ok=1`);
 }
 
-/** Date limite des saisies d'un mois, la même pour tous les sites ; vide : aucune. */
+/** Fin des saisies d'un mois et clôture globale du compte, les mêmes pour tous les sites ; vides : aucune. */
 export async function fixerDateCloture(f: FormData) {
   await exigerSiege("siege_cloture");
-  const mois = moisValide(txt(f, "mois")), v = txt(f, "date"), page = `/admin/gestion/cloture?mois=${mois}`;
+  const mois = moisValide(txt(f, "mois")), v = txt(f, "date"), fin = txt(f, "compte"), page = `/admin/gestion/cloture?mois=${mois}`;
+  const lire = (x: string) => (/^\d{4}-\d{2}-\d{2}$/.test(x) && !Number.isNaN(Date.parse(x)) ? versDate(x) : null);
+  const erreur = (m: string): never => redirect(`${page}&erreur=${encodeURIComponent(m)}`);
+  if (!v && fin) erreur("Fixez aussi la date limite des saisies : les sites terminent avant la clôture du compte.");
   if (!v) await db.dateCloture.deleteMany({ where: { mois } });
   else {
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? versDate(v) : null;
-    if (!date || versISO(date) < versISO(debutMois(moisSuivant(mois)))) redirect(`${page}&erreur=${encodeURIComponent(`La date limite doit être après la fin de ${libelleMois(mois).toLowerCase()}.`)}`);
-    await db.dateCloture.upsert({ where: { mois }, update: { date }, create: { mois, date } });
+    const date = lire(v), compte = fin ? lire(fin) : null;
+    if (!date || versISO(date) < versISO(debutMois(moisSuivant(mois)))) return erreur(`La date limite doit être après la fin de ${libelleMois(mois).toLowerCase()}.`);
+    if (fin && (!compte || compte < date)) erreur("La clôture du compte ne peut pas être avant la date limite des saisies.");
+    await db.dateCloture.upsert({ where: { mois }, update: { date, compte }, create: { mois, date, compte } });
   }
   revalidatePath("/gestion", "layout");
   redirect(`${page}&ok=1`);

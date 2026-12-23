@@ -1464,4 +1464,4 @@ body[data-lecture] main form:is([method="post" i], [action^="javascript:"]) :is(
 .cm-dates .vert { color: var(--vert); } .cm-dates .vert a { background: var(--vert-clair); border-color: #b5e0c7; }
 .cm-dates .jaune { color: #6b5200; } .cm-dates .jaune a { background: #fff3bf; border-color: #ecd36a; }
 .cm-dates .rouge { color: var(--rouge); } .cm-dates .rouge a { background: var(--rouge-clair); border-color: #f3c1bc; }
-.cm-dates .sans-date { color: var(--texte-2); font-size: 12.5px; }
+.cm-dates .sans-date { color: var(--texte-2); } .cm-dates .sans-date a { border-color: var(--bord); }

@@ -322,6 +322,9 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
     partViandesPoissons: vp ? (montant(["BIO", "SIQO", "DURABLE"], FAMILLE_VIANDES_POISSONS) / vp) * 100 : null,
   };
 
+  const achatsParFamille = new Map<string, number>();
+  for (const d of achats) achatsParFamille.set(d.categorie, (achatsParFamille.get(d.categorie) ?? 0) + d.montantHT);
+
   const budget = (poste: string) => {
     const b = budgets.filter((x) => x.poste === poste);
     return b.length ? somme(mois, (m) => (b.find((x) => x.annee === Number(m.slice(0, 4)))?.montant ?? 0) / 12) : null;
@@ -329,7 +332,7 @@ export async function analyseSite(siteId: number, mDebut: string, mFin: string) 
 
   return {
     mois, repas, jours, moyenneJour: jours ? repas / jours : null, parCategorie, parService,
-    achatsHT, stockDebut, stockFin, stockComplet, denrees, cessionsDenrees, cessions, fraisHT, fraisParCategorie, provisionsHT,
+    achatsHT, achatsParFamille, stockDebut, stockFin, stockComplet, denrees, cessionsDenrees, cessions, fraisHT, fraisParCategorie, provisionsHT,
     paies, masseBrute, chargesPatronales, interim, autresPersonnel, personnel, etp, etpInterim, missions, ecartsInterim: missions.filter((x) => x.depenseId !== null && ecartATraiter(x)), repasParEtp: etp ? repas / etp / mois.length : null,
     ventesHT, ventesRepasHT, facturesHT, madHT, repasVendus, tvaCollectee, tvaDeductible, tvaAReverser: tvaCollectee - tvaDeductible,
     coutTotal, coutRepas: parRepas(coutTotal), denreeRepas: coutVariable, personnelRepas: parRepas(personnel), fraisRepas: parRepas(fraisHT),
@@ -353,9 +356,9 @@ export async function paieAFiger(siteId: number, mois: string) {
 }
 
 // Série mensuelle (12 mois glissants jusqu'à mFin) pour les graphiques
-export async function serieMensuelle(siteId: number, mFin: string, n = 12) {
-  const mois = listeMois(moisSuivant(mFin, -(n - 1)), mFin);
-  return Promise.all(mois.map(async (m) => { const a = await analyseSite(siteId, m, m); return { mois: m, repas: a.repas, coutRepas: a.coutRepas, denreeRepas: a.denreeRepas, personnelRepas: a.personnelRepas, fraisRepas: a.fraisRepas, ventesHT: a.ventesHT, resultat: a.resultat }; }));
+export const analysesMensuelles = (siteId: number, mFin: string, n = 12) => Promise.all(listeMois(moisSuivant(mFin, -(n - 1)), mFin).map((m) => analyseSite(siteId, m, m)));
+export function serieMensuelle(analyses: Analyse[]) {
+  return analyses.map((a) => ({ mois: a.mois[0], repas: a.repas, coutRepas: a.coutRepas, denreeRepas: a.denreeRepas, personnelRepas: a.personnelRepas, fraisRepas: a.fraisRepas, ventesHT: a.ventesHT, resultat: a.resultat }));
 }
 
 // Alertes de gestion d'un site pour une période

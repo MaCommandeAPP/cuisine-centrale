@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { exigerSiteGestion, analyseSite, serieMensuelle, alertes, rappelFactureRepas, decadesAEnvoyer, moisValide, moisCourant, euros, pct, libelleMois, OBJECTIFS_EGALIM } from "@/lib/gestion";
+import { exigerSiteGestion, analysesMensuelles, serieMensuelle, alertes, rappelFactureRepas, decadesAEnvoyer, moisValide, moisCourant, euros, pct, libelleMois, OBJECTIFS_EGALIM } from "@/lib/gestion";
+import { axesDuSite } from "@/lib/axes";
 import { db } from "@/lib/db";
 import { versISO } from "@/lib/dates";
 import SelecteurMois from "@/components/gestion/SelecteurMois";
+import AxesAmelioration from "@/components/gestion/AxesAmelioration";
 import Kpi from "@/components/gestion/Kpi";
 import ChoixSite from "@/components/ChoixSite";
 import Accueil from "@/components/Accueil";
@@ -24,9 +26,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const choix = u.role !== "GESTION" && <div className="choix-site no-print"><ChoixSite u={u} site={site} />{u.role === "ADMIN" && <Link href="/admin">Vue consolidée de tous les sites</Link>}</div>;
   // Code sans module de gestion (cuisine centrale seule) : ou compte qui ne voit pas les résultats : ses apps, sans indicateurs
   if (site.modules.length === 0 || !voitResultats(u.role === "CUISINE" ? u.droits : [])) return <><h2>{site.nom}</h2><p className="sous">{site.type}</p>{sp.module === "ferme" && <div className="alerte">Votre compte n&apos;ouvre pas ce module.</div>}{choix}<GrilleApps espace={espace} /></>;
-  const [a, serie] = await Promise.all([analyseSite(site.id, mois, mois), serieMensuelle(site.id, mois)]);
+  const analyses = await analysesMensuelles(site.id, mois), a = analyses.at(-1)!, serie = serieMensuelle(analyses);
   const al = alertes(a, site);
-  const [rappel, aEnvoyer] = await Promise.all([rappelFactureRepas(site), decadesAEnvoyer(site.id)]);
+  const [rappel, aEnvoyer, axes] = await Promise.all([rappelFactureRepas(site), decadesAEnvoyer(site.id), axesDuSite(site, analyses)]);
   // Mois fini, date limite fixée, et le site n'a pas encore terminé
   const compteOuvert = site.modules.includes("frais") || site.modules.includes("pilotage");
   const limites = compteOuvert ? await db.dateCloture.findMany({ where: { mois: { lt: moisCourant() } }, orderBy: { mois: "desc" }, take: 3 }) : [];
@@ -61,7 +63,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {aEnvoyer.length > 0 && <div className="alerte"><strong>Factures fournisseurs à envoyer au siège</strong><ul>{aEnvoyer.map((x) => <li key={x.mois + x.decade}><Link href={`${b}/achats?mois=${x.mois}`}>{x.decade === 1 ? "1re" : `${x.decade}e`} décade de {libelleMois(x.mois).toLowerCase()}</Link>{x.aCorriger ? " : renvoyée par le siège pour correction" : ""}</li>)}</ul></div>}
       {aTerminer.length > 0 && <div className="alerte"><strong>Mois à terminer</strong><ul>{aTerminer.map((l) => <li key={l.mois}><Link href={`${b}/compte?mois=${l.mois}`}>{libelleMois(l.mois)}</Link>, avant le {versISO(l.date).split("-").reverse().join("/")}</li>)}</ul></div>}
       {rappel && <div className="alerte"><strong>{rappel.clients ? "Factures des clients livrés" : "Facture des repas"} de {libelleMois(rappel.mois).toLowerCase()} à faire</strong> ({rappel.clients ? `${rappel.clients} client${rappel.clients > 1 ? "s" : ""}, ` : ""}{euros(rappel.totalHT, 2)} HT d&apos;après les {rappel.clients ? "commandes" : "effectifs"}). <Link href={rappel.brouillon ? `${b}/factures/${rappel.brouillon}` : `${b}/factures?mois=${rappel.mois}`}>{rappel.brouillon ? "Ouvrir le brouillon" : rappel.clients ? "Préparer les factures" : "Préparer la facture"}</Link></div>}
-      {al.length > 0 && <div className="alerte"><strong>Points d'attention</strong><ul>{al.map((x) => <li key={x}>{x}</li>)}</ul></div>}
+      <AxesAmelioration siteId={site.id} analyse={axes} modules={site.modules} clients={site.accesCuisineCentrale} />
 
       <div className="deux-colonnes">
         <section className="carte">
@@ -97,6 +99,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           ))}</tbody>
         </table>
       </details>
+      {al.length > 0 && <div className="alerte"><strong>Points d'attention</strong><ul>{al.map((x) => <li key={x}>{x}</li>)}</ul></div>}
       </Accueil>
     </>
   );

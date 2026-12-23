@@ -252,10 +252,11 @@ export async function espaceGestion(u: UtilisateurConnecte, site: SiteGestion): 
   const voitHaccp = m("haccp") && (directeur ? site.accesCuisineCentrale && u.droits.includes("haccp") : !equipe || u.droits.includes("haccp") || (!site.accesCuisineCentrale && u.droits.includes("haccp_site")));
   // Une cuisine centrale a son propre HACCP, comme un site
   const espaceHaccp = String(site.id);
-  const [nbMenus, nc, aAccepter, logo] = await Promise.all([
+  const [nbMenus, nc, aAccepter, devisEnAttente, logo] = await Promise.all([
     db.carteMenu.count({ where: { siteId: site.id } }),
     voitHaccp ? db.haccpNonConformite.count({ where: { espace: espaceHaccp, statut: "OUVERTE" } }) : 0,
     db.cession.count({ where: { versSiteId: site.id, statut: "PROPOSEE" } }),
+    m("devis") ? db.devis.count({ where: { siteId: site.id, statut: "ENVOYE" } }) : 0,
     adresseLogo(),
   ]);
   // Le personnel est une ligne du compte du mois ; sans le compte, il reste dans les saisies
@@ -288,11 +289,16 @@ export async function espaceGestion(u: UtilisateurConnecte, site: SiteGestion): 
       cle: "gestion", titre: "Ma gestion", icone: "analyse", principale: true, badge: compteOuvert && aAccepter && cessionsOuvertes ? `${aAccepter} à accepter` : undefined,
       detail: [compteOuvert ? "compte du mois" : "", m("pilotage") ? "pilotage" : "", ...ouvertes.map((x) => NOMS[x])].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()), pages: pagesGestion,
     };
+  const devis: AppModule = {
+    cle: "devis", titre: "Devis", icone: "devis", detail: "Créer, imprimer et suivre les devis", badge: devisEnAttente ? `${devisEnAttente} en attente` : undefined,
+    pages: [p(`${b}/devis`, "devis", "Tous les devis"), p(`${b}/devis/nouveau`, "recettes", "Nouveau devis")],
+  };
   return {
     contexte: `${site.code} · ${site.nom}`, accueil: b, nom: site.code, sousTitre: site.nom, sigle: sigleDe(site.nom), logo,
     estProfil: u.role === "GESTION", compte: equipe ? "/compte" : undefined, lecture: equipe || directeur ? pagesEnLecture(u.droits, u.lecture) : [],
     apps: [
       ...(pagesGestion.length ? [maGestion] : []),
+      ...(m("devis") ? [devis] : []),
       ...((m("menus") || (nbMenus > 0 && !limite)) && !cuisine ? [{ cle: "menus", titre: "Menus", icone: "menus", detail: "Menus du site", principale: true, pages: [p(`${b}/menus`, "menus", "Menus du site")] }] : []),
       ...(cuisine ? [
         ...(d("production") ? [production("Cuisine centrale", true), conditionnement] : []),

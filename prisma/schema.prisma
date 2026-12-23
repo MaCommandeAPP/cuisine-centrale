@@ -254,6 +254,7 @@ model Etablissement {
   facturation        String                 @default("REPAS") // repas livrés facturés au repas (REPAS), au nombre d'éléments (NOMBRE) ou à l'élément : entrée, plat, dessert… (ELEMENT)
   tarifs             TarifClient[]
   factures           Facture[]
+  devis              Devis[]
   latitude           Float? // position (géocodée depuis l'adresse ou saisie)
   longitude          Float?
   dureeArret         Int                    @default(10) // minutes de déchargement sur place
@@ -688,6 +689,7 @@ model SiteGestion {
   inventaires           Inventaire[]
   budgets               Budget[]
   factures              Facture[]
+  devis                 Devis[]
   envois                EnvoiDecade[]
   cartes                CarteMenu[]
   directeurId           Int?
@@ -1063,6 +1065,7 @@ model Facture {
   payeeLe          DateTime?
   creeLe           DateTime       @default(now())
   lignes           LigneFacture[]
+  devis            Devis?
 
   @@unique([siteId, numero])
   @@index([siteId, date])
@@ -1079,6 +1082,52 @@ model LigneFacture {
   tauxTva     Float
   salarieId   Int? // ligne de mise à disposition : salarié concerné
   ordre       Int     @default(0)
+}
+
+// Devis d'une prestation repas, adressé à un client existant ou à un prospect
+model Devis {
+  id              Int            @id @default(autoincrement())
+  siteId          Int
+  site            SiteGestion    @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  numero          String // DE-2026-0001, attribué à la création
+  statut          String         @default("BROUILLON") // BROUILLON, ENVOYE, ACCEPTE, REFUSE (un devis envoyé dont la validité est passée s'affiche « Expiré »)
+  date            DateTime       @db.Date
+  validite        DateTime       @db.Date // offre valable jusqu'au
+  etablissementId Int? // client existant ; vide : prospect
+  etablissement   Etablissement? @relation(fields: [etablissementId], references: [id], onDelete: SetNull)
+  clientNom       String
+  clientContact   String? // à l'attention de
+  clientAdresse   String?
+  clientSiret     String?
+  clientTva       String?
+  objet           String?
+  periode         String? // date ou période de la prestation, en clair
+  remise          Float          @default(0) // en % du total HT
+  acompte         Float          @default(0) // en % du total TTC, demandé à la commande
+  conditions      String?
+  creePar         String
+  envoyeLe        DateTime? // premier envoi : le devis ne se supprime plus
+  reponduLe       DateTime?
+  reponse         String? // nom du signataire, ou motif du refus
+  factureId       Int?           @unique // facture préparée depuis ce devis
+  facture         Facture?       @relation(fields: [factureId], references: [id], onDelete: SetNull)
+  creeLe          DateTime       @default(now())
+  lignes          LigneDevis[]
+
+  @@unique([siteId, numero])
+  @@index([siteId, date])
+}
+
+model LigneDevis {
+  id          Int    @id @default(autoincrement())
+  devisId     Int
+  devis       Devis  @relation(fields: [devisId], references: [id], onDelete: Cascade)
+  designation String
+  quantite    Float
+  unite       String @default("unité")
+  prixHT      Float
+  tauxTva     Float
+  ordre       Int    @default(0)
 }
 
 // Prix facturé au client par repas, pour un service et un type de convive

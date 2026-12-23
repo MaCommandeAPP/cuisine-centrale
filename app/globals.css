@@ -1467,9 +1467,17 @@ body[data-lecture] main form:is([method="post" i], [action^="javascript:"]) :is(
 .cm-dates .sans-date { color: var(--texte-2); } .cm-dates .sans-date a { border-color: var(--bord); }
 
 /* Axes d'amélioration du tableau de bord */
-.axes h3 { margin: 0; } .axes > p { margin: 6px 0; }
+.axes h3 { margin: 0; } .axes p { margin: 6px 0; }
 .axes ol { margin: 12px 0; padding: 0; list-style: none; counter-reset: axe; }
 .axes li { counter-increment: axe; display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--bord); }
 .axes li::before { content: counter(axe); flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--vert-clair); color: var(--vert); font-size: 12.5px; font-weight: 600; }
 .axes li > div { flex: 1; min-width: 0; } .axes li p { margin: 4px 0 0; font-size: 13.5px; }
 .axes .gain { flex: none; text-align: right; color: var(--vert); font-weight: 600; white-space: nowrap; } .axes .gain small { display: block; font-weight: 400; color: var(--texte-2); }
+.axes details { margin-top: 6px; font-size: 13px; } .axes details summary { cursor: pointer; color: var(--primaire); } .axes .tableau { margin-top: 8px; }
+.axes-suite ol { counter-reset: axe 5; }
+
+/* Carte repliable par son titre */
+.carte-repliable > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.carte-repliable > summary::-webkit-details-marker { display: none; }
+.carte-repliable > summary::before { content: "▸"; color: var(--texte-2); transition: transform .15s; } .carte-repliable[open] > summary::before { transform: rotate(90deg); }
+.carte-repliable > summary > :first-child { flex: 1; }

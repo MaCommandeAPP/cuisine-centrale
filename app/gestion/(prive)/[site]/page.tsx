@@ -63,7 +63,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {aEnvoyer.length > 0 && <div className="alerte"><strong>Factures fournisseurs à envoyer au siège</strong><ul>{aEnvoyer.map((x) => <li key={x.mois + x.decade}><Link href={`${b}/achats?mois=${x.mois}`}>{x.decade === 1 ? "1re" : `${x.decade}e`} décade de {libelleMois(x.mois).toLowerCase()}</Link>{x.aCorriger ? " : renvoyée par le siège pour correction" : ""}</li>)}</ul></div>}
       {aTerminer.length > 0 && <div className="alerte"><strong>Mois à terminer</strong><ul>{aTerminer.map((l) => <li key={l.mois}><Link href={`${b}/compte?mois=${l.mois}`}>{libelleMois(l.mois)}</Link>, avant le {versISO(l.date).split("-").reverse().join("/")}</li>)}</ul></div>}
       {rappel && <div className="alerte"><strong>{rappel.clients ? "Factures des clients livrés" : "Facture des repas"} de {libelleMois(rappel.mois).toLowerCase()} à faire</strong> ({rappel.clients ? `${rappel.clients} client${rappel.clients > 1 ? "s" : ""}, ` : ""}{euros(rappel.totalHT, 2)} HT d&apos;après les {rappel.clients ? "commandes" : "effectifs"}). <Link href={rappel.brouillon ? `${b}/factures/${rappel.brouillon}` : `${b}/factures?mois=${rappel.mois}`}>{rappel.brouillon ? "Ouvrir le brouillon" : rappel.clients ? "Préparer les factures" : "Préparer la facture"}</Link></div>}
-      <AxesAmelioration siteId={site.id} analyse={axes} modules={site.modules} clients={site.accesCuisineCentrale} />
 
       <div className="deux-colonnes">
         <section className="carte">
@@ -89,6 +88,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <div className="ligne-entre total"><span>{a.tvaAReverser >= 0 ? "À reverser" : "Crédit de TVA"}</span><strong>{euros(Math.abs(a.tvaAReverser), 2)}</strong></div>
         </section>
       </div>
+
+      <AxesAmelioration siteId={site.id} analyse={axes} modules={site.modules} clients={site.accesCuisineCentrale} />
 
       <details className="carte">
         <summary><strong>Tableau des 12 derniers mois</strong></summary>

@@ -583,6 +583,21 @@ fieldset.coches legend { font-size:13px; font-weight:600; padding:0 4px; }
   .facture { border:0; padding:0; max-width:none; }
 }
 
+/* Devis */
+.form-devis .table-devis input.designation { width:100%; min-width:260px; } .form-devis .table-devis input.unite { width:90px; } .form-devis .table-devis input.petit { width:92px; }
+.form-devis .table-devis[data-mobile=fiches] td input { min-width:0; width:100%; } .form-devis .table-devis[data-mobile=fiches] td:has(.designation) { grid-column:1 / -1; }
+.form-devis textarea { width:100%; }
+.actions-ligne { display:flex; gap:10px; justify-content:flex-end; white-space:nowrap; } .actions-ligne button:disabled { opacity:.3; cursor:default; }
+.bas-devis { display:flex; justify-content:space-between; gap:24px; flex-wrap:wrap; margin-bottom:16px; }
+.totaux-devis { width:auto; min-width:300px; background:transparent; } .totaux-devis td { padding:5px 10px; border:0; } .totaux-devis .fort td { font-weight:700; font-size:16px; border-top:2px solid var(--primaire); }
+.suivi-devis { max-width:900px; margin-top:12px; } .suivi-devis p { margin:0 0 12px; } .suivi-devis .ligne { margin-bottom:0; align-items:flex-end; } .suivi-devis .ligne + .muted { margin-top:12px; } .numero-devis { white-space:nowrap; } .suivi-devis > :last-child { margin-bottom:0; }
+.devis .cadre-lignes { overflow-x:auto; } .devis .facture-totaux table { width:auto; }
+@page devis { size:A4 portrait; margin:12mm; }
+.devis-pied { display:grid; grid-template-columns:1fr 260px; gap:24px; break-inside:avoid; } .devis-conditions { white-space:pre-line; }
+.devis-accord { border:1px solid var(--bord-2); border-radius:8px; padding:10px 14px; min-height:110px; display:flex; flex-direction:column; color:var(--texte); }
+@media (max-width: 700px) { .facture.devis { padding:20px 16px; } .devis .facture-client { width:100%; } .devis-pied { grid-template-columns:1fr; } }
+@media print { .devis tr, .devis .facture-totaux { break-inside:avoid; } .devis .cadre-lignes { overflow:visible; } .facture.devis { page:devis; padding:0; margin:0; } .devis .facture-client { width:48%; } .devis-pied { grid-template-columns:1fr 260px; } }
+
 /* Facture mensuelle des repas */
 .facture-mensuelle { display:flex; flex-direction:column; gap:12px; margin-bottom:16px; }
 .facture-mensuelle .entete-page { margin:0; }

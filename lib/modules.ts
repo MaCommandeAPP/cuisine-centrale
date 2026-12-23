@@ -10,6 +10,7 @@ export const MODULES_GESTION = [
   { cle: "personnel", libelle: "Personnel et paie", detail: "salariés, masse salariale, charges" },
   { cle: "ventes", libelle: "Ventes", detail: "recettes encaissées" },
   { cle: "factures", libelle: "Facturation", detail: "facture mensuelle des effectifs, factures exceptionnelles, MAD" },
+  { cle: "devis", libelle: "Devis", detail: "devis de prestations repas, suivi des réponses, facture préparée depuis le devis accepté" },
   { cle: "pilotage", libelle: "Budget et rapport", detail: "budget, rapport mensuel, EGalim" },
   { cle: "allotissement", libelle: "Allotissement", detail: "avec la cuisine centrale : local et étagères, place de chaque client, vue 3D, contrôle des NC au chargement" },
   MODULE_MENUS,

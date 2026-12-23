@@ -46,8 +46,8 @@ export const SOLUTIONS: Solution[] = [
   {
     cle: "gestion", nom: "Gestion & Facturation", titre: "Sachez ce que coûte un repas",
     texte: "Chaque responsable saisit son site. Le siège contrôle les envois et suit les résultats de tous les sites.",
-    points: ["Effectifs, frais généraux et personnel", "Coût de revient, budget et rapport mensuel", "Facture mensuelle calculée sur les effectifs", "Vue par site, par secteur ou consolidée"],
-    modules: ["effectifs", "frais", "personnel", "ventes", "factures", "pilotage"],
+    points: ["Effectifs, frais généraux et personnel", "Coût de revient, budget et rapport mensuel", "Devis, et facture mensuelle calculée sur les effectifs", "Vue par site, par secteur ou consolidée"],
+    modules: ["effectifs", "frais", "personnel", "ventes", "devis", "factures", "pilotage"],
   },
 ];
 

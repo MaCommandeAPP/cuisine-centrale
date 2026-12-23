@@ -80,7 +80,7 @@ export async function creerSiteTest(site: { code: string; nom: string; adresse: 
   await initialiserParametresGestion();
   const s = await db.siteGestion.create({ data: {
     code: site.code, nom: site.nom, type: "Cuisine centrale", responsable: "Mme Vasseur", adresse: site.adresse, raisonSociale: site.nom, accesCuisineCentrale: true, coutDenreeCible: 2.1,
-    services: ["Déjeuner", "Dîner"], convives, modules: ["effectifs", "achats", "frais", "personnel", "ventes", "factures", "pilotage", "haccp", "allotissement", "referentiels", "fournisseurs"],
+    services: ["Déjeuner", "Dîner"], convives, modules: ["effectifs", "achats", "frais", "personnel", "ventes", "factures", "devis", "pilotage", "haccp", "allotissement", "referentiels", "fournisseurs"],
     utilisateur: { create: { email: `${site.code.toLowerCase()}@code-gestion`, nom: site.nom, role: "GESTION" } },
   } });
   await db.parametres.create({ data: { siteId: s.id, nomCuisine: site.nom, adresse: site.adresse, latitude: site.latitude, longitude: site.longitude, numeroAgrement: "FR 00.000.000 CE" } });

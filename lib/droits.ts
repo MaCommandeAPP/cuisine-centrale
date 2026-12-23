@@ -46,6 +46,7 @@ export const DROITS_GESTION: (Acces & { module: string })[] = [
   { cle: "ventes", module: "ventes", libelle: "Ventes", detail: "Recettes encaissées" },
   { cle: "factures", module: "factures", libelle: "Facturation", detail: "Factures clients, avoirs, MAD" },
   { cle: "prix_clients", module: "factures", libelle: "Clients et prix de vente", detail: "Tarifs de chaque client" },
+  { cle: "devis", module: "devis", libelle: "Devis", detail: "Devis clients et suivi des réponses" },
   { cle: "pilotage", module: "pilotage", libelle: "Budget et rapport", detail: "Budget, rapport mensuel, EGalim, réglages du site" },
   { cle: "menus", module: "menus", libelle: "Menus du site", detail: "Menus composés pour ce site" },
 ];
@@ -59,7 +60,7 @@ export const FONCTIONS: { cle: string; libelle: string; droits: string[] }[] = [
   { cle: "directeur_secteur", libelle: "Directeur de secteur", droits: ["direction", "menus"] },
   { cle: "chef_secteur", libelle: "Chef de secteur", droits: ["direction"] },
   { cle: "controleur_gestion", libelle: "Contrôleur de gestion", droits: ["siege_sites", "siege_factures", "siege_controle", "siege_cloture", "siege_cessions", GESTION_LIMITEE, ...TOUT_LIRE] },
-  { cle: "comptable", libelle: "Comptable", droits: ["siege_sites", "siege_factures", GESTION_LIMITEE, ...g("lire", "achats", "stocks", "frais", "ventes", "prix_clients"), ...g("modifier", "factures")] },
+  { cle: "comptable", libelle: "Comptable", droits: ["siege_sites", "siege_factures", GESTION_LIMITEE, ...g("lire", "achats", "stocks", "frais", "ventes", "prix_clients", "devis"), ...g("modifier", "factures")] },
   { cle: "gestionnaire_paie", libelle: "Gestionnaire de paie", droits: ["siege_sites", GESTION_LIMITEE, ...g("modifier", "personnel")] },
   { cle: "directeur_cuisine", libelle: "Directeur de cuisine centrale", droits: [...DROITS_CUISINE] },
   { cle: "chef_production", libelle: "Chef de production", droits: ["production", "referentiels", "haccp", "allotissement:lire", "fournisseurs:lire", GESTION_LIMITEE, ...g("modifier", "stocks"), ...g("lire", "effectifs", "menus")] },

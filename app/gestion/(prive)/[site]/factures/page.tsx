@@ -28,6 +28,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const repas = await repasAFacturer(site, moisRepas);
   const totalRepas = repas.lignes.reduce((n, l) => n + l.nb, 0);
   const livres = site.accesCuisineCentrale ? await livraisonsAFacturer(site, moisRepas) : null;
+  // Cuisine centrale : une facture par client, jamais de facture générale sur les effectifs (elle compterait les repas deux fois)
+  const generale = site.accesCuisineCentrale ? repas.facture : null;
   const navMois = (
     <div className="ligne">
       <Link className="bouton second" href={`${b}?mois=${moisSuivant(moisRepas, -1)}`} aria-label="Mois précédent">←</Link>
@@ -49,21 +51,18 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <>
       <h2>Factures</h2>
-      <p className="sous">Facture mensuelle des repas d&apos;après les effectifs, factures exceptionnelles (prestation, repas de fête, location…) et refacturation de personnel mis à disposition. Une facture émise reçoit un numéro définitif et ne se modifie plus : pour l'annuler, on établit un avoir.</p>
+      <p className="sous">{site.accesCuisineCentrale ? "Une facture par client livré, d'après ses commandes" : "Facture mensuelle des repas d'après les effectifs"}, factures exceptionnelles (prestation, repas de fête, location…) et refacturation de personnel mis à disposition. Une facture émise reçoit un numéro définitif et ne se modifie plus : pour l'annuler, on établit un avoir.</p>
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
       {sp.ok === "supprimee" && <div className="ok">Brouillon supprimé.</div>}
       {sp.ok === "clients" && <div className="ok">{sp.n} brouillon(s) de facture préparé(s) d&apos;après les commandes. Vérifiez-les puis émettez-les.</div>}
       {!site.siret && <div className="alerte">Complétez la raison sociale, le SIRET et le numéro de TVA dans <Link href={`/gestion/${site.id}/reglages`}>Réglages du site</Link> : ce sont des mentions obligatoires des factures.</div>}
-      <section className="carte facture-mensuelle">
+      {generale && <div className="alerte">Une facture générale existe encore pour {libelleMois(moisRepas).toLowerCase()} : <Link href={`${b}/${generale.id}`}>{generale.numero ?? "brouillon"}</Link>. {generale.statut === "BROUILLON" ? "Supprimez ce brouillon" : "Annulez-la par un avoir"} si vous facturez ces repas client par client, sinon ils seraient facturés deux fois.</div>}
+      {!site.accesCuisineCentrale && <section className="carte facture-mensuelle">
         <div className="entete-page">
           <div><h3 style={{ margin: 0 }}>Facture mensuelle des repas</h3><p className="muted" style={{ margin: 0 }}>Effectifs saisis du mois × prix par repas. Client : <strong>{site.clientNom ?? "non renseigné"}</strong></p></div>
           <Link className="bouton second" href={`${b}/tarifs`}>Tarifs et client</Link>
         </div>
-        <div className="ligne">
-          <Link className="bouton second" href={`${b}?mois=${moisSuivant(moisRepas, -1)}`} aria-label="Mois précédent">←</Link>
-          <strong>{libelleMois(moisRepas)}</strong>
-          <Link className="bouton second" href={`${b}?mois=${moisSuivant(moisRepas)}`} aria-label="Mois suivant">→</Link>
-        </div>
+        {navMois}
         {repas.lignes.length ? (
           <div className="tableau"><table className="table-gestion">
             <thead><tr><th>Service</th><th>Convive</th><th className="n">Repas</th><th className="n">Prix HT</th><th className="n">TVA</th><th className="n">Total HT</th></tr></thead>
@@ -88,7 +87,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </form>
         )}
         <p className="muted" style={{ margin: 0 }}>Les repas facturés ici comptent dans le chiffre d&apos;affaires : ne les saisissez pas en plus dans « Ventes ».</p>
-      </section>
+      </section>}
       {livres && (
         <section className="carte facture-mensuelle" id="clients-livres">
           <div className="entete-page">

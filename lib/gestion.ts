@@ -460,13 +460,17 @@ export async function livraisonsAFacturer(site: { id: number }, mois: string): P
   return { clients, aDesTarifs: tarifs.length > 0 };
 }
 
-// Rappel : le mois précédent a des effectifs et des tarifs, mais pas encore de facture émise
-export async function rappelFactureRepas(site: { id: number; services: string[]; convives: string[] }) {
+// Rappel : le mois précédent a des repas à facturer (par client livré pour une cuisine centrale, sinon d'après les effectifs et les tarifs)
+export async function rappelFactureRepas(site: { id: number; services: string[]; convives: string[]; accesCuisineCentrale: boolean }) {
   const mois = moisSuivant(moisCourant(), -1);
+  if (site.accesCuisineCentrale) {
+    const clients = (await livraisonsAFacturer(site, mois)).clients.filter((c) => c.lignes.length);
+    return clients.length ? { mois, brouillon: null, clients: clients.length, totalHT: clients.reduce((t, c) => t + c.totalHT, 0) } : null;
+  }
   const r = await repasAFacturer(site, mois);
   if (!r.aDesTarifs || !r.lignes.length) return null;
   if (r.facture && r.facture.statut !== "BROUILLON") return null;
-  return { mois, brouillon: r.facture?.id ?? null, totalHT: r.totalHT };
+  return { mois, brouillon: r.facture?.id ?? null, clients: 0, totalHT: r.totalHT };
 }
 
 // ---------- Envoi des factures fournisseurs au siège, par décade ----------

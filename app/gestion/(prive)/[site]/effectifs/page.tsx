@@ -40,7 +40,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </form>
       )}
       {sp.repris && <div className="ok">{Number(sp.repris).toLocaleString("fr-FR")} repas repris des commandes.</div>}
-      {sp.ok && <div className="ok">Effectifs enregistrés. <Link href={`/gestion/${site.id}/factures?mois=${mois}`}>Voir la facture des repas du mois</Link></div>}
+      {sp.ok && <div className="ok">Effectifs enregistrés. <Link href={`/gestion/${site.id}/factures?mois=${mois}`}>{site.accesCuisineCentrale ? "Voir les factures du mois" : "Voir la facture des repas du mois"}</Link></div>}
       <div className="onglets">
         {site.services.map((s) => (
           <Link key={s} href={`${b}?mois=${mois}&service=${encodeURIComponent(s)}`} className={s === service ? "actif" : ""}>

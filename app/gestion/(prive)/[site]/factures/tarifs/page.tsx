@@ -23,13 +23,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <>
       <Link href={`/gestion/${site.id}/factures`}>← Factures</Link>
-      <h2>Tarifs et client de la facture mensuelle</h2>
-      <p className="sous">Chaque mois, la facture des repas reprend les effectifs saisis (un repas par convive et par service) et les multiplie par ces prix. Laissez vide un prix qui ne se facture pas.</p>
-      {site.accesCuisineCentrale && <p className="sous">Cuisine centrale : les mêmes prix servent aux factures des clients livrés (repas du midi = Déjeuner, du soir = Dîner, par type de convive des commandes), sauf pour un client qui a ses <Link href={`/gestion/${site.id}/clients`}>propres prix</Link>. Le nom et l&apos;adresse de facturation de chaque client se règlent sur sa fiche client.</p>}
+      <h2>{site.accesCuisineCentrale ? "Tarifs généraux" : "Tarifs et client de la facture mensuelle"}</h2>
+      {site.accesCuisineCentrale
+        ? <p className="sous">Ces prix servent aux factures des clients livrés (repas du midi = Déjeuner, du soir = Dîner, par type de convive des commandes), sauf pour un client qui a ses <Link href={`/gestion/${site.id}/clients`}>propres prix</Link>. Le nom et l&apos;adresse de facturation de chaque client se règlent sur sa fiche client.</p>
+        : <p className="sous">Chaque mois, la facture des repas reprend les effectifs saisis (un repas par convive et par service) et les multiplie par ces prix. Laissez vide un prix qui ne se facture pas.</p>}
       {sp.ok && <div className="ok">Tarifs enregistrés.</div>}
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
       <form action={enregistrerTarifsRepas} className="carte formulaire">
         <input type="hidden" name="siteId" value={site.id} />
+        {!site.accesCuisineCentrale && <>
         <h3 style={{ margin: 0 }}>Client facturé</h3>
         <div className="ligne">
           <label className="champ large">Nom du client<input name="clientNom" defaultValue={site.clientNom ?? ""} placeholder="Mairie de…, établissement…" /></label>
@@ -39,6 +41,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <label className="champ">SIRET du client<input name="clientSiret" defaultValue={site.clientSiret ?? ""} /></label>
           <label className="champ">TVA intracom. du client<input name="clientTva" defaultValue={site.clientTva ?? ""} /></label>
         </div>
+        </>}
         <h3 style={{ marginBottom: 0 }}>Prix par repas</h3>
         <div className="tableau"><table className="table-gestion table-tarifs">
           <thead><tr><th>Service</th><th>Convive</th><th className="n">Prix HT par repas (€)</th><th>TVA</th></tr></thead>

@@ -645,7 +645,8 @@ export async function enregistrerTarifsRepas(f: FormData) {
     const where = { siteId_service_convive: { siteId, service, convive } };
     ops.push(prixHT === null ? db.tarifRepas.deleteMany({ where: { siteId, service, convive } }) : db.tarifRepas.upsert({ where, update: { prixHT, tauxTva }, create: { siteId, service, convive, prixHT, tauxTva } }));
   }
-  ops.push(db.siteGestion.update({ where: { id: site.id }, data: { clientNom: opt(f, "clientNom"), clientAdresse: opt(f, "clientAdresse"), clientSiret: opt(f, "clientSiret"), clientTva: opt(f, "clientTva") } }));
+  // Cuisine centrale : pas de client unique, chaque client livré a sa facture
+  if (!site.accesCuisineCentrale) ops.push(db.siteGestion.update({ where: { id: site.id }, data: { clientNom: opt(f, "clientNom"), clientAdresse: opt(f, "clientAdresse"), clientSiret: opt(f, "clientSiret"), clientTva: opt(f, "clientTva") } }));
   await db.$transaction(ops);
   revalidatePath(`/gestion/${siteId}`, "layout");
   redirect(`${retour}?ok=1`);
@@ -690,6 +691,7 @@ export async function genererFactureRepas(f: FormData) {
   const { site } = await modifierGestion(siteId, "factures");
   const mois = moisValide(txt(f, "mois"));
   const retour = `/gestion/${siteId}/factures?mois=${mois}`;
+  if (site.accesCuisineCentrale) err(retour, "Une cuisine centrale facture client par client : préparez les factures des clients livrés.");
   if (!site.clientNom) err(retour, "Indiquez d'abord le client à facturer dans « Tarifs et client ».");
   const r = await repasAFacturer(site, mois);
   if (!r.lignes.length) err(retour, `Aucun effectif saisi en ${libelleMois(mois)}.`);

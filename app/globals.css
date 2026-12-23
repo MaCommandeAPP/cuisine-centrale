@@ -1454,3 +1454,14 @@ main > .cm, main > .cm-facture { max-width:1500px; }
 body[data-lecture] main::before { content: "Consultation seule : vous pouvez lire cette page, pas la modifier."; display: block; margin: 0 0 14px; padding: 9px 14px; border-radius: 8px; border: 1px solid var(--primaire-moyen); background: var(--primaire-clair); color: var(--primaire-fonce); font-size: 13.5px; }
 body[data-lecture] main form:is([method="post" i], [action^="javascript:"]) :is(button, input[type="file"]) { display: none; }
 body[data-lecture] main form:is([method="post" i], [action^="javascript:"]) :is(input, select, textarea) { pointer-events: none; }
+
+/* Dates de clôture sous le compte du mois : vert avant, jaune le jour même, rouge dès le lendemain */
+.cm-dates { padding: 4px 16px 16px; }
+.cm-dates h3 { margin: 8px 0; font-size: 13.5px; }
+.cm-dates ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cm-dates li a { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; padding: 8px 12px; border-radius: 8px; border: 1px solid; font-size: 13px; color: inherit; text-decoration: none; }
+.cm-dates em { font-style: normal; min-width: 104px; text-align: right; }
+.cm-dates .vert { color: var(--vert); } .cm-dates .vert a { background: var(--vert-clair); border-color: #b5e0c7; }
+.cm-dates .jaune { color: #6b5200; } .cm-dates .jaune a { background: #fff3bf; border-color: #ecd36a; }
+.cm-dates .rouge { color: var(--rouge); } .cm-dates .rouge a { background: var(--rouge-clair); border-color: #f3c1bc; }
+.cm-dates .sans-date { color: var(--texte-2); font-size: 12.5px; }

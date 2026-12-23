@@ -1,7 +1,7 @@
 // Compte du mois : provisions, colonnes N-1 / FDM / Compte, import N-1, type des pièces jointes, intérim sans charges.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { construireCompte, decouperMission, ecartATraiter, ecartMission, ligneControlee, lireReference, montantMission, provisionActive, provisionCouvre, typePiece, type Mouvements, familleAchat, STOCK_NON_REPARTI, tableauDenrees } from "../lib/compte-calcul";
+import { construireCompte, couleurEcheance, decouperMission, ecartATraiter, ecartMission, ligneControlee, lireReference, montantMission, provisionActive, provisionCouvre, typePiece, type Mouvements, familleAchat, STOCK_NON_REPARTI, tableauDenrees } from "../lib/compte-calcul";
 import { paieDuMois } from "../lib/gestion";
 
 test("provision : ce mois seulement, chaque mois, avec un dernier mois, soldée", () => {
@@ -44,6 +44,11 @@ test("contrôle du siège : une ligne n'entre dans Compte que contrôlée, au mo
   const l = ligneControlee("Eau", -140, { total: -100, controlees: -60 }, undefined);
   assert.deepEqual([l.compte, l.aControler, l.enAttente], [-60, -40, -40]);
   assert.equal(ligneControlee("Eau", -140, { total: -100, controlees: -100 }, -40).compte, -140);
+});
+
+test("date de clôture : vert avant, jaune le jour même, rouge le lendemain, vert une fois fait", () => {
+  assert.deepEqual(["2026-12-09", "2026-12-10", "2026-12-11"].map((j) => couleurEcheance("2026-12-10", j, false)), ["vert", "jaune", "rouge"]);
+  assert.equal(couleurEcheance("2026-12-10", "2027-01-15", true), "vert");
 });
 
 test("N-1 : le chiffre saisi l'emporte, sinon les données de l'an dernier", () => {

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { euros, joursDuMois, libelleMois, moisSuivant } from "@/lib/gestion";
 import { moisVerrouille } from "@/lib/cloture";
+import DatesCloture from "./DatesCloture";
 import ChampJours from "./ChampJours";
 import type { Compte } from "@/lib/compte-calcul";
 
@@ -42,6 +43,7 @@ export default async function PanneauCompte({ siteId, c, mois, poste, base }: { 
         </tbody>
       </table>
       <p className="cm-legende"><strong>N-1</strong> même mois l&apos;an dernier (<Link href={`${base}/n-1?annee=${Number(mois.slice(0, 4)) - 1}`}>compléter</Link>) · <strong>FDM</strong> estimation de fin de mois du site · <strong>Compte</strong> montants contrôlés par le siège</p>
+      <DatesCloture siteId={siteId} mois={mois} base={base} />
     </aside>
   );
 }

@@ -101,6 +101,10 @@ export function construireCompte(m: Mouvements, avant: Mouvements, reference: Ma
 }
 export type Compte = ReturnType<typeof construireCompte>;
 
+/** Couleur d'une date de clôture (AAAA-MM-JJ) : vert avant ou une fois fait, jaune le jour même, rouge dès le lendemain. */
+export const couleurEcheance = (date: string, aujourdhui: string, fait: boolean): "vert" | "jaune" | "rouge" =>
+  fait || aujourdhui < date ? "vert" : aujourdhui === date ? "jaune" : "rouge";
+
 /** Rubrique des factures d'agences d'intérim. */
 export const RUBRIQUE_INTERIM = "Intérim";
 /** Heures mensuelles d'un temps plein (35 h par semaine). */

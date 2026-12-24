@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { db } from "./db";
 import { exigerRole, utilisateurConnecte, type UtilisateurConnecte, sitesAttribues, refuserLecture } from "./auth";
 import { modulesOuverts } from "./droits";
@@ -124,7 +124,9 @@ export async function exigerSiteGestion(siteId: number, module?: string, modifie
   if ((u.role === "DIRECTEUR" || u.role === "CUISINE") && !(await sitesAttribues(u)).some((s) => s.id === site.id)) redirect(u.role === "DIRECTEUR" ? "/direction" : "/");
   // Profil multi-gestions (administrateur, directeur, équipe) : on entre dans une gestion en validant son code (pré-rempli)
   if (u.role !== "GESTION" && (await cookies()).get("gestion")?.value !== String(site.id)) {
-    redirect(`/gestion/ouvrir?code=${encodeURIComponent(site.code)}&suite=${encodeURIComponent(`/gestion/${site.id}`)}`);
+    // Une fois le code validé, on arrive sur la page demandée
+    const base = `/gestion/${site.id}`, chemin = (await headers()).get("x-chemin");
+    redirect(`/gestion/ouvrir?code=${encodeURIComponent(site.code)}&suite=${encodeURIComponent(chemin?.startsWith(`${base}/`) ? chemin : base)}`);
   }
   // Module non ouvert par ce code de gestion : retour au tableau de bord du site
   const droits = u.role === "CUISINE" ? u.droits : null, modules = modulesOuverts(site.modules, droits, modifier);

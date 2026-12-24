@@ -7,13 +7,14 @@ import { aDroitCuisine, changerNiveau, DROITS_GENERAUX, DROITS_GESTION, DROITS_M
 const NIVEAUX: { cle: Niveau; libelle: string }[] = [{ cle: "aucun", libelle: "Aucun" }, { cle: "lire", libelle: "Voir" }, { cle: "modifier", libelle: "Modifier" }];
 
 type Compte = { id: number; nom: string; email: string; fonction: string | null; droits: string[]; secteur: string | null; modulesAutorises: string[]; actif: boolean; sites: number[] };
-type Site = { id: number; code: string; nom: string; actif: boolean };
+type Site = { id: number; code: string; nom: string; actif: boolean; modules: string[] };
 
 // Formulaire d'un compte de l'équipe : la fonction pré-coche des droits, que l'administrateur ajuste librement
-export default function FormUtilisateur({ u, estMoi, modules, smtp, sites }: { u?: Compte; estMoi?: boolean; modules: { cle: string; libelle: string }[]; smtp: boolean; sites: Site[] }) {
+export default function FormUtilisateur({ u, estMoi, modules, smtp, sites, vendus }: { u?: Compte; estMoi?: boolean; modules: { cle: string; libelle: string }[]; smtp: boolean; sites: Site[]; vendus: string[] | null }) {
   const [filtreSite, setFiltreSite] = useState("");
   const [fonction, setFonction] = useState(u?.fonction ?? "");
   const [droits, setDroits] = useState<string[]>(u?.droits ?? []);
+  const [attribues, setAttribues] = useState<number[]>(u?.sites ?? []);
   const basculer = (d: string) => setDroits((x) => (x.includes(d) ? x.filter((y) => y !== d) : [...x, d]));
   const role = roleDesDroits(droits), admin = role === "ADMIN", direction = role === "DIRECTEUR", limite = droits.includes(GESTION_LIMITEE);
   // Fonctions et non composants : redéfinies à chaque rendu, elles feraient perdre le focus au clavier
@@ -23,9 +24,17 @@ export default function FormUtilisateur({ u, estMoi, modules, smtp, sites }: { u
       <span><strong>{d.libelle}</strong><small>{d.detail}</small></span>
     </label>
   );
-  const choix = (d: Acces, cle: string) => (
+  // Un droit ne suffit pas : le module doit aussi être vendu à la société et ouvert sur un code attribué
+  const manque = (d: { cle: string; module: string }) => {
+    if (niveau(droits, `g:${d.cle}`) === "aucun") return null;
+    if (vendus && !vendus.includes(d.module)) return "Pas compris dans les modules vendus à votre société : à cocher dans l'espace éditeur.";
+    const siens = droits.includes("siege_sites") ? sites : sites.filter((s) => attribues.includes(s.id));
+    if (!siens.length) return "Attribuez un code de gestion plus bas, sinon rien ne s'affichera.";
+    return siens.some((s) => s.modules.includes(d.module)) ? null : "Module fermé sur les codes attribués : à cocher dans Codes de gestion › Codes et modules.";
+  };
+  const choix = (d: Acces, cle: string, alerte?: string | null) => (
     <div key={cle} className="droits-acces-ligne">
-      <span><strong>{d.libelle}</strong><small>{d.detail}</small></span>
+      <span><strong>{d.libelle}</strong><small>{d.detail}</small>{alerte && <small className="droits-acces-alerte">{alerte}</small>}</span>
       <div className="droits-acces-niveaux" role="group" aria-label={d.libelle}>
         {NIVEAUX.map((n) => <button key={n.cle} type="button" aria-pressed={niveau(droits, cle) === n.cle} onClick={() => setDroits((x) => changerNiveau(x, cle, n.cle))}>{n.libelle}</button>)}
       </div>
@@ -65,7 +74,7 @@ export default function FormUtilisateur({ u, estMoi, modules, smtp, sites }: { u
               <label className="coche"><input type="radio" name="portee" checked={!limite} onChange={() => setDroits((x) => x.filter((d) => d !== GESTION_LIMITEE))} /> Tous les modules du code</label>
               <label className="coche"><input type="radio" name="portee" checked={limite} onChange={() => setDroits((x) => [...x, GESTION_LIMITEE])} /> Choisir module par module</label>
             </div>
-            {limite && DROITS_GESTION.map((d) => choix(d, `g:${d.cle}`))}
+            {limite && DROITS_GESTION.map((d) => choix(d, `g:${d.cle}`, manque(d)))}
           </fieldset>
         </>}
       </>}
@@ -78,7 +87,7 @@ export default function FormUtilisateur({ u, estMoi, modules, smtp, sites }: { u
           {sites.length > 8 && <input type="search" placeholder="Filtrer les codes…" value={filtreSite} onChange={(e) => setFiltreSite(e.target.value)} aria-label="Filtrer les codes de gestion" />}
           {sites.map((x) => (
             <label key={x.id} className="coche-site" hidden={Boolean(filtreSite) && !`${x.code} ${x.nom}`.toLowerCase().includes(filtreSite.toLowerCase())}>
-              <input type="checkbox" name="sites" value={x.id} defaultChecked={u?.sites.includes(x.id)} />
+              <input type="checkbox" name="sites" value={x.id} checked={attribues.includes(x.id)} onChange={(e) => { const oui = e.target.checked; setAttribues((l) => (oui ? [...l, x.id] : l.filter((y) => y !== x.id))); }} />
               <span className="code-gestion">{x.code}</span> {x.nom}{x.actif ? "" : " (suspendu)"}
             </label>
           ))}

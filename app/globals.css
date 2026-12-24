@@ -588,6 +588,16 @@ fieldset.coches legend { font-size:13px; font-weight:600; padding:0 4px; }
 .form-devis .table-devis[data-mobile=fiches] td input { min-width:0; width:100%; } .form-devis .table-devis[data-mobile=fiches] td:has(.designation) { grid-column:1 / -1; }
 .form-devis textarea { width:100%; }
 .actions-ligne { display:flex; gap:10px; justify-content:flex-end; white-space:nowrap; } .actions-ligne button:disabled { opacity:.3; cursor:default; }
+.form-devis .choix-client { gap:6px 20px; margin:0; } .lien-menu { color:var(--primaire); font-size:12.5px; margin-top:5px; }
+.form-devis tr.avec-menu td { border-bottom:0; } .form-devis tr.ligne-menu > td { background:#f8fafd !important; padding:4px 14px 16px; text-align:left; white-space:normal; }
+.rubriques-menu { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(270px, 100%), 1fr)); gap:12px; align-items:start; }
+.rubriques-menu fieldset { border:1px solid var(--bord); border-radius:8px; background:var(--blanc); margin:0; padding:8px 12px 10px; min-width:0; } .rubriques-menu legend { font-weight:600; padding:0 4px; }
+.rubriques-menu ul { list-style:none; margin:0 0 8px; padding:0; } .rubriques-menu li { display:flex; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px solid var(--bord); } .rubriques-menu li small { color:var(--texte-3); } .rubriques-menu li button { font-size:17px; line-height:1; padding:2px 6px; }
+.form-devis .ajout-plat input { width:100%; } .choix-plats { display:flex; flex-direction:column; border:1px solid var(--bord-2); border-radius:6px; margin-top:4px; background:var(--blanc); overflow:hidden; }
+.choix-plats button { display:flex; justify-content:space-between; gap:10px; align-items:baseline; text-align:left; background:none; color:var(--texte); border:0; border-bottom:1px solid var(--bord); border-radius:0; padding:7px 10px; font-size:13px; font-weight:400; white-space:normal; height:auto; } .choix-plats button:hover, .choix-plats button:focus-visible { background:var(--primaire-clair); } .choix-plats small { color:var(--texte-3); font-size:11.5px; } .choix-plats > small { padding:6px 10px; }
+.pied-rubrique { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px; font-size:12px; color:var(--texte-2); } .form-devis .table-devis .pied-rubrique input.petit { width:52px !important; min-width:0; padding:3px 6px; }
+.form-devis .nouvelle-rubrique { margin:12px 0 0; } .cout-menu { margin-top:12px; display:flex; flex-wrap:wrap; gap:6px 20px; align-items:center; } .cout-menu small { flex-basis:100%; color:var(--texte-3); }
+.menu-devis { font-size:12.5px; color:var(--texte-2); margin-top:3px; } .menu-devis span { font-weight:600; }
 .bas-devis { display:flex; justify-content:space-between; gap:24px; flex-wrap:wrap; margin-bottom:16px; }
 .totaux-devis { width:auto; min-width:300px; background:transparent; } .totaux-devis td { padding:5px 10px; border:0; } .totaux-devis .fort td { font-weight:700; font-size:16px; border-top:2px solid var(--primaire); }
 .suivi-devis { max-width:900px; margin-top:12px; } .suivi-devis p { margin:0 0 12px; } .suivi-devis .ligne { margin-bottom:0; align-items:flex-end; } .suivi-devis .ligne + .muted { margin-top:12px; } .numero-devis { white-space:nowrap; } .suivi-devis > :last-child { margin-bottom:0; }
@@ -1459,6 +1469,7 @@ main > .cm, main > .cm-facture { max-width:1500px; }
 .droits-acces-ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--bord); }
 .droits-acces-ligne > span { display: flex; flex-direction: column; font-size: 13.5px; }
 .droits-acces-ligne small { color: var(--texte-2); font-size: 12px; }
+.droits-acces-ligne .droits-acces-alerte { color: var(--orange); font-weight: 500; }
 .droits-acces-niveaux { display: inline-flex; flex: none; border: 1px solid var(--bord-2); border-radius: 8px; overflow: hidden; }
 .droits-acces-niveaux button { background: var(--blanc); color: var(--texte-2); border: 0; border-radius: 0; padding: 6px 10px; font-size: 12.5px; font-weight: 500; }
 .droits-acces-niveaux button + button { border-left: 1px solid var(--bord-2); }

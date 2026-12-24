@@ -1,7 +1,10 @@
 // Devis : totaux, statuts et contrôle de la saisie (sans accès à la base : utilisé aussi par le formulaire, testé par tests/devis.test.ts)
 import { totauxFacture } from "./factures";
+import { lireMenu, PRESTATIONS, type RubriqueMenu } from "./prestations";
 
-export type LigneDevisSaisie = { designation: string; quantite: number; unite: string; prixHT: number; tauxTva: number };
+export type LigneDevisSaisie = { designation: string; quantite: number; unite: string; prixHT: number; tauxTva: number; prestation?: string; menu?: RubriqueMenu[] };
+
+type LigneChiffree = Pick<LigneDevisSaisie, "quantite" | "prixHT" | "tauxTva">;
 
 export const LIBELLE_STATUT_DEVIS: Record<string, string> = { BROUILLON: "Brouillon", ENVOYE: "Envoyé", EXPIRE: "Expiré", ACCEPTE: "Accepté", REFUSE: "Refusé" };
 export const COULEUR_STATUT_DEVIS: Record<string, string> = { BROUILLON: "gris", ENVOYE: "bleu", EXPIRE: "orange", ACCEPTE: "vert", REFUSE: "rouge" };
@@ -19,7 +22,7 @@ export const passagePermis = (de: string, vers: string) => (PASSAGES[de] ?? []).
 const arrondi = (n: number) => Math.round(n * 100) / 100;
 
 /** La remise, en une ligne négative par taux de TVA : la facture préparée depuis le devis donne ainsi le même total. */
-export function lignesRemise(lignes: LigneDevisSaisie[], remise: number): LigneDevisSaisie[] {
+export function lignesRemise(lignes: LigneChiffree[], remise: number): LigneDevisSaisie[] {
   if (!(remise > 0)) return [];
   const { ventilation } = totauxFacture(lignes);
   return ventilation.map((v) => ({
@@ -28,7 +31,7 @@ export function lignesRemise(lignes: LigneDevisSaisie[], remise: number): LigneD
   })).filter((l) => l.prixHT !== 0);
 }
 
-export function totauxDevis(lignes: LigneDevisSaisie[], remise: number, acompte = 0) {
+export function totauxDevis(lignes: LigneChiffree[], remise: number, acompte = 0) {
   const remises = lignesRemise(lignes, remise);
   const t = totauxFacture([...lignes, ...remises]);
   const montantRemise = arrondi(-remises.reduce((s, l) => s + l.prixHT, 0));
@@ -56,10 +59,17 @@ export function lireLignes(json: string): { lignes: LigneDevisSaisie[] } | { err
     if (quantite === null || quantite <= 0) return { erreur: `Ligne ${i + 1} (${designation}) : la quantité doit être un nombre supérieur à zéro.` };
     if (prixHT === null) return { erreur: `Ligne ${i + 1} (${designation}) : indiquez le prix unitaire HT.` };
     if (tauxTva === null || tauxTva < 0 || tauxTva > 100) return { erreur: `Ligne ${i + 1} (${designation}) : choisissez le taux de TVA.` };
-    lignes.push({ designation: designation.slice(0, 500), quantite, unite: String(x?.unite ?? "").trim().slice(0, 30) || "unité", prixHT, tauxTva });
+    const menu = lireMenu(x?.menu), prestation = PRESTATIONS.find((p) => p.cle === x?.prestation)?.cle;
+    lignes.push({ designation: designation.slice(0, 500), quantite, unite: String(x?.unite ?? "").trim().slice(0, 30) || "unité", prixHT, tauxTva, ...(prestation ? { prestation } : {}), ...(menu.length ? { menu } : {}) });
   }
   return { lignes };
 }
+
+/** Ligne lue en base, prête pour le formulaire ou une copie du devis. */
+export const ligneSaisie = (l: { designation: string; quantite: number; unite: string; prixHT: number; tauxTva: number; prestation: string | null; menu: unknown }): LigneDevisSaisie => {
+  const menu = lireMenu(l.menu);
+  return { designation: l.designation, quantite: l.quantite, unite: l.unite, prixHT: l.prixHT, tauxTva: l.tauxTva, ...(l.prestation ? { prestation: l.prestation } : {}), ...(menu.length ? { menu } : {}) };
+};
 
 const nombre = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 /** Ligne de repas : « Déjeuner · Maternelle (80 par jour × 140 jours) », 11 200 repas. */

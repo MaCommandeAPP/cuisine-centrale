@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
     }),
     db.utilisateur.count({ where: { role: "ETABLISSEMENT" } }),
   ]);
-  const sites = await db.siteGestion.findMany({ orderBy: { code: "asc" }, select: { id: true, code: true, nom: true, actif: true } });
+  const sites = await db.siteGestion.findMany({ orderBy: { code: "asc" }, select: { id: true, code: true, nom: true, actif: true, modules: true } });
   const sitesDe = (u: (typeof utilisateurs)[number]) => [...new Map([...u.sitesAttribues, ...u.sitesDiriges].map((x) => [x.id, x])).values()].sort((a, b) => a.code.localeCompare(b.code));
   const base = await urlBase();
   const smtp = await smtpConfigure();
@@ -40,7 +40,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       {supprime && <div className="ok">Compte de {supprime} supprimé.</div>}
       <details className="carte" open={!utilisateurs.length || Boolean(erreur)}>
         <summary><strong>+ Nouveau compte</strong></summary>
-        <div style={{ marginTop: 12 }}><FormUtilisateur modules={MODULES} smtp={smtp} sites={sites} /></div>
+        <div style={{ marginTop: 12 }}><FormUtilisateur modules={MODULES} smtp={smtp} sites={sites} vendus={moi.vendus ?? null} /></div>
       </details>
       <h3>Comptes ({utilisateurs.length})</h3>
       <FiltreTableau cible="liste-utilisateurs" filtres={filtres} placeholder="Rechercher un nom, une adresse, une fonction…" />
@@ -80,7 +80,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
               {!ouvert && inv && <p className="muted" style={{ margin: "6px 0 0" }}>Un lien de connexion est en cours de validité jusqu&apos;au {formatDateHeure(inv.expireLe)}. Pour le revoir, générez-en un nouveau (l&apos;ancien est alors annulé).</p>}
               <details className="modifier-compte">
                 <summary>Modifier la fonction et les droits</summary>
-                <FormUtilisateur u={{ id: u.id, nom: u.nom, email: u.email, fonction: u.fonction, droits: u.droits, secteur: u.secteur, modulesAutorises: u.modulesAutorises, actif: u.actif, sites: sitesDe(u).map((x) => x.id) }} estMoi={u.id === moi.id} modules={MODULES} smtp={smtp} sites={sites} />
+                <FormUtilisateur u={{ id: u.id, nom: u.nom, email: u.email, fonction: u.fonction, droits: u.droits, secteur: u.secteur, modulesAutorises: u.modulesAutorises, actif: u.actif, sites: sitesDe(u).map((x) => x.id) }} estMoi={u.id === moi.id} modules={MODULES} smtp={smtp} sites={sites} vendus={moi.vendus ?? null} />
               </details>
               {u.id !== moi.id && (
                 <details className="supprimer-compte">

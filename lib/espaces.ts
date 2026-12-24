@@ -2,6 +2,7 @@
 import type { SiteGestion } from "@prisma/client";
 import { accueilUtilisateur, peut, sitesAttribues, type UtilisateurConnecte } from "./auth";
 import type { AppModule, EspaceApps, PageApp } from "./apps";
+import { gestionsDevis } from "./acces-devis";
 import { cuisineCourante, gestionActive } from "./contexte";
 import { db } from "./db";
 import { aDroitCuisine, estLimite, libelleFonction, modulesOuverts, pagesEnLecture, type DroitSiege } from "./droits";
@@ -109,6 +110,10 @@ const haccp = (espace: string, temperaturesLivraison: boolean, nc: number): AppM
 const menusParConvive: AppModule = { cle: "menus", titre: "Menus", icone: "menus", detail: "Menus par type de convive", principale: true, pages: [p("/admin/menus", "menus", "Menus par convive")] };
 const monCompte = (href: string): AppModule => ({ cle: "compte", titre: "Mon compte", icone: "utilisateurs", detail: "", sansTuile: true, pages: [p(href, "utilisateurs", "Mon compte")] });
 
+/** Devis depuis le profil : la page fait choisir la gestion, ou l'ouvre s'il n'y en a qu'une. */
+const devisDuProfil = async (u: UtilisateurConnecte): Promise<AppModule[]> => ((await gestionsDevis(u)).visible
+  ? [{ cle: "devis", titre: "Devis", icone: "devis", detail: "Créer, imprimer et suivre les devis", pages: [p("/gestion/devis", "devis", "Devis de mes gestions")] }] : []);
+
 /** Codes de gestion de la personne : synthèse (si ce n'est pas déjà son accueil), données et ouverture de chaque code. */
 function mesGestions(sites: { id: number; code: string; nom: string }[], synthese: boolean): AppModule {
   const codes = sites.length <= 2 ? sites.map((s) => s.code).join(", ") : `${sites.length} codes de gestion`;
@@ -171,6 +176,7 @@ export async function espaceAdministration(u: UtilisateurConnecte): Promise<Espa
           p("/admin/gestion/parametres", "pourcentage", "Taux de charges et TVA"),
         ],
       },
+      ...await devisDuProfil(u),
       {
         ...referentiels, principale: true, ...(v("referentiels") || v("cuisine") ? {} : { detail: "Types de convives, menus" }),
         pages: [
@@ -210,6 +216,7 @@ export async function espaceDirection(u: UtilisateurConnecte): Promise<EspaceApp
         pages: [p("/direction/codes", "cle", "Codes et modules"), p("/direction/envois", "fournisseurs", `Factures des sites${aViser ? ` (${aViser})` : ""}`), p("/direction/cloture", "cle", `Clôture des mois${aValider ? ` (${aValider})` : ""}`)],
       },
       { ...mesGestions(sites.map((s) => ({ ...s, nom: `${s.nom}${s.actif ? "" : " (suspendu)"}` })), false), principale: true },
+      ...await devisDuProfil(u),
       ...appsCuisine(u, true),
       monCompte("/direction/compte"),
     ],
@@ -228,7 +235,7 @@ export async function espaceEquipe(u: UtilisateurConnecte): Promise<EspaceApps> 
     ...(sites.length ? { nom: u.nom, sousTitre: fonctionDe(u), sigle: sigleDe(u.nom), logo: null } : { nom: cuisine, sousTitre: `${u.nom} · ${fonctionDe(u)}`, sigle: null, logo }),
     estProfil: u.role !== "ADMIN", compte: "/compte",
     lecture: pagesEnLecture(u.droits, u.lecture),
-    apps: [...controleGestion(u), ...appsCuisine(u, accueil !== "/"), ...(sites.length ? [mesGestions(sites, accueil !== "/gestion")] : []), monCompte("/compte")],
+    apps: [...controleGestion(u), ...appsCuisine(u, accueil !== "/"), ...await devisDuProfil(u), ...(sites.length ? [mesGestions(sites, accueil !== "/gestion")] : []), monCompte("/compte")],
   };
 }
 

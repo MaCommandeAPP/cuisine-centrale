@@ -1459,6 +1459,7 @@ main > .cm, main > .cm-facture { max-width:1500px; }
 .droits-acces-ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--bord); }
 .droits-acces-ligne > span { display: flex; flex-direction: column; font-size: 13.5px; }
 .droits-acces-ligne small { color: var(--texte-2); font-size: 12px; }
+.droits-acces-ligne .droits-acces-alerte { color: var(--orange); font-weight: 500; }
 .droits-acces-niveaux { display: inline-flex; flex: none; border: 1px solid var(--bord-2); border-radius: 8px; overflow: hidden; }
 .droits-acces-niveaux button { background: var(--blanc); color: var(--texte-2); border: 0; border-radius: 0; padding: 6px 10px; font-size: 12.5px; font-weight: 500; }
 .droits-acces-niveaux button + button { border-left: 1px solid var(--bord-2); }

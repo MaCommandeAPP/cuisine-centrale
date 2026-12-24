@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
+import { exigerRole } from "./auth";
+import { estVendu } from "./modules-vendus";
 import { modifierGestion, clientsDesEffectifs } from "./gestion";
 import { ajouterJours, aujourdhuiISO, versDate } from "./dates";
 import { lignesRemise, lireLignes, lireNombre, passagePermis, VALIDITE_JOURS } from "./devis";
@@ -28,6 +30,15 @@ async function lireDevis(f: FormData) {
   const devis = await db.devis.findFirst({ where: { id: ent(f, "devisId"), siteId }, include: { lignes: { orderBy: { ordre: "asc" } } } });
   if (!devis) redirect(`/gestion/${siteId}/devis`);
   return { u, site, devis, retour: `/gestion/${siteId}/devis/${devis.id}` };
+}
+
+/** Administrateur : ouvre le module Devis sur un code de gestion, depuis l'app Devis de son accueil. */
+export async function ouvrirModuleDevis(f: FormData) {
+  const u = await exigerRole("ADMIN");
+  if (!estVendu(u.vendus, "devis")) redirect("/module-indisponible?module=devis");
+  await db.siteGestion.updateMany({ where: { id: ent(f, "siteId"), NOT: { modules: { has: "devis" } } }, data: { modules: { push: "devis" } } });
+  revalidatePath("/", "layout");
+  redirect("/gestion/devis");
 }
 
 /** Création (sans devisId) ou modification d'un brouillon. En cas d'erreur, la saisie reste à l'écran. */

@@ -1,9 +1,11 @@
 "use client";
 
-import { startTransition, useActionState, useRef, useState } from "react";
+import { Fragment, startTransition, useActionState, useRef, useState } from "react";
 import Link from "next/link";
 import { enregistrerDevis } from "@/lib/actions-devis";
 import { ligneRepas, lireNombre, totauxDevis, type LigneDevisSaisie } from "@/lib/devis";
+import { menuVide, PRESTATIONS, type RubriqueMenu } from "@/lib/prestations";
+import ComposeurMenu, { type FicheDevis } from "./ComposeurMenu";
 import { lignesDuService, prixClient } from "@/lib/repas";
 
 export type ClientDevis = {
@@ -16,23 +18,54 @@ export type EnteteDevis = {
   objet: string; periode: string; date: string; validite: string; remise: string; acompte: string; conditions: string;
 };
 type Tarif = { service: string; convive: string; prixHT: number; tauxTva: number };
-type Ligne = { cle: number; designation: string; quantite: string; unite: string; prixHT: string; tauxTva: string };
+type Ligne = { cle: number; designation: string; quantite: string; unite: string; prixHT: string; tauxTva: string; prestation?: string; menu?: RubriqueMenu[] };
 
 const euros = (n: number) => n.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 const saisie = (n: number | null) => (n === null ? "" : String(n).replace(".", ","));
-const enSaisie = (l: LigneDevisSaisie, cle: number): Ligne => ({ cle, designation: l.designation, quantite: saisie(l.quantite), unite: l.unite, prixHT: saisie(l.prixHT), tauxTva: String(l.tauxTva) });
+const enSaisie = (l: LigneDevisSaisie, cle: number): Ligne => ({ cle, designation: l.designation, quantite: saisie(l.quantite), unite: l.unite, prixHT: saisie(l.prixHT), tauxTva: String(l.tauxTva), prestation: l.prestation, menu: l.menu });
 const vide = (cle: number): Ligne => ({ cle, designation: "", quantite: "1", unite: "unité", prixHT: "", tauxTva: "10" });
 
+const GROUPES = [...new Set(PRESTATIONS.map((p) => p.groupe))];
+
 /** Devis : client (existant ou prospect), repas au tarif du client, lignes libres, remise, acompte, totaux en direct. */
-export default function FormDevis({ siteId, devisId, entete, lignes: initiales, clients, services, convives, tarifs, tva, dejaChiffres, retour }: {
+export default function FormDevis({ siteId, devisId, entete, lignes: initiales, clients, services, convives, tarifs, tva, dejaChiffres, fiches, retour }: {
   siteId: number; devisId?: number; entete: EnteteDevis; lignes: LigneDevisSaisie[]; clients: ClientDevis[]; services: string[]; convives: string[];
-  tarifs: Tarif[]; tva: number[]; dejaChiffres: LigneDevisSaisie[]; retour: string;
+  tarifs: Tarif[]; tva: number[]; dejaChiffres: LigneDevisSaisie[]; fiches: FicheDevis[]; retour: string;
 }) {
   const [etat, envoyer, enCours] = useActionState(enregistrerDevis, {});
   const [e, setE] = useState(entete);
   const [lignes, setLignes] = useState<Ligne[]>(() => initiales.map(enSaisie));
   const suivante = useRef(initiales.length);
   const client = clients.find((c) => String(c.id) === e.etablissementId), mode = client?.mode ?? "REPAS";
+
+  // « liste » : client enregistré ; « autre » : nom saisi librement
+  const [origine, setOrigine] = useState<"liste" | "autre">(entete.etablissementId || (!devisId && clients.length) ? "liste" : "autre");
+  const changerOrigine = (o: "liste" | "autre") => {
+    if (o === origine) return;
+    setOrigine(o);
+    setE((x) => ({ ...x, etablissementId: "", clientNom: "", clientContact: "", clientAdresse: "", clientSiret: "", clientTva: "" }));
+    setRepas((x) => ({ ...depart("REPAS"), parJour: x.parJour, jours: x.jours }));
+  };
+
+  /* Ajout d'une prestation : dernier prix pratiqué pour la même, et menu à composer */
+  const dernierPrix = (cle: string) => dejaChiffres.find((x) => x.prestation === cle);
+  const departPrestation = (cle: string) => { const p = PRESTATIONS.find((x) => x.cle === cle)!, d = dernierPrix(cle); return { cle, prix: saisie(d?.prixHT ?? null), tva: String(d?.tauxTva ?? p.tauxTva) }; };
+  const [prestation, setPrestation] = useState(() => ({ ...departPrestation("buffet_froid"), quantite: "" }));
+  const [manquePrestation, setManquePrestation] = useState("");
+  const [ouverts, setOuverts] = useState<number[]>([]);
+  const choisie = PRESTATIONS.find((x) => x.cle === prestation.cle)!;
+  const ajouterPrestation = () => {
+    const quantite = lireNombre(prestation.quantite);
+    if (!quantite || quantite < 0) return setManquePrestation(`Indiquez la quantité (${choisie.unite}).`);
+    setManquePrestation("");
+    const cle = suivante.current++, menu = menuVide(choisie);
+    setLignes((x) => [...x.filter((y) => y.designation || y.prixHT), { cle, designation: choisie.nom, quantite: saisie(quantite), unite: choisie.unite, prixHT: prestation.prix, tauxTva: prestation.tva, prestation: choisie.cle, menu: menu.length ? menu : undefined }]);
+    if (menu.length) setOuverts((x) => [...x, cle]);
+  };
+  const basculerMenu = (l: Ligne) => {
+    if (!ouverts.includes(l.cle) && !l.menu?.length) changer(l.cle, { menu: menuVide(PRESTATIONS.find((x) => x.cle === (l.prestation ?? "repas_servi"))) });
+    setOuverts((x) => (x.includes(l.cle) ? x.filter((y) => y !== l.cle) : [...x, l.cle]));
+  };
 
   /* Ajout de repas : prix du client, sinon tarif général de la cuisine */
   const elements = services.flatMap((s) => lignesDuService(mode, s));
@@ -79,7 +112,7 @@ export default function FormDevis({ siteId, devisId, entete, lignes: initiales, 
   const chiffrees = lignes.map((l) => ({ designation: l.designation, quantite: lireNombre(l.quantite) ?? 0, unite: l.unite, prixHT: lireNombre(l.prixHT) ?? 0, tauxTva: Number(l.tauxTva) }));
   const remise = lireNombre(e.remise) ?? 0, acompte = lireNombre(e.acompte) ?? 0;
   const t = totauxDevis(chiffrees, remise, acompte);
-  const taux = [...new Set([...tva, ...lignes.map((l) => Number(l.tauxTva)), Number(repas.tva)])].sort((a, b) => a - b);
+  const taux = [...new Set([...tva, ...lignes.map((l) => Number(l.tauxTva)), Number(repas.tva), Number(prestation.tva)])].sort((a, b) => a - b);
   const optionsTva = taux.map((x) => <option key={x} value={x}>{x.toLocaleString("fr-FR")} %</option>);
 
   return (
@@ -91,12 +124,16 @@ export default function FormDevis({ siteId, devisId, entete, lignes: initiales, 
       <div className="deux-colonnes">
         <section className="carte formulaire">
           <h3 style={{ margin: 0 }}>Client</h3>
-          <label className="champ">Client existant
-            <select name="etablissementId" value={e.etablissementId} onChange={(x) => choisirClient(x.target.value)}>
-              <option value="">Nouveau client ou prospect</option>
+          <div className="ligne choix-client" role="radiogroup" aria-label="Client">
+            <label className="coche"><input type="radio" checked={origine === "liste"} onChange={() => changerOrigine("liste")} /> Client de la liste</label>
+            <label className="coche"><input type="radio" checked={origine === "autre"} onChange={() => changerOrigine("autre")} /> Autre client (saisie libre)</label>
+          </div>
+          {origine === "liste" && <label className="champ">Client
+            <select name="etablissementId" value={e.etablissementId} onChange={(x) => choisirClient(x.target.value)} required>
+              <option value="">Choisir un client</option>
               {clients.map((c) => <option key={c.id} value={c.id}>{c.nom} · {c.type}</option>)}
-            </select></label>
-          <label className="champ">Nom sur le devis<input {...champ("clientNom")} required placeholder="Mairie de…, association…" /></label>
+            </select></label>}
+          <label className="champ">{origine === "liste" ? "Nom sur le devis" : "Nom du client"}<input {...champ("clientNom")} required placeholder="Mairie de…, association, particulier…" /></label>
           <label className="champ">À l&apos;attention de<input {...champ("clientContact")} placeholder="facultatif" /></label>
           <label className="champ">Adresse<input {...champ("clientAdresse")} /></label>
           <div className="ligne"><label className="champ">SIRET<input {...champ("clientSiret")} /></label><label className="champ">TVA intracom.<input {...champ("clientTva")} /></label></div>
@@ -110,9 +147,23 @@ export default function FormDevis({ siteId, devisId, entete, lignes: initiales, 
         </section>
       </div>
 
+      <section className="carte">
+        <h3 style={{ margin: "0 0 4px" }}>Ajouter une prestation</h3>
+        <p className="muted" style={{ margin: "0 0 12px" }}>Buffet, cocktail, plateau… Vous composez ensuite son menu avec les fiches recettes. {dernierPrix(prestation.cle) ? "Le prix est celui de votre dernier devis." : ""}</p>
+        <div className="ligne" style={{ margin: 0 }} onKeyDown={(x) => { if (x.key === "Enter" && (x.target as HTMLElement).tagName === "INPUT") { x.preventDefault(); ajouterPrestation(); } }}>
+          <label className="champ">Prestation<select value={prestation.cle} onChange={(x) => setPrestation((y) => ({ ...departPrestation(x.target.value), quantite: y.quantite }))}>
+            {GROUPES.map((g) => <optgroup key={g} label={g}>{PRESTATIONS.filter((p) => p.groupe === g).map((p) => <option key={p.cle} value={p.cle}>{p.nom}</option>)}</optgroup>)}</select></label>
+          <label className="champ">{choisie.unite === "personne" ? "Personnes" : choisie.unite === "heure" ? "Heures" : "Quantité"}<input className="petit" inputMode="decimal" value={prestation.quantite} onChange={(x) => setPrestation({ ...prestation, quantite: x.target.value })} /></label>
+          <label className="champ">Prix HT par {choisie.unite}<input className="petit" inputMode="decimal" value={prestation.prix} onChange={(x) => setPrestation({ ...prestation, prix: x.target.value })} /></label>
+          <label className="champ">TVA<select value={prestation.tva} onChange={(x) => setPrestation({ ...prestation, tva: x.target.value })}>{optionsTva}</select></label>
+          <button type="button" className="second" onClick={ajouterPrestation}>Ajouter la prestation</button>
+        </div>
+        {manquePrestation && <p className="erreur" style={{ margin: "12px 0 0" }} role="alert">{manquePrestation}</p>}
+      </section>
+
       {elements.length > 0 && convives.length > 0 && (
         <section className="carte">
-          <h3 style={{ margin: "0 0 4px" }}>Ajouter des repas</h3>
+          <h3 style={{ margin: "0 0 4px" }}>Ajouter des repas livrés au quotidien</h3>
           <p className="muted" style={{ margin: "0 0 12px" }}>Le prix vient {client ? "des prix de ce client, sinon du tarif général" : "du tarif général"} ; vous pouvez le changer pour ce devis.</p>
           <div className="ligne" style={{ margin: 0 }} onKeyDown={(x) => { if (x.key === "Enter" && (x.target as HTMLElement).tagName === "INPUT") { x.preventDefault(); ajouterRepas(); } }}>
             <label className="champ">Repas<select value={repas.element} onChange={(x) => choisirRepas({ element: x.target.value })}>{elements.map((s) => <option key={s}>{s}</option>)}</select></label>
@@ -127,12 +178,13 @@ export default function FormDevis({ siteId, devisId, entete, lignes: initiales, 
         </section>
       )}
 
-      {!lignes.length ? <p className="carte muted">Aucune ligne pour l&apos;instant. Ajoutez des repas ci-dessus, ou une ligne libre (buffet, livraison, personnel…).</p> : <div className="tableau"><table className="table-gestion table-devis">
+      {!lignes.length ? <p className="carte muted">Aucune ligne pour l&apos;instant. Ajoutez une prestation ou des repas ci-dessus, ou une ligne libre.</p> : <div className="tableau"><table className="table-gestion table-devis">
         <thead><tr><th>Désignation</th><th className="n">Quantité</th><th>Unité</th><th className="n">Prix unitaire HT</th><th>TVA</th><th className="n">Total HT</th><th></th></tr></thead>
         <tbody>
           {lignes.map((l, i) => (
-            <tr key={l.cle}>
-              <td><input className="designation" list="deja-chiffres" value={l.designation} onChange={(x) => nommer(l, x.target.value)} aria-label={`Désignation, ligne ${i + 1}`} /></td>
+            <Fragment key={l.cle}><tr className={ouverts.includes(l.cle) ? "avec-menu" : undefined}>
+              <td><input className="designation" list="deja-chiffres" value={l.designation} onChange={(x) => nommer(l, x.target.value)} aria-label={`Désignation, ligne ${i + 1}`} />
+                <button type="button" className="lien-bouton lien-menu" aria-expanded={ouverts.includes(l.cle)} onClick={() => basculerMenu(l)}>{ouverts.includes(l.cle) ? "Replier le menu" : ((n) => (n ? `Modifier le menu (${n} plat${n > 1 ? "s" : ""})` : "Composer le menu"))((l.menu ?? []).reduce((n, x) => n + x.plats.length, 0))}</button></td>
               <td className="n"><input className="petit" inputMode="decimal" value={l.quantite} onChange={(x) => changer(l.cle, { quantite: x.target.value })} aria-label={`Quantité, ligne ${i + 1}`} /></td>
               <td><input className="unite" value={l.unite} onChange={(x) => changer(l.cle, { unite: x.target.value })} aria-label={`Unité, ligne ${i + 1}`} /></td>
               <td className="n"><input className="petit" inputMode="decimal" value={l.prixHT} onChange={(x) => changer(l.cle, { prixHT: x.target.value })} aria-label={`Prix unitaire HT, ligne ${i + 1}`} /></td>
@@ -144,6 +196,8 @@ export default function FormDevis({ siteId, devisId, entete, lignes: initiales, 
                 <button type="button" className="lien-bouton danger" onClick={() => setLignes((x) => x.filter((y) => y.cle !== l.cle))}>Retirer</button>
               </div></td>
             </tr>
+            {ouverts.includes(l.cle) && <tr className="ligne-menu"><td colSpan={7}><ComposeurMenu siteId={siteId} fiches={fiches} menu={l.menu ?? []} changer={(menu) => changer(l.cle, { menu })} prixHT={lireNombre(l.prixHT)} quantite={lireNombre(l.quantite) ?? 0} /></td></tr>}
+            </Fragment>
           ))}
         </tbody>
       </table></div>}

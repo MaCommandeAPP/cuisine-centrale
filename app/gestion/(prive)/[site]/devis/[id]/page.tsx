@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { exigerSiteGestion, euros } from "@/lib/gestion";
 import { changerStatutDevis, dupliquerDevis, facturerDevis, supprimerDevis } from "@/lib/actions-devis";
 import { COULEUR_STATUT_DEVIS, LIBELLE_STATUT_DEVIS, quantiteEnClair, statutAffiche, totauxDevis } from "@/lib/devis";
+import { rubriquesRemplies } from "@/lib/prestations";
 import { aujourdhuiISO, FUSEAU } from "@/lib/dates";
 import { parametresCuisine } from "@/lib/parametres";
 import { adresseLogo } from "@/lib/logo";
@@ -97,7 +98,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="cadre-lignes"><table className="facture-lignes" data-tableau="defile">
           <thead><tr><th>Désignation</th><th className="n">Quantité</th><th className="n">Prix unitaire HT</th><th className="n">TVA</th><th className="n">Total HT</th></tr></thead>
           <tbody>{d.lignes.map((l) => (
-            <tr key={l.id}><td>{l.designation}</td><td className="n">{quantiteEnClair(l.quantite, l.unite)}</td><td className="n">{euros(l.prixHT, Number.isInteger(Math.round(l.prixHT * 1e6) / 1e4) ? 2 : 4)}</td><td className="n">{nombre(l.tauxTva)} %</td><td className="n">{euros(l.quantite * l.prixHT, 2)}</td></tr>
+            <tr key={l.id}><td>{l.designation}{rubriquesRemplies(l.menu).map((x) => <div key={x.titre} className="menu-devis"><span>{x.titre} :</span> {x.plats.map((y) => y.nom).join(", ")}</div>)}</td><td className="n">{quantiteEnClair(l.quantite, l.unite)}</td><td className="n">{euros(l.prixHT, Number.isInteger(Math.round(l.prixHT * 1e6) / 1e4) ? 2 : 4)}</td><td className="n">{nombre(l.tauxTva)} %</td><td className="n">{euros(l.quantite * l.prixHT, 2)}</td></tr>
           ))}</tbody>
         </table></div>
         <div className="facture-totaux">

@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { exigerSiteGestion } from "@/lib/gestion";
 import { versISO } from "@/lib/dates";
+import { ligneSaisie } from "@/lib/devis";
 import { donneesFormDevis } from "@/lib/donnees-devis";
 import FormDevis from "@/components/gestion/FormDevis";
 
@@ -22,7 +23,7 @@ export default async function Page({ params }: { params: Promise<{ site: string;
       <h2>Modifier le devis {d.numero}</h2>
       {d.envoyeLe && <div className="alerte">Ce devis a déjà été envoyé au client. Après vos changements, renvoyez-lui la nouvelle version et marquez-le de nouveau envoyé.</div>}
       <FormDevis siteId={site.id} devisId={d.id} retour={fiche} {...await donneesFormDevis(site, d.etablissementId)}
-        lignes={d.lignes.map(({ designation, quantite, unite, prixHT, tauxTva }) => ({ designation, quantite, unite, prixHT, tauxTva }))}
+        lignes={d.lignes.map(ligneSaisie)}
         entete={{
           etablissementId: d.etablissementId ? String(d.etablissementId) : "", clientNom: d.clientNom, clientContact: d.clientContact ?? "", clientAdresse: d.clientAdresse ?? "", clientSiret: d.clientSiret ?? "", clientTva: d.clientTva ?? "",
           objet: d.objet ?? "", periode: d.periode ?? "", date: versISO(d.date), validite: versISO(d.validite), remise: pourcent(d.remise), acompte: pourcent(d.acompte), conditions: d.conditions ?? "",

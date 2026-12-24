@@ -1127,6 +1127,8 @@ model LigneDevis {
   unite       String @default("unité")
   prixHT      Float
   tauxTva     Float
+  prestation  String? // clé de lib/prestations.ts (buffet_froid, cocktail_dinatoire…)
+  menu        Json? // plats par rubrique : [{titre, composante, portions, plats: [{recetteId, nom}]}] ; les noms sont figés
   ordre       Int    @default(0)
 }
 

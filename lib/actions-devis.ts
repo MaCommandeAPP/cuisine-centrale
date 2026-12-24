@@ -6,14 +6,34 @@ import { db } from "./db";
 import { exigerRole } from "./auth";
 import { estVendu } from "./modules-vendus";
 import { modifierGestion, clientsDesEffectifs } from "./gestion";
+import { analyseRecette } from "./production";
 import { ajouterJours, aujourdhuiISO, versDate } from "./dates";
-import { lignesRemise, lireLignes, lireNombre, passagePermis, VALIDITE_JOURS } from "./devis";
+import { lignesRemise, ligneSaisie, lireLignes, lireNombre, passagePermis, VALIDITE_JOURS } from "./devis";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string) => txt(f, k) || null;
 const ent = (f: FormData, k: string) => Number(txt(f, k)) || 0;
 const dateOk = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(versDate(v).getTime());
 const err = (chemin: string, m: string): never => redirect(`${chemin}?erreur=${encodeURIComponent(m)}`);
+
+export type CoutsRecettes = { convives: { id: number; nom: string }[]; couts: Record<number, Record<number, number | null>> };
+/** Coût matière d'une portion de chaque fiche (sauces associées comprises), par type de convive ; null si un grammage ou un prix manque. */
+export async function coutsRecettes(siteId: number, ids: number[]): Promise<CoutsRecettes> {
+  await modifierGestion(Number(siteId) || 0, "devis");
+  const demandees = (Array.isArray(ids) ? ids : []).filter((n) => Number.isInteger(n)).slice(0, 400);
+  const ingredients = { include: { produit: { select: { allergenes: true, qteParCond: true, prixCond: true } }, grammages: { select: { typeConviveId: true, quantite: true } } } } as const;
+  const [convives, recettes] = await Promise.all([
+    db.typeConvive.findMany({ where: { actif: true }, orderBy: [{ ordre: "asc" }, { nom: "asc" }], select: { id: true, nom: true } }),
+    db.recette.findMany({ where: { id: { in: demandees } }, include: { ingredients, liees: { include: { enfant: { include: { ingredients } } } } } }),
+  ]);
+  const couts: CoutsRecettes["couts"] = {};
+  for (const r of recettes) {
+    const fiches = [r, ...r.liees.map((l) => l.enfant)], prix = fiches.every((f) => f.ingredients.every((i) => i.produit.prixCond > 0));
+    const analyses = fiches.map((f) => analyseRecette(f, convives).couts);
+    couts[r.id] = Object.fromEntries(convives.map((c) => [c.id, prix && analyses.every((a) => a[c.id] !== null) ? analyses.reduce((t, a) => t + a[c.id]!, 0) : null]));
+  }
+  return { convives, couts };
+}
 
 type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
 /** Numéro suivant du site pour l'année : DE-2026-0001. Verrou par site, pour que deux créations simultanées ne prennent pas le même. */
@@ -106,7 +126,7 @@ export async function dupliquerDevis(f: FormData) {
       siteId: d.siteId, numero: await numeroDevis(tx, d.siteId, date.getUTCFullYear()), date, validite: ajouterJours(date, duree), creePar: u.nom,
       etablissementId: d.etablissementId, clientNom: d.clientNom, clientContact: d.clientContact, clientAdresse: d.clientAdresse, clientSiret: d.clientSiret, clientTva: d.clientTva,
       objet: d.objet, periode: d.periode, remise: d.remise, acompte: d.acompte, conditions: d.conditions,
-      lignes: { create: d.lignes.map(({ designation, quantite, unite, prixHT, tauxTva, ordre }) => ({ designation, quantite, unite, prixHT, tauxTva, ordre })) },
+      lignes: { create: d.lignes.map((l, ordre) => ({ ...ligneSaisie(l), ordre })) },
     },
   }));
   revalidatePath(`/gestion/${d.siteId}`, "layout");

@@ -121,6 +121,13 @@ Présent sur toutes les pages : site public, connexion, application, espaces cli
 - `npm run test:base` : tests avec la base (`DATABASE_URL`) : stock par espace, commandes retenues pour une facture, prévisionnel. Les données de test sont supprimées à la fin.
 - Sur GitHub, le workflow « Tests » lance à chaque modification : vérification des types, `npm test`, migrations sur une base PostgreSQL neuve, contrôle du schéma, données d'exemple et `npm run test:base`.
 
+## Espace Siège
+
+- **Accueil** (`/admin`) : « À traiter » (envois à contrôler, décades non envoyées, mois à clôturer, charges refusées, comptes jamais activés, fiches à compléter), puis l'analyse des sites. Elle s'ouvre sur le dernier mois fini et se règle par mois, trimestre ou année, par directeur, type ou site, avec comparaison à la période précédente, à l'année précédente ou au budget. Le tableau des sites se trie, se filtre, laisse choisir ses colonnes et s'exporte en CSV. « Personnaliser » masque des blocs ; ce choix est retenu dans le navigateur.
+- **Contrôle de gestion** suit l'ordre du mois : Suivi des saisies, Factures, Cessions, Contrôle des comptes, Clôture. Le mois choisi est gardé d'une étape à l'autre.
+- **Suivi des saisies** (`/admin/gestion/suivi`) : avancement de chaque site sur une seule page, avec un message de relance à copier. Ouvert aussi aux comptes qui ont le droit « Clôture des mois ».
+- La recherche rapide (Ctrl/⌘ + K) ouvre directement un site par son nom ou son code.
+
 ## Mise en production
 
 ```bash

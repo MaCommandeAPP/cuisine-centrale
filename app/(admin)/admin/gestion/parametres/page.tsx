@@ -1,3 +1,6 @@
+import { Fragment } from "react";
+import Depliable from "@/components/siege/Depliable";
+import Onglets from "@/components/Onglets";
 import { exigerRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { GROUPES_RUBRIQUES, groupeValide } from "@/lib/compte-calcul";
@@ -24,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
   ]);
   const vides = (n: number) => Array.from({ length: n }, (_, i) => ({ id: -i - 1, libelle: "", tauxPatronal: 0, tauxSalarial: 0 }));
   const formProfil = (p?: (typeof profils)[number]) => (
-    <form key={p?.id ?? "nouveau"} id={`profil-${p?.id ?? "nouveau"}`} action={enregistrerProfilCharges} className="carte profil-charges">
+    <form key={p?.id ?? "nouveau"} action={enregistrerProfilCharges} className="profil-charges">
       <input type="hidden" name="id" value={p?.id ?? ""} />
       <div className="ligne">
         <label className="champ">Profil<input name="nom" defaultValue={p?.nom} required placeholder="Nouveau profil" /></label>
@@ -52,12 +55,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
       {sp.ok && <div className="ok">Enregistré.</div>}
       {sp.erreur && <div className="erreur">{sp.erreur}</div>}
 
-      <h3>Profils de taux de charges</h3>
-      {profils.map((p) => formProfil(p))}
-      <details className="carte"><summary><strong>Ajouter un profil</strong></summary>{formProfil()}</details>
-
-      <h3 id="tva">Taux de TVA</h3>
-      <form action={enregistrerTauxTva} className="carte">
+      <Onglets onglets={[
+        { id: "profils", titre: "Profils de charges", badge: profils.length, contenu: <Fragment key="profils">
+          <p className="muted">Ouvrez un profil pour voir et modifier ses cotisations.</p>
+          {profils.map((p) => <Depliable key={p.id} id={`profil-${p.id}`} titre={`${p.nom} · ${pct(tauxPatronal(p))} de charges patronales · ${p._count.salaries} salarié(s)`}>{formProfil(p)}</Depliable>)}
+          <Depliable id="profil-nouveau" titre="+ Nouveau profil">{formProfil()}</Depliable>
+        </Fragment> },
+        { id: "tva", titre: "Taux de TVA", contenu: <form key="tva" action={enregistrerTauxTva} className="carte">
         <table className="table-cotisations">
           <thead><tr><th className="n">Taux (%)</th><th>Usage</th><th>Actif</th></tr></thead>
           <tbody>
@@ -73,10 +77,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
         </table>
         <p className="muted">Rappel (BOFIP) : 10 % pour les repas consommés sur place et les cantines d'entreprise ; 5,5 % pour les repas fournis par un prestataire aux cantines scolaires et pour certains restaurants de personnes âgées gérés par une commune ou un CCAS ; 20 % pour les boissons alcoolisées. Le taux applicable dépend du statut de chaque site : faites-le valider par votre expert-comptable.</p>
         <button>Enregistrer les taux</button>
-      </form>
-
-      <h3 id="categories">Catégories</h3>
-      <div className="grille-categories">
+      </form> },
+        { id: "categories", titre: "Catégories", contenu: <div key="categories" className="grille-categories">
         {TYPES.map((t) => (
           <div key={t.type} className="carte" style={t.type === "FRAIS" ? { gridColumn: "1 / -1", maxWidth: 760 } : undefined}>
             <h4>{t.titre}</h4>
@@ -92,7 +94,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
             <form action={ajouterCategorieGestion} className="ligne"><input type="hidden" name="type" value={t.type} /><input name="libelle" placeholder="Nouvelle catégorie" required />{t.type === "FRAIS" && <select name="groupe" defaultValue="GENERAUX" aria-label="Ligne du compte">{GROUPES_RUBRIQUES.map((g) => <option key={g.code} value={g.code}>{g.libelle}</option>)}</select>}<button className="second">Ajouter</button></form>
           </div>
         ))}
-      </div>
+      </div> },
+      ]} />
     </>
   );
 }

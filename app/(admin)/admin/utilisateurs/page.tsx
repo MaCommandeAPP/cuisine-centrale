@@ -5,6 +5,7 @@ import { urlBase, smtpConfigure } from "@/lib/acces";
 import { formatDateHeure } from "@/lib/dates";
 import { MODULE_CUISINE, MODULES_GESTION } from "@/lib/modules";
 import { FONCTIONS, libelleDroit, libelleFonction } from "@/lib/droits";
+import Depliable from "@/components/siege/Depliable";
 import FormUtilisateur from "@/components/FormUtilisateur";
 import FiltreTableau from "@/components/FiltreTableau";
 import BoutonCopier from "@/components/BoutonCopier";
@@ -15,9 +16,9 @@ const MODULES = [MODULE_CUISINE, ...MODULES_GESTION].map((m) => ({ cle: m.cle, l
 const sansAccent = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
 const LIB_ROLE: Record<string, string> = { ADMIN: "Administrateur", DIRECTEUR: "Directeur", CUISINE: "Cuisine centrale" };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string; ok?: string; invitation?: string; pour?: string; envoye?: string; supprime?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string; ok?: string; invitation?: string; pour?: string; envoye?: string; supprime?: string; filtre?: string }> }) {
   const moi = await exigerRole("ADMIN");
-  const { erreur, ok, invitation, pour, envoye, supprime } = await searchParams;
+  const { erreur, ok, invitation, pour, envoye, supprime, filtre } = await searchParams;
   const [utilisateurs, nbClients] = await Promise.all([
     db.utilisateur.findMany({
       where: { role: { in: ["ADMIN", "DIRECTEUR", "CUISINE"] } }, orderBy: [{ actif: "desc" }, { nom: "asc" }],
@@ -38,12 +39,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       {erreur && <div className="erreur">{erreur}</div>}
       {ok && <div className="ok">Compte enregistré.</div>}
       {supprime && <div className="ok">Compte de {supprime} supprimé.</div>}
-      <details className="carte" open={!utilisateurs.length || Boolean(erreur)}>
-        <summary><strong>+ Nouveau compte</strong></summary>
-        <div style={{ marginTop: 12 }}><FormUtilisateur modules={MODULES} smtp={smtp} sites={sites} vendus={moi.vendus ?? null} /></div>
-      </details>
+      <Depliable id="nouveau" titre="+ Nouveau compte" ouvert={!utilisateurs.length || Boolean(erreur)}><FormUtilisateur modules={MODULES} smtp={smtp} sites={sites} vendus={moi.vendus ?? null} /></Depliable>
       <h3>Comptes ({utilisateurs.length})</h3>
-      <FiltreTableau cible="liste-utilisateurs" filtres={filtres} placeholder="Rechercher un nom, une adresse, une fonction…" />
+      <FiltreTableau cible="liste-utilisateurs" filtres={filtres} initial={filtre} placeholder="Rechercher un nom, une adresse, une fonction…" />
       <div id="liste-utilisateurs">
         {utilisateurs.map((u) => {
           const fonction = libelleFonction(u.fonction) ?? LIB_ROLE[u.role];

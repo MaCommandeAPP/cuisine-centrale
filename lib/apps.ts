@@ -29,6 +29,8 @@ export type EspaceApps = {
   compte?: string;
   /** Pages en consultation seule : débuts d'adresse, « * » pour un code de gestion */
   lecture?: string[];
+  /** Pages hors des menus, trouvées par la recherche rapide (ouvrir un site, créer un compte…) */
+  raccourcis?: { href: string; titre: string; groupe: string; icone: string }[];
   apps: AppModule[];
 };
 

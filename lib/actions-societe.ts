@@ -25,7 +25,7 @@ export async function enregistrerReglagesSociete(f: FormData) {
   redirect("/admin/parametres?ok=1#emails");
 }
 
-/** Identité de l'entreprise (Administration › Paramètres). */
+/** Identité de l'entreprise (Siège › Paramètres). */
 export async function enregistrerEntreprise(f: FormData) {
   await exigerRole("ADMIN");
   await lireParametres();

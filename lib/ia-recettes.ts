@@ -117,7 +117,7 @@ export async function genererFicheIA(intitule: string, precisions: string | null
     db.produit.findMany({ where: { actif: true }, orderBy: { nom: "asc" }, select: { nom: true, uniteBase: true } }),
     db.recette.findMany({ where: { actif: true }, orderBy: { nom: "asc" }, select: { nom: true, composante: true } }),
   ]);
-  if (!convives.length) throw new ErreurIA("Créez d'abord vos types de convives (Admin › Types de convives) : l'IA en a besoin pour les grammages.");
+  if (!convives.length) throw new ErreurIA("Créez d'abord vos types de convives (Siège › Types de convives) : l'IA en a besoin pour les grammages.");
   const nomsConvives = convives.map((c) => c.nom);
 
   const contexte = [
@@ -149,13 +149,13 @@ export async function genererFicheIA(intitule: string, precisions: string | null
       messages: [{ role: "user", content: `${contexte}\n\n${demande}` }],
     });
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) throw new ErreurIA("La clé de l'API Claude est refusée : vérifiez la clé dans Administration › Paramètres (ou ANTHROPIC_API_KEY dans le fichier .env).");
+    if (e instanceof Anthropic.AuthenticationError) throw new ErreurIA("La clé de l'API Claude est refusée : vérifiez la clé dans Siège › Paramètres (ou ANTHROPIC_API_KEY dans le fichier .env).");
     if (e instanceof Anthropic.PermissionDeniedError) throw new ErreurIA("Le compte Anthropic n'a pas accès à ce modèle ou n'a plus de crédit.");
     if (e instanceof Anthropic.RateLimitError) throw new ErreurIA("Trop de demandes en même temps à l'IA : réessayez dans une minute.");
     if (e instanceof Anthropic.APIConnectionError) throw new ErreurIA("Impossible de joindre l'API Claude (connexion Internet ?).");
     if (e instanceof Anthropic.APIError) throw new ErreurIA(`L'API Claude a répondu une erreur (${e.status ?? "?"}) : ${e.message}`);
     if (e instanceof Error && /api ?key|auth/i.test(e.message)) {
-      throw new ErreurIA("L'IA n'est pas encore branchée : ajoutez la clé de l'API Claude dans Administration › Paramètres › Assistant IA.");
+      throw new ErreurIA("L'IA n'est pas encore branchée : ajoutez la clé de l'API Claude dans Siège › Paramètres › Assistant IA.");
     }
     throw e;
   }
@@ -214,6 +214,6 @@ export async function iaConfiguree() {
 /** Client de l'API Claude avec les identifiants de la société. */
 export async function clientIa(timeout: number) {
   const source = await reglagesIa();
-  if (!source) throw new ErreurIA("L'IA n'est pas encore branchée : ajoutez la clé de l'API Claude dans Administration › Paramètres › Assistant IA.");
+  if (!source) throw new ErreurIA("L'IA n'est pas encore branchée : ajoutez la clé de l'API Claude dans Siège › Paramètres › Assistant IA.");
   return new Anthropic({ ...(source.mode === "cle" && source.apiKey ? { apiKey: source.apiKey } : {}), maxRetries: 2, timeout });
 }

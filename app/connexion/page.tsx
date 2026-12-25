@@ -48,7 +48,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           </form>
         ) : (
           <form action={connexion}>
-            <div><h2>Connexion</h2><p className="sous" style={{ margin: 0 }}>Cuisine, administration et établissements clients.</p></div>
+            <div><h2>Connexion</h2><p className="sous" style={{ margin: 0 }}>Cuisine, siège et établissements clients.</p></div>
             {erreur && <div className="erreur">{erreur}</div>}
             <label className="champ">Adresse e-mail<input name="email" type="email" required autoComplete="username" autoFocus /></label>
             <label className="champ">Mot de passe<input name="motDePasse" type="password" required autoComplete="current-password" /></label>

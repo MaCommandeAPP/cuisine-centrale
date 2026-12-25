@@ -174,7 +174,7 @@ export async function solutionsTournees(date: Date, plan?: Plan, filtre: FiltreC
       resout: e.duree <= dureeMax && e.retard === 0, surcout: 0, ordres: [], departs: [], vehicules: [{ tourneeJourId: t.id, vehiculeId: v.id }], tourneeJourIds: [t.id],
     });
     else if (!solutions.some((x) => x.resout && x.ordres.some((o) => o.tourneeJourId === t.id)))
-      solutions.push({ titre: `Aucun camion libre assez grand pour « ${t.tournee.nom} »`, detail: `${e.charge.toLocaleString("fr-FR")} portions pour ${t.capacitePortions.toLocaleString("fr-FR")} de capacité : déplacez des arrêts vers une autre tournée, ou ajoutez un camion dans Administration > Véhicules puis créez une tournée de plus avec l'assistant.`, resout: false, surcout: 0, ordres: [], departs: [], tourneeJourIds: [t.id] });
+      solutions.push({ titre: `Aucun camion libre assez grand pour « ${t.tournee.nom} »`, detail: `${e.charge.toLocaleString("fr-FR")} portions pour ${t.capacitePortions.toLocaleString("fr-FR")} de capacité : déplacez des arrêts vers une autre tournée, ou ajoutez un camion dans Livraisons > Véhicules puis créez une tournée de plus avec l'assistant.`, resout: false, surcout: 0, ordres: [], departs: [], tourneeJourIds: [t.id] });
   }
   // Les solutions qui règlent le problème d'abord, puis celles qui coûtent le moins de route
   for (const x of solutions) if (!x.tourneeJourIds?.length) x.tourneeJourIds = [...new Set([...x.ordres.map((o) => o.tourneeJourId), ...x.departs.map((d) => d.tourneeJourId)])];

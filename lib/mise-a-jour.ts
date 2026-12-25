@@ -1,4 +1,4 @@
-// Infos de version et demande de mise à jour (bouton Admin › Mise à jour)
+// Infos de version et demande de mise à jour (bouton Siège › Mise à jour)
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile, writeFile, mkdir } from "node:fs/promises";

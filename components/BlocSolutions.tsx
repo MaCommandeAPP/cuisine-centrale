@@ -41,7 +41,7 @@ export default async function BlocSolutions({ date, dateISO, plan, tourneeJourId
           ))}
         </ol>
       ) : problemes.length > 0 ? <p>Aucune réorganisation ne suffit avec les tournées et les camions actuels.</p> : null}
-      {problemes.length > 0 && !liste.some(({ s }) => s.resout) && <p><strong>Il faut une tournée de plus :</strong> lancez l&apos;<Link href={`/livraisons/assistant?date=${dateISO}`}>assistant sur toutes les tournées</Link>, il créera la tournée manquante{c.libres.length ? <> ; véhicule(s) libre(s) ce jour-là : {c.libres.join(", ")}</> : " (aucun véhicule libre ce jour-là : ajoutez-en un dans Administration > Véhicules)"}.</p>}
+      {problemes.length > 0 && !liste.some(({ s }) => s.resout) && <p><strong>Il faut une tournée de plus :</strong> lancez l&apos;<Link href={`/livraisons/assistant?date=${dateISO}`}>assistant sur toutes les tournées</Link>, il créera la tournée manquante{c.libres.length ? <> ; véhicule(s) libre(s) ce jour-là : {c.libres.join(", ")}</> : " (aucun véhicule libre ce jour-là : ajoutez-en un dans Livraisons > Véhicules)"}.</p>}
     </section>
   );
 }

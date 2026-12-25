@@ -45,7 +45,7 @@ export async function avisIAPlacement(d: Donnees): Promise<string> {
       messages: [{ role: "user", content: texte }],
     });
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) throw new ErreurIA("La clé de l'API Claude est refusée : vérifiez la clé dans Administration › Paramètres (ou ANTHROPIC_API_KEY dans le fichier .env).");
+    if (e instanceof Anthropic.AuthenticationError) throw new ErreurIA("La clé de l'API Claude est refusée : vérifiez la clé dans Siège › Paramètres (ou ANTHROPIC_API_KEY dans le fichier .env).");
     if (e instanceof Anthropic.APIConnectionError) throw new ErreurIA("Impossible de joindre l'API Claude (connexion Internet ?).");
     if (e instanceof Anthropic.APIError) throw new ErreurIA(`L'API Claude a répondu une erreur (${e.status ?? "?"}).`);
     if (e instanceof Error && /api ?key|auth/i.test(e.message)) throw new ErreurIA("L'IA n'est pas encore branchée : ajoutez ANTHROPIC_API_KEY dans le fichier .env, puis redémarrez.");

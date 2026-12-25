@@ -2,7 +2,7 @@
 
 Application web organisée en espaces :
 
-- **Administration** (connexion principale, `/admin`) : établissements clients, codes de gestion et modules ouverts par chacun, fiches recettes et référentiels, utilisateurs, paramètres, mise à jour ; ouverture en un clic de la cuisine centrale ou de la gestion de chaque site.
+- **Siège** (connexion principale, `/admin`) : établissements clients, codes de gestion et modules ouverts par chacun, fiches recettes et référentiels, utilisateurs, paramètres, mise à jour ; ouverture en un clic de la cuisine centrale ou de la gestion de chaque site.
 - **Modules ouverts par un code de gestion** : *Cuisine centrale* (commandes, menus, production, livraisons, tournées, chauffeurs, véhicules, fiches recettes et référentiels), *HACCP* et modules de gestion (effectifs, achats et stocks, frais généraux, personnel et paie, ventes, facturation, budget et rapport), cochés par l'administrateur à la création du code.
 - **Référentiels et cuisine** : types de convives, fournisseurs, catalogue produits, fiches recettes avec grammages par type de convive (rédaction assistée par IA, fiches associées comme la sauce d’un plat), établissements (jours et repas servis 7j/7 midi et soir, heure limite, nombre de plats au choix, coefficient de portion), menus, commandes reçues, plan de production.
 - **Prévisionnel** (Commandes reçues) : colonnes « Prévi. » et « Réel » en nombre de repas par client. « Générer le prévisionnel » reprend les commandes réelles d'un jour passé, ou jour par jour celles d'une semaine passée, pour tous les clients ou les clients cochés, sur le jour affiché ou toute sa semaine. Le plan de production, les conditionnements et les besoins d'achats se calculent au choix sur le réel ou sur le prévisionnel : les repas prévus sont alors répartis sur les plats du menu d'après les habitudes du jour de référence (composantes prises, part végétarienne, options, textures). Les livraisons et les factures restent sur le réel. Les colonnes Épicerie, Stock de secours et Pique-nique sont en place, leur saisie viendra avec les autres prestations.
@@ -23,7 +23,7 @@ Application web organisée en espaces :
 4. les bons d'allotissement par établissement, dans l'ordre des tournées ;
 5. les étiquettes (estampille avec numéro d'agrément, lot, allergènes, date de fabrication, DLC).
 
-« Générer la production » calcule les conditionnements et les poids d'un ou plusieurs jours et les **enregistre** dans « Plans enregistrés » (une nouvelle version seulement si quelque chose a changé). Le plan s'affiche aussi en onglets et peut être **enregistré** : il est figé tel quel (versions successives conservées) et reste consultable et imprimable dans « Plans enregistrés », même si les recettes ou les commandes changent ensuite. Le numéro d'agrément et les mentions d'étiquette se règlent dans Administration > Paramètres.
+« Générer la production » calcule les conditionnements et les poids d'un ou plusieurs jours et les **enregistre** dans « Plans enregistrés » (une nouvelle version seulement si quelque chose a changé). Le plan s'affiche aussi en onglets et peut être **enregistré** : il est figé tel quel (versions successives conservées) et reste consultable et imprimable dans « Plans enregistrés », même si les recettes ou les commandes changent ensuite. Le numéro d'agrément et les mentions d'étiquette se règlent dans Siège > Paramètres.
 
 ## Comptes et droits
 
@@ -37,7 +37,7 @@ Application web organisée en espaces :
 | Site en gestion | La gestion de son site, connexion par code de gestion ; plus l'application cuisine si l'option « cuisine centrale » est cochée |
 | Établissement | Uniquement les commandes des sites auxquels son adresse e-mail est autorisée, jusqu'à l'heure limite |
 
-**Fonctions et droits** (Administration › Utilisateurs) : l'administrateur choisit la fonction (Administrateur, Directeur de secteur, Chef de secteur, Directeur de cuisine centrale, Chef de cuisine, Chef gérant, Chargé de clientèle). Elle pré-coche des droits, que l'administrateur ajuste librement : Administration complète, Direction de secteur, Production, Livraisons, Clients, Fiches et référentiels, HACCP. Chaque page et chaque action vérifie le droit correspondant ; le menu n'affiche que les parties autorisées. Une barre de recherche et des filtres (par fonction, comptes non activés, désactivés) aident à retrouver un compte.
+**Fonctions et droits** (Siège › Utilisateurs) : l'administrateur choisit la fonction (Administrateur, Directeur de secteur, Chef de secteur, Directeur de cuisine centrale, Chef de cuisine, Chef gérant, Chargé de clientèle). Elle pré-coche des droits, que l'administrateur ajuste librement : Administration complète, Direction de secteur, Production, Livraisons, Clients, Fiches et référentiels, HACCP. Chaque page et chaque action vérifie le droit correspondant ; le menu n'affiche que les parties autorisées. Une barre de recherche et des filtres (par fonction, comptes non activés, désactivés) aident à retrouver un compte.
 
 **Codes de gestion attribués** : à la création ou à la modification d'un compte, l'administrateur coche un ou plusieurs codes de gestion. Elle ne voit pas les autres codes. L'équipe d'une cuisine centrale arrive à la connexion sur ses apps et la journée de la cuisine ; un compte qui n'a que d'autres sites (chef gérant…) arrive sur ses apps et la synthèse de ses codes. Pour un directeur, les codes cochés sont ceux dont il devient le directeur. Le code de gestion du site ouvert est affiché en haut de l'accueil, puis en grand en haut à gauche du menu de chaque app.
 
@@ -51,7 +51,7 @@ Application web organisée en espaces :
 
 **Téléphone et tablette** : quand un tableau est plus large que l'écran, `components/TableauxMobiles.tsx` l'affiche en fiches (une par ligne) sur téléphone, ou le fait défiler de côté avec la première colonne figée. Sur tablette, seules les lignes à remplir passent en fiches. Pour garder un tableau en grille, ajoutez `data-tableau="defile"`. Les règles sont dans `lib/tableaux-mobiles.ts`.
 
-**Ouverture d'une gestion et retour au profil** : pour entrer dans une gestion (depuis « Mes gestions », l'administration, la direction ou la liste « Changer d'établissement »), une page demande de valider le code de gestion, pré-rempli. Tant que la gestion est ouverte, tous les modules (cuisine centrale, livraisons, fiches et référentiels, commandes fournisseurs, HACCP, saisies) sont les apps de cette gestion et ne concernent qu'elle. Le bouton « Mon profil », en haut de l'écran, referme la gestion et ramène au profil (administration, direction ou accueil de l'équipe) pour en choisir une autre. Le nom de l'onglet du navigateur reprend la page puis le code et le nom de la gestion ouverte (ou le nom du profil).
+**Ouverture d'une gestion et retour au profil** : pour entrer dans une gestion (depuis « Mes gestions », le siège, la direction ou la liste « Changer d'établissement »), une page demande de valider le code de gestion, pré-rempli. Tant que la gestion est ouverte, tous les modules (cuisine centrale, livraisons, fiches et référentiels, commandes fournisseurs, HACCP, saisies) sont les apps de cette gestion et ne concernent qu'elle. Le bouton « Mon profil », en haut de l'écran, referme la gestion et ramène au profil (siège, direction ou accueil de l'équipe) pour en choisir une autre. Le nom de l'onglet du navigateur reprend la page puis le code et le nom de la gestion ouverte (ou le nom du profil).
 
 **Lien de connexion** : en créant un compte sans mot de passe, l'administrateur obtient un lien (`/invitation/…`, valable 7 jours, une seule fois) à remettre à la personne. Elle choisit son mot de passe et arrive directement dans son espace. Le même bouton sert pour un mot de passe oublié (un nouveau lien annule le précédent). « Supprimer ce compte » (avec confirmation) supprime définitivement un compte ; pour une absence temporaire, décochez plutôt « Compte actif ». Avec un serveur SMTP configuré, le lien peut aussi partir par e-mail.
 
@@ -64,7 +64,7 @@ Relié au module **Fiches et référentiels** (catalogue produits, fournisseurs,
 - **Envoi** selon la fiche fournisseur : e-mail avec le bon de commande (SMTP), **EDI** (fichier EDIFACT ORDERS D96A avec GLN et EAN, à déposer sur la plateforme EDI du fournisseur), portail ou téléphone. Accusé de réception du fournisseur (n° de confirmation, date confirmée).
 - **Réception** : quantités et prix facturés, n° de lot, DLC, température, refus avec motif. Elle met à jour le stock et les prix du catalogue (historique : **mercuriale**), crée la réception et les lots dans le HACCP (traçabilité, non-conformité pour chaque refus) et, pour un code de gestion avec le module Achats, la facture d'achat de denrées (par famille, avec la catégorie EGalim).
 - **Fiches et référentiels → commandes** : sur la fiche fournisseur, mode d'envoi, e-mail de commande, franco, frais de port, jours de livraison, heure limite, n° client, GLN ; sur la fiche produit, référence, EAN, TVA, stock minimum, plus l'historique des prix et des commandes.
-- **Droits** : droit « Commandes fournisseurs » pour les comptes de l'équipe ; modules « Fiches et référentiels » et « Commandes fournisseurs » cochables sur chaque code de gestion (un site commande pour lui-même ; les besoins calculés restent à la cuisine centrale). GLN de la cuisine dans Administration › Paramètres.
+- **Droits** : droit « Commandes fournisseurs » pour les comptes de l'équipe ; modules « Fiches et référentiels » et « Commandes fournisseurs » cochables sur chaque code de gestion (un site commande pour lui-même ; les besoins calculés restent à la cuisine centrale). GLN de la cuisine dans Siège › Paramètres.
 
 Mots de passe hachés (scrypt), sessions de 14 jours en cookie `httpOnly`, blocage de 15 minutes après 5 essais ratés. Chaque page et chaque action vérifie le rôle côté serveur. Au premier lancement (base vide), la page de connexion crée le compte administrateur.
 
@@ -148,7 +148,7 @@ Tâche planifiée de verrouillage (les pages cuisine verrouillent aussi à l'ouv
 | `lib/production.ts` | Verrouillage automatique, calcul de production, coût et allergènes des recettes |
 | `lib/dates.ts` | Dates de service et heures limites (heure de Paris) |
 | `lib/constantes.ts` | Allergènes, composantes, régimes, textures, types d'établissement |
-| `app/admin/*` | Écrans d'administration |
+| `app/admin/*` | Écrans du siège |
 | `app/commandes`, `app/production` | Écrans cuisine |
 | `app/client/*` | Site de commande des établissements |
 | `components/FormCommande.tsx` | Formulaire de commande (client et correction cuisine) |
@@ -223,11 +223,11 @@ Dans la fiche d'une société : chiffres d'usage (comptes, codes de gestion, cli
 
 Si l'hébergeur bloque les ports d'envoi (c'est le cas des VPS OVHcloud en « Local Zone », comme Madrid), mettez `brevo://` suivi d'une clé API Brevo à la place de l'adresse SMTP : l'envoi passe alors par HTTPS.
 
-Chaque société renseigne son serveur d'e-mails (SMTP) et sa clé de l'API Claude dans *Administration › Paramètres, e-mails et IA*. Ceux de votre `.env` ne servent à une société que si vous cochez « Peut utiliser mon serveur d'e-mails et ma clé IA » sur sa fiche.
+Chaque société renseigne son serveur d'e-mails (SMTP) et sa clé de l'API Claude dans *Siège › Paramètres, e-mails et IA*. Ceux de votre `.env` ne servent à une société que si vous cochez « Peut utiliser mon serveur d'e-mails et ma clé IA » sur sa fiche.
 
 ### Mises à jour et tâches planifiées
 
-- Espace éditeur › **Mise à jour** : installe la nouvelle version, met à jour la base de **chaque** société, redémarre. Le bouton « Mise à jour » disparaît de l'administration des sociétés.
+- Espace éditeur › **Mise à jour** : installe la nouvelle version, met à jour la base de **chaque** société, redémarre. Le bouton « Mise à jour » disparaît du siège des sociétés.
 - `npm run editeur -- migrer` met à niveau toutes les bases à la main ; `npm run editeur -- liste` liste les sociétés.
 - `npm run verrouillage` (tâche cron) verrouille les commandes de toutes les sociétés actives.
 - `npm run db:seed` refuse de tourner en mode plusieurs sociétés (sauf `-- --demo-confirmee`), pour ne jamais mettre de démonstration chez un client.
@@ -245,7 +245,7 @@ Rien n'est effacé, et aucun client n'a d'adresse e-mail. Seuls les produits san
 
 ## Vider la base (repartir d'une application vierge)
 
-Administration › Réglages › **Vider la base** : tapez `VIDER` puis validez. Tout est supprimé (clients, recettes, produits, fournisseurs, menus, commandes, tournées, codes de gestion, HACCP, comptes non administrateur), sauf les comptes administrateur (même mot de passe) et les taux de TVA / charges par défaut.
+Siège › Réglages › **Vider la base** : tapez `VIDER` puis validez. Tout est supprimé (clients, recettes, produits, fournisseurs, menus, commandes, tournées, codes de gestion, HACCP, comptes non administrateur), sauf les comptes administrateur (même mot de passe) et les taux de TVA / charges par défaut.
 
 En ligne de commande, dans le dossier de l'application : `npm run db:vider` (demande de taper VIDER). Sauvegarde préalable possible : `pg_dump cuisine > sauvegarde.sql`.
 
@@ -260,7 +260,7 @@ Attention : `npm run db:seed` remet les données de démonstration (et efface to
 
 L'accueil présente les apps autorisées à la création du compte (production, livraisons, clients, fiches, commandes fournisseurs, HACCP). L'app **Mes gestions** réunit la liste de ses codes de gestion et la synthèse de ses codes, au choix **cumulée** (tous mes codes) ou **code par code**, au mois ou en cumul depuis janvier. Le choix code par code existe aussi dans la vue consolidée de l'administrateur et de la direction.
 
-**Données de mes gestions** (app « Mes gestions » de l'équipe et de la direction, « Codes de gestion » de l'administration) : consultation de toutes les saisies des codes de gestion attribués, par onglet (effectifs, achats et EGalim, frais généraux, ventes, factures, personnel, stocks), **cumulées** avec une colonne par code, ou **code par code**, au mois ou en cumul depuis janvier. Pour saisir, on ouvre le code de gestion.
+**Données de mes gestions** (app « Mes gestions » de l'équipe et de la direction, « Codes de gestion » du siège) : consultation de toutes les saisies des codes de gestion attribués, par onglet (effectifs, achats et EGalim, frais généraux, ventes, factures, personnel, stocks), **cumulées** avec une colonne par code, ou **code par code**, au mois ou en cumul depuis janvier. Pour saisir, on ouvre le code de gestion.
 
 Le menu d'un membre de l'équipe qui a des codes de gestion s'intitule « Mon profil » ; le module HACCP s'ouvre dans ce menu (plus d'écran séparé).
 

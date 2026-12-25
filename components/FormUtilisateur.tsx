@@ -79,7 +79,7 @@ export default function FormUtilisateur({ u, estMoi, modules, smtp, sites, vendu
         </>}
       </>}
       <p className="muted" style={{ margin: "4px 0 8px" }}>
-        {!droits.some((d) => !d.startsWith("g:")) ? "Donnez au moins un accès, ou attribuez un code de gestion." : role === "ADMIN" ? "Accès complet à l'administration et à tous les modules." : role === "DIRECTEUR" ? "Arrive dans l'espace Direction (codes de gestion de son secteur)" + (droits.some((d) => d !== "direction") ? ", avec aussi l'accès cuisine centrale coché." : ".") : aDroitCuisine(lireDroits(droits).droits) ? "Arrive dans son espace et ne voit que les parties ouvertes." : "Arrive dans son espace, avec ses gestions et les parties ouvertes."}
+        {!droits.some((d) => !d.startsWith("g:")) ? "Donnez au moins un accès, ou attribuez un code de gestion." : role === "ADMIN" ? "Accès complet au siège et à tous les modules." : role === "DIRECTEUR" ? "Arrive dans l'espace Direction (codes de gestion de son secteur)" + (droits.some((d) => d !== "direction") ? ", avec aussi l'accès cuisine centrale coché." : ".") : aDroitCuisine(lireDroits(droits).droits) ? "Arrive dans son espace et ne voit que les parties ouvertes." : "Arrive dans son espace, avec ses gestions et les parties ouvertes."}
       </p>
       {!droits.includes("admin") && (
         <fieldset className="coches sites-attribues">

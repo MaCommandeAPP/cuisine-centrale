@@ -51,7 +51,7 @@ setInterval(async () => {
   unlinkSync(DEMANDE);
   console.log("\n[demarrer] Mise à jour demandée depuis l'admin…");
   const ok = await mettreAJour({ prod });
-  console.log(ok ? "[demarrer] Mise à jour installée, redémarrage de l'application…" : "[demarrer] La mise à jour a échoué (voir Admin › Mise à jour). Redémarrage de l'application…");
+  console.log(ok ? "[demarrer] Mise à jour installée, redémarrage de l'application…" : "[demarrer] La mise à jour a échoué (voir Siège › Mise à jour). Redémarrage de l'application…");
   ecrireEtat({ redemarrage: "en_cours" });
   await stopper();
   lancer();

@@ -70,7 +70,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
             {p.type === "IMPOSSIBLE" && <Link className="bouton second" href="/allotissement/local">Ajouter des étagères</Link>}
             <Link className="bouton second" href={`/allotissement?client=${id}`}>Voir en 3D</Link>
           </div>
-          {!ia && <p className="muted">L&apos;avis de l&apos;IA est disponible quand l&apos;API Claude est branchée (clé dans Administration › Paramètres).</p>}
+          {!ia && <p className="muted">L&apos;avis de l&apos;IA est disponible quand l&apos;API Claude est branchée (clé dans Siège › Paramètres).</p>}
         </div>
       )}
     </>

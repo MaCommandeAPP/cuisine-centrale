@@ -69,7 +69,7 @@ export default async function Page({ params, searchParams }: {
 
       <h3>Ouvrir un module (pour tester)</h3>
       <div className="carte ligne">
-        {[["/admin", "Administration"], ["/", "Cuisine centrale"], ["/allotissement", "Allotissement"], ["/conditionnement", "Conditionnement"], ["/haccp/cuisine", "HACCP"], ["/commandes-fournisseurs", "Commandes fournisseurs"], ["/chauffeur", "Espace chauffeur"], ["/client", "Site de commande des clients"]].map(([c, l]) => (
+        {[["/admin", "Siège"], ["/", "Cuisine centrale"], ["/allotissement", "Allotissement"], ["/conditionnement", "Conditionnement"], ["/haccp/cuisine", "HACCP"], ["/commandes-fournisseurs", "Commandes fournisseurs"], ["/chauffeur", "Espace chauffeur"], ["/client", "Site de commande des clients"]].map(([c, l]) => (
           <a key={c} href={`${url}${c}`} target="_blank" rel="noreferrer" className="bouton second">{l}</a>
         ))}
       </div>

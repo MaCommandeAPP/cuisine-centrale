@@ -95,7 +95,7 @@ npm run demarrer
 
 Ouvrez **http://localhost:3000** dans votre navigateur. Pour arrêter : `Ctrl + C` dans le Terminal.
 
-`npm run demarrer` fait la même chose que `npm run dev`, et redémarre en plus l'application toute seule quand vous cliquez sur **Admin › Réglages › Mise à jour** (voir étape 6).
+`npm run demarrer` fait la même chose que `npm run dev`, et redémarre en plus l'application toute seule quand vous cliquez sur **Siège › Réglages › Mise à jour** (voir étape 6).
 
 ### Se connecter
 
@@ -111,17 +111,17 @@ Ouvrez **http://localhost:3000** dans votre navigateur. Pour arrêter : `Ctrl + 
 | Directeur de secteur | directeur@demo.fr | demo-directeur-2026 |
 | Site en gestion (page http://localhost:3000/gestion/connexion) | code GES-0001, GES-0002 ou GES-0003 (cuisine centrale) | demo-gestion-2026 |
 
-Les comptes de l'équipe se créent ensuite dans **Administration > Utilisateurs** : choisissez la fonction, ajustez les droits cochés et laissez le mot de passe vide pour obtenir un **lien de connexion** à remettre à la personne (valable 7 jours) ; elle y choisit son mot de passe. Le module **Commandes fournisseurs** (menu de la cuisine centrale) contient des bons de démonstration : BC-2026-0002 est envoyé en EDI (bouton « Fichier EDI »), et « Besoins et propositions » calcule les commandes à partir des commandes clients des jours suivants. Le compte de démonstration chef@demo.fr (Chef de cuisine) n'est pas encore activé : cliquez « Générer le lien de connexion » sur sa fiche pour essayer.
+Les comptes de l'équipe se créent ensuite dans **Siège > Utilisateurs** : choisissez la fonction, ajustez les droits cochés et laissez le mot de passe vide pour obtenir un **lien de connexion** à remettre à la personne (valable 7 jours) ; elle y choisit son mot de passe. Le module **Commandes fournisseurs** (menu de la cuisine centrale) contient des bons de démonstration : BC-2026-0002 est envoyé en EDI (bouton « Fichier EDI »), et « Besoins et propositions » calcule les commandes à partir des commandes clients des jours suivants. Le compte de démonstration chef@demo.fr (Chef de cuisine) n'est pas encore activé : cliquez « Générer le lien de connexion » sur sa fiche pour essayer.
 
 **Organisation de l'application**
 
-- **Page de connexion principale** (http://localhost:3000/connexion) : l'administrateur arrive dans l'**Administration**, où chaque partie est une app à ouvrir d'un clic : établissements clients, codes de gestion et leurs modules, fiches recettes, catalogue produits, fournisseurs, types de convives, utilisateurs, paramètres et mise à jour. Le tableau de bord ouvre en un clic la cuisine centrale ou la gestion de n'importe quel site.
-- **Codes de gestion** (http://localhost:3000/gestion/connexion) : à la création d'un code (Administration › Codes et modules), cochez les modules qu'il ouvre : *Cuisine centrale* (commandes, menus, production, livraisons, tournées, chauffeurs, véhicules) et les modules de gestion (effectifs, achats et stocks, frais généraux, personnel et paie, ventes, facturation, budget et rapport). Un code qui n'ouvre que la cuisine centrale arrive directement dedans. Les modules se modifient à tout moment dans les réglages du site.
+- **Page de connexion principale** (http://localhost:3000/connexion) : l'administrateur arrive dans le **Siège**, où chaque partie est une app à ouvrir d'un clic : établissements clients, codes de gestion et leurs modules, fiches recettes, catalogue produits, fournisseurs, types de convives, utilisateurs, paramètres et mise à jour. Le tableau de bord ouvre en un clic la cuisine centrale ou la gestion de n'importe quel site.
+- **Codes de gestion** (http://localhost:3000/gestion/connexion) : à la création d'un code (Siège › Codes et modules), cochez les modules qu'il ouvre : *Cuisine centrale* (commandes, menus, production, livraisons, tournées, chauffeurs, véhicules) et les modules de gestion (effectifs, achats et stocks, frais généraux, personnel et paie, ventes, facturation, budget et rapport). Un code qui n'ouvre que la cuisine centrale arrive directement dedans. Les modules se modifient à tout moment dans les réglages du site.
 - **Comptes cuisine centrale** (Directeur de cuisine centrale, Chef de cuisine, Chef gérant, Chargé de clientèle) : accès aux seules parties du module cuisine centrale cochées par l'administrateur (Production, Livraisons, Clients, Fiches et référentiels, HACCP).
 
-**Directeurs de secteur** : dans **Administration › Utilisateurs**, créez un compte de fonction « Directeur de secteur » ou « Chef de secteur » (droit « Direction de secteur »). Indiquez son secteur et cochez les modules qu'il pourra ouvrir sur ses codes (par défaut les modules de gestion, sans cuisine centrale ni HACCP). Le directeur se connecte sur la page principale avec son e-mail et arrive dans son espace **Direction** : tableau de bord consolidé de ses sites, création des codes de gestion de son secteur, ouverture de chaque site en un clic, et visa des envois de factures (le siège les contrôle ensuite). Un code existant se rattache à un directeur dans ses réglages ou à la création. Compte de démonstration : directeur@demo.fr / demo-directeur-2026 (sites GES-0001 et GES-0002).
+**Directeurs de secteur** : dans **Siège › Utilisateurs**, créez un compte de fonction « Directeur de secteur » ou « Chef de secteur » (droit « Direction de secteur »). Indiquez son secteur et cochez les modules qu'il pourra ouvrir sur ses codes (par défaut les modules de gestion, sans cuisine centrale ni HACCP). Le directeur se connecte sur la page principale avec son e-mail et arrive dans son espace **Direction** : tableau de bord consolidé de ses sites, création des codes de gestion de son secteur, ouverture de chaque site en un clic, et visa des envois de factures (le siège les contrôle ensuite). Un code existant se rattache à un directeur dans ses réglages ou à la création. Compte de démonstration : directeur@demo.fr / demo-directeur-2026 (sites GES-0001 et GES-0002).
 
-**Clients** : les établissements clients font partie du module cuisine centrale (groupe « Clients » du menu), et restent accessibles depuis l'administration.
+**Clients** : les établissements clients font partie du module cuisine centrale (groupe « Clients » du menu), et restent accessibles depuis le siège.
 
 **Menus multiples** : dans **Cuisine centrale › Menus**, chaque menu a son onglet. « + Nouveau menu » crée un menu (par exemple « Menu EHPAD ») et permet de l'attribuer à un code de gestion : le responsable de ce code le retrouve dans « Menus du site » et peut le modifier. Sur la fiche de chaque établissement, « Menu proposé » choisit le menu qu'il commande. « Réglages du menu » permet de le renommer, de changer de code, de le désactiver ou de le supprimer.
 
@@ -131,12 +131,12 @@ Deux espaces sont disponibles :
 
 | Espace | Adresse | Pour qui |
 | --- | --- | --- |
-| Cuisine et administration | http://localhost:3000 (connexion par mot de passe) | Vous et l'équipe cuisine |
+| Cuisine et siège | http://localhost:3000 (connexion par mot de passe) | Vous et l'équipe cuisine |
 | Site de commande des établissements | le **lien d'accès** propre à chaque établissement | Les clients |
 
 #### Accès des établissements (sans mot de passe)
 
-À la création d'un établissement, un lien d'accès est généré. Il se trouve sur la fiche de l'établissement (**Administration > Établissements**, carte « Accès client ») avec un bouton pour le copier, et un bouton pour le régénérer si le lien a circulé. Sur cette même carte, vous ajoutez les adresses e-mail autorisées.
+À la création d'un établissement, un lien d'accès est généré. Il se trouve sur la fiche de l'établissement (**Siège > Établissements**, carte « Accès client ») avec un bouton pour le copier, et un bouton pour le régénérer si le lien a circulé. Sur cette même carte, vous ajoutez les adresses e-mail autorisées.
 
 Le client ouvre le lien, saisit son adresse, et reçoit par e-mail un lien de connexion valable 15 minutes. Une même adresse peut être autorisée sur plusieurs établissements : elle passe de l'un à l'autre depuis le haut de son espace.
 
@@ -157,7 +157,7 @@ Pour essayer avec les données d'exemple : le Terminal affiche les liens des 3 �
 On livre la veille de la consommation : le plan de livraison du lundi apporte les repas du mardi (les plats sont fabriqués le lundi).
 
 1. **Réglages > Paramètres** : vérifiez l'adresse de la cuisine (sa position GPS est calculée automatiquement), la durée maximale d'une tournée (7 h par défaut, du départ au retour), les jours de livraison et, si vous le souhaitez, « Itinéraires routiers réels » pour des temps de trajet calculés sur la route (nécessite Internet), « Éviter les péages par défaut » et le nombre de portions par conteneur isotherme.
-2. **Administration > Véhicules** puis **Chauffeurs** : créez la flotte et les chauffeurs. Pour un véhicule, choisissez un « Modèle courant » (Iveco Daily, Renault Master, Ducato…) : marque, configuration L/H, dimensions utiles et charge utile se remplissent (valeurs indicatives, à vérifier sur la fiche du carrossier) et la capacité en conteneurs se calcule. Indiquez l'énergie, et l'autonomie réelle pour un véhicule électrique.
+2. **Livraisons > Véhicules** puis **Chauffeurs** : créez la flotte et les chauffeurs. Pour un véhicule, choisissez un « Modèle courant » (Iveco Daily, Renault Master, Ducato…) : marque, configuration L/H, dimensions utiles et charge utile se remplissent (valeurs indicatives, à vérifier sur la fiche du carrossier) et la capacité en conteneurs se calcule. Indiquez l'énergie, et l'autonomie réelle pour un véhicule électrique.
 3. Sur chaque fiche établissement, l'adresse complète (avec code postal et ville) suffit : la position GPS est calculée à l'enregistrement. Indiquez si besoin une heure limite de livraison (« Livrer avant ») et le temps de déchargement.
 4. **Livraisons > Assistant de tournées** : l'assistant propose les meilleures tournées (le moins de route possible, 7 h maximum, heures limites respectées), avec le gain par rapport à l'organisation actuelle et le choix avec ou sans péage. La carte (fond OpenStreetMap, nécessite Internet) montre les itinéraires, les stations-service avec leurs prix et les bornes de recharge à moins de 1,2 km des trajets ; cliquez sur un repère pour le détail. Onglet « Tournées types » pour réorganiser toutes les tournées, onglet « Livraisons d'un jour » pour optimiser une date. Choisissez « Toutes les tournées » ou une seule tournée pour revoir uniquement son ordre de passage. Les horaires de réception de chaque client (fiche établissement : à partir de, livrer avant, fermeture) sont respectés. Cliquez « Appliquer », puis ajustez à la main si besoin.
 5. **Une tournée ne tient pas dans les temps ?** Dans le plan de livraison, le bloc « Comment rentrer dans les temps » propose des solutions concrètes (déplacer tel arrêt vers telle tournée, revoir l'ordre de passage, avancer le départ), avec le gain : cliquez « Appliquer » sur celle qui vous convient.

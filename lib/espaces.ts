@@ -160,7 +160,7 @@ export async function espaceAdministration(u: UtilisateurConnecte): Promise<Espa
   // Plusieurs sociétés : seuls les modules vendus à la société apparaissent
   const v = (cle: string) => estVendu(u.vendus, cle);
   return {
-    contexte: `${u.nom} · Administration`, accueil: "/admin", nom: "Administration", sousTitre: u.nom, sigle: null, logo: await adresseLogo(), estProfil: true, compte: "/compte",
+    contexte: `${u.nom} · Siège`, accueil: "/admin", nom: "Siège", sousTitre: u.nom, sigle: null, logo: await adresseLogo(), estProfil: true, compte: "/compte",
     apps: [
       ...(v("cuisine") ? [clients] : []),
       {

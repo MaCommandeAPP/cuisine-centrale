@@ -1,4 +1,4 @@
-// Réglages d'envoi des e-mails et de l'IA propres à la société (Administration › Paramètres).
+// Réglages d'envoi des e-mails et de l'IA propres à la société (Siège › Paramètres).
 // Installation classique : à défaut, ceux du fichier .env. Plusieurs sociétés : ceux du .env de l'éditeur
 // seulement si l'éditeur l'a autorisé pour cette société (case « peut utiliser mes réglages »).
 import { existsSync } from "node:fs";

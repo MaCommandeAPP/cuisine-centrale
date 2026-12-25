@@ -6,6 +6,7 @@ import { controlerCompte } from "@/lib/actions-cloture";
 import { compteDuMois, mouvementsDuMois, rubriquesFrais } from "@/lib/compte";
 import { ACTIVITE, cleControle, lignesAControler, POSTES_COMPTE, type LigneCompte } from "@/lib/compte-calcul";
 import { euros, libelleMois, moisCourant, moisSuivant, moisValide } from "@/lib/gestion";
+import EtapesMois from "@/components/siege/EtapesMois";
 import SelecteurMois from "@/components/gestion/SelecteurMois";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ const quand = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit
 
 /** Contrôle du siège : ce qui entre dans la colonne Compte, ligne par ligne. */
 export default async function Page({ searchParams }: { searchParams: Promise<{ mois?: string; site?: string; ok?: string; erreur?: string }> }) {
-  const { sites: permis } = await exigerSiege("siege_controle");
+  const { u, sites: permis } = await exigerSiege("siege_controle");
   const sp = await searchParams;
   const mois = sp.mois ? moisValide(sp.mois) : moisSuivant(moisCourant(), -1);
   const sites = await db.siteGestion.findMany({ where: { actif: true, ...(permis ? { id: { in: permis } } : {}), OR: [{ modules: { has: "frais" } }, { modules: { has: "pilotage" } }] }, orderBy: { code: "asc" } });
@@ -21,6 +22,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   const base = "/admin/gestion/controle";
   return (
     <>
+      <EtapesMois u={u} ici="controle" mois={mois} />
       <h2>Contrôle des comptes{site ? ` · ${site.nom}` : ""}</h2>
       <p className="sous">Un montant entre dans la colonne Compte du site quand vous l&apos;avez contrôlé. S&apos;il change ensuite, il revient ici.</p>
       <SelecteurMois mois={mois} base={base} extra={site ? `&site=${site.id}` : ""} />

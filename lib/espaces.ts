@@ -10,6 +10,7 @@ import { multiSocietes } from "./hote";
 import { adresseLogo } from "./logo";
 import { droitVendu, estVendu } from "./modules-vendus";
 import { parametresCuisine } from "./parametres";
+import { attenteSiege } from "./siege";
 
 const LIBELLE_ROLE = { ADMIN: "Administrateur", CUISINE: "Cuisine centrale", ETABLISSEMENT: "Établissement", CHAUFFEUR: "Chauffeur", GESTION: "Code de gestion", DIRECTEUR: "Directeur" };
 const fonctionDe = (u: UtilisateurConnecte) => libelleFonction(u.fonction) ?? LIBELLE_ROLE[u.role];
@@ -145,6 +146,7 @@ function appsCuisine(u: UtilisateurConnecte, tableauDeBord: boolean): AppModule[
 /** Contrôle de gestion donné à un compte de l'équipe : les pages du siège qui lui sont ouvertes. */
 function controleGestion(u: UtilisateurConnecte): AppModule[] {
   const pages: [DroitSiege, PageApp][] = [
+    ["siege_cloture", p("/admin/gestion/suivi", "analyse", "Suivi des saisies")],
     ["siege_factures", p("/admin/gestion/envois", "fournisseurs", "Factures des sites")],
     ["siege_controle", p("/admin/gestion/controle", "budget", "Contrôle des comptes")],
     ["siege_cloture", p("/admin/gestion/cloture", "cle", "Clôture des mois")],
@@ -159,20 +161,34 @@ function controleGestion(u: UtilisateurConnecte): AppModule[] {
 export async function espaceAdministration(u: UtilisateurConnecte): Promise<EspaceApps> {
   // Plusieurs sociétés : seuls les modules vendus à la société apparaissent
   const v = (cle: string) => estVendu(u.vendus, cle);
+  const [{ factures, clotures }, sites] = await Promise.all([
+    attenteSiege(), db.siteGestion.findMany({ where: { actif: true }, orderBy: { code: "asc" }, select: { id: true, code: true, nom: true } }),
+  ]);
+  const aTraiter = factures.length + clotures.length, nombre = (n: number) => (n ? ` (${n})` : "");
   return {
+    raccourcis: [
+      ...sites.map((s) => ({ href: `/gestion/${s.id}`, titre: `${s.code} · ${s.nom}`, groupe: "Ouvrir un site", icone: "cle" })),
+      { href: "/admin/gestion#nouveau", titre: "Nouveau code de gestion", groupe: "Créer", icone: "cle" },
+      { href: "/admin/utilisateurs#nouveau", titre: "Nouvel utilisateur", groupe: "Créer", icone: "utilisateurs" },
+    ],
     contexte: `${u.nom} · Siège`, accueil: "/admin", nom: "Siège", sousTitre: u.nom, sigle: null, logo: await adresseLogo(), estProfil: true, compte: "/compte",
     apps: [
       ...(v("cuisine") ? [clients] : []),
       {
-        cle: "codes", titre: "Codes de gestion", icone: "cle", detail: "Codes, modules, factures, taux", principale: true,
-        // L'analyse consolidée est sur l'accueil ; le détail des saisies s'ouvre d'ici
+        cle: "siege", titre: "Contrôle de gestion", icone: "budget", detail: "Suivi des saisies, factures, comptes, clôture", principale: true, badge: aTraiter ? `${aTraiter} à traiter` : undefined,
+        pages: [
+          p("/admin/gestion/suivi", "analyse", "Suivi des saisies"),
+          p("/admin/gestion/envois", "fournisseurs", `Factures des sites${nombre(factures.length)}`),
+          p("/admin/gestion/controle", "budget", "Contrôle des comptes"),
+          p("/admin/gestion/cloture", "cle", `Clôture des mois${nombre(clotures.length)}`),
+          p("/admin/gestion/cessions", "livraison", "Cessions et frais du siège"),
+        ],
+      },
+      {
+        cle: "codes", titre: "Codes de gestion", icone: "cle", detail: "Sites, modules, données, taux", principale: true,
         pages: [
           p("/admin/gestion", "cle", "Codes et modules"),
           p("/gestion/donnees", "budget", "Données des gestions"),
-          p("/admin/gestion/envois", "fournisseurs", "Factures des sites"),
-          p("/admin/gestion/controle", "budget", "Contrôle des comptes"),
-          p("/admin/gestion/cloture", "cle", "Clôture des mois"),
-          p("/admin/gestion/cessions", "livraison", "Cessions et frais du siège"),
           p("/admin/gestion/parametres", "pourcentage", "Taux de charges et TVA"),
         ],
       },

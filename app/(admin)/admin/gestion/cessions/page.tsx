@@ -3,13 +3,14 @@ import { db } from "@/lib/db";
 import { euros, libelleMois, moisValide } from "@/lib/gestion";
 import { COULEUR_CESSION, LIBELLE_CESSION, postesCession } from "@/lib/cessions";
 import { creerCessionsSiege, retirerCession } from "@/lib/actions-cessions";
+import EtapesMois from "@/components/siege/EtapesMois";
 import SelecteurMois from "@/components/gestion/SelecteurMois";
 import ChoixPosteCession from "@/components/gestion/ChoixPosteCession";
 
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ mois?: string; ok?: string; erreur?: string }> }) {
-  const { sites: permis } = await exigerSiege("siege_cessions");
+  const { u, sites: permis } = await exigerSiege("siege_cessions");
   const sp = await searchParams, mois = moisValide(sp.mois);
   const [postes, sites, cessions] = await Promise.all([
     postesCession(),
@@ -18,6 +19,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   ]);
   return (
     <>
+      <EtapesMois u={u} ici="cessions" mois={mois} />
       <h2>Cessions entre sites et frais du siège</h2>
       <p className="sous">Répartissez une charge du siège entre les sites, et suivez les cessions qu&apos;ils se font. Chaque site accepte ou refuse ce qu&apos;il reçoit.</p>
       <SelecteurMois mois={mois} base="/admin/gestion/cessions" />

@@ -168,10 +168,10 @@ export default function Ergonomie() {
               <span>{o.titre}</span>
             </a>
           ))}
-          {!surAccueil && <button type="button" className={menuOuvert ? "actif" : ""} aria-expanded={menuOuvert} onClick={() => setMenuOuvert((o) => !o)}>
+          <button type="button" className={menuOuvert ? "actif" : ""} aria-expanded={menuOuvert} onClick={() => setMenuOuvert((o) => !o)}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d={menuOuvert ? "M6 6l12 12M18 6L6 18" : "M4 6h16M4 12h16M4 18h16"} /></svg>
             <span>{menuOuvert ? "Fermer" : "Menu"}</span>
-          </button>}
+          </button>
         </nav>
       )}
       {ouvert && (

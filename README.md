@@ -51,7 +51,7 @@ Application web organisée en espaces :
 
 **Installation sur l'écran d'accueil** : chaque espace s'installe depuis le navigateur, sans App Store ni Play Store (Safari sur iPhone : Partager › Sur l'écran d'accueil ; Chrome sur Android : menu › Installer l'application). L'icône rouvre l'espace depuis lequel elle a été ajoutée, en plein écran : équipe et siège, client, chauffeur, gestion ou éditeur. L'adresse doit être en HTTPS. Les noms, pages d'ouverture et icônes sont dans `lib/installation.ts`.
 
-**Menu sur téléphone** : la barre du bas donne l'accueil et les apps principales (nom court : `titreCourt` dans `lib/espaces.ts`). Son bouton « Menu » ouvre un panneau avec les pages de l'app, les autres apps et le compte. Sur tablette, le menu s'ouvre en tiroir à gauche.
+**Menu sur téléphone** : la barre du bas donne l'accueil et les apps principales (nom court : `titreCourt` dans `lib/espaces.ts`). Son bouton « Menu », présent sur toutes les pages, ouvre un panneau avec les pages de l'app, les autres apps et le compte. Sur tablette, le menu s'ouvre en tiroir à gauche.
 
 **Téléphone et tablette** : quand un tableau est plus large que l'écran, `components/TableauxMobiles.tsx` l'affiche en fiches (une par ligne) sur téléphone, ou le fait défiler de côté avec la première colonne figée. Sur tablette, seules les lignes à remplir passent en fiches. Pour garder un tableau en grille, ajoutez `data-tableau="defile"`. Les règles sont dans `lib/tableaux-mobiles.ts`.
 

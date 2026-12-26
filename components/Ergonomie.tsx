@@ -11,7 +11,7 @@ import OngletsTravail from "./OngletsTravail";
 
 // Barre du haut commune à tous les espaces : identité sur l'accueil des apps, fil d'Ariane dans une app,
 // recherche rapide de n'importe quelle page de toutes les apps (Ctrl/⌘ + K),
-// menu repliable sur ordinateur et menu tiroir sur tablette ou téléphone.
+// menu repliable sur ordinateur, menu tiroir sur tablette, panneau au-dessus de la barre du bas sur téléphone.
 // Les espaces à apps publient leur contenu (components/espaceOuvert.ts) ; un menu simple (éditeur) est lu dans la page.
 type Page = { href: string; titre: string; groupe: string; icone: string };
 type Onglet = { href: string; titre: string; icone: string; actif: boolean };
@@ -22,7 +22,7 @@ function lireOnglets(espace: EspaceApps | null, chemin: string): Onglet[] {
     const ici = chemin === espace.accueil ? null : trouverPage(espace.apps, chemin)?.app;
     return [
       { href: espace.accueil, titre: "Accueil", icone: "accueil", actif: chemin === espace.accueil },
-      ...appsTelephone(espace).map((a) => ({ href: a.pages[0].href, titre: a.titre, icone: a.icone, actif: a === ici })),
+      ...appsTelephone(espace).map((a) => ({ href: a.pages[0].href, titre: a.titreCourt ?? a.titre, icone: a.icone, actif: a === ici })),
     ];
   }
   return lirePages(null).slice(0, 4).map((p) => ({ href: p.href, titre: p.titre, icone: p.icone, actif: p.href === chemin }));
@@ -51,6 +51,7 @@ export default function Ergonomie() {
   const [onglets, setOnglets] = useState<Onglet[]>([]);
   const [ariane, setAriane] = useState<{ groupe: string; titre: string } | null>(null);
   const [ouvert, setOuvert] = useState(false);
+  const [menuOuvert, setMenuOuvert] = useState(false);
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const champ = useRef<HTMLInputElement>(null);
@@ -85,7 +86,15 @@ export default function Ergonomie() {
     }, 30);
     return () => clearTimeout(t);
   }, [chemin, espace, surAccueil]);
-  useEffect(() => { document.body.classList.remove("menu-ouvert"); }, [chemin]);
+  useEffect(() => { setMenuOuvert(false); }, [chemin]);
+  useEffect(() => { document.body.classList.toggle("menu-ouvert", menuOuvert); }, [menuOuvert]);
+  // Lien de la page déjà affichée : l'adresse ne change pas, le menu se ferme quand même
+  useEffect(() => {
+    if (!menuOuvert) return;
+    const clic = (e: MouseEvent) => { if ((e.target as Element).closest("nav.menu a")) setMenuOuvert(false); };
+    document.addEventListener("click", clic);
+    return () => document.removeEventListener("click", clic);
+  }, [menuOuvert]);
   // Téléphone : les sous-menus défilent de côté, l'élément choisi doit être visible à l'ouverture
   useEffect(() => {
     document.querySelectorAll<HTMLElement>(":is(main .puces, main .onglets-menus, main .onglets, .onglets-travail) .actif").forEach((a) => {
@@ -98,7 +107,7 @@ export default function Ergonomie() {
     if (localStorage.getItem("menu-replie") === "1") document.body.classList.add("menu-replie");
     const clavier = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setOuvert((o) => !o); }
-      else if (e.key === "Escape") { setOuvert(false); document.body.classList.remove("menu-ouvert"); }
+      else if (e.key === "Escape") { setOuvert(false); setMenuOuvert(false); }
     };
     window.addEventListener("keydown", clavier);
     return () => window.removeEventListener("keydown", clavier);
@@ -118,7 +127,7 @@ export default function Ergonomie() {
   return (
     <>
       <header className="barre-haut no-print">
-        {!surAccueil && <><button type="button" className="barre-bouton bouton-tiroir" aria-label="Ouvrir le menu" onClick={() => document.body.classList.toggle("menu-ouvert")}>
+        {!surAccueil && <><button type="button" className="barre-bouton bouton-tiroir" aria-label="Ouvrir le menu" aria-expanded={menuOuvert} onClick={() => setMenuOuvert((o) => !o)}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
         </button>
         <button type="button" className="barre-bouton bouton-replier" aria-label="Replier ou déplier le menu" title="Replier / déplier le menu"
@@ -149,7 +158,7 @@ export default function Ergonomie() {
         </button>
       </header>
       <OngletsTravail chemin={chemin} espace={espace} />
-      <div className="voile-tiroir no-print" onClick={() => document.body.classList.remove("menu-ouvert")} />
+      <div className="voile-tiroir no-print" onClick={() => setMenuOuvert(false)} />
       {onglets.length > 1 && (
         <nav className="onglets-bas no-print" aria-label="Navigation rapide">
           {onglets.map((o) => (
@@ -159,9 +168,9 @@ export default function Ergonomie() {
               <span>{o.titre}</span>
             </a>
           ))}
-          {!surAccueil && <button type="button" onClick={() => document.body.classList.toggle("menu-ouvert")} aria-label={espace ? "Ouvrir le menu de l'app" : "Ouvrir le menu complet"}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-            <span>Menu</span>
+          {!surAccueil && <button type="button" className={menuOuvert ? "actif" : ""} aria-expanded={menuOuvert} onClick={() => setMenuOuvert((o) => !o)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d={menuOuvert ? "M6 6l12 12M18 6L6 18" : "M4 6h16M4 12h16M4 18h16"} /></svg>
+            <span>{menuOuvert ? "Fermer" : "Menu"}</span>
           </button>}
         </nav>
       )}

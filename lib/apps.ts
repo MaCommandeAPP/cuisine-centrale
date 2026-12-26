@@ -10,6 +10,8 @@ export type PageApp = {
 
 export type AppModule = {
   cle: string; titre: string; icone: string; detail: string; pages: PageApp[];
+  /** Nom affiché dans la barre du bas sur téléphone, où la place manque */
+  titreCourt?: string;
   /** Pastille sur la tuile (ex. « 2 NC ») */
   badge?: string;
   /** Proposée d'abord dans la barre du bas sur téléphone */

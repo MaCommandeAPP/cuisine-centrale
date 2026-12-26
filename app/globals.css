@@ -1563,3 +1563,54 @@ th .tri { padding: 0; background: none; border: 0; color: inherit; font: inherit
   .taches-siege { gap: 6px; } .taches-siege a { padding: 9px 11px; }
 }
 @media print { .menu-bouton { display: none; } }
+
+/* ===== Menu sur tablette et téléphone ===== */
+.menu-apps { display: none; }
+@media screen and (max-width: 960px) {
+  body.menu-ouvert { overflow: hidden; }
+  nav.menu { overscroll-behavior: contain; visibility: hidden; transition: transform .2s ease, visibility .2s; padding-left: calc(14px + env(safe-area-inset-left)); }
+  body.menu-ouvert nav.menu { visibility: visible; }
+  /* iPhone à l'horizontale : rien sous l'encoche */
+  body.avec-barre { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  .barre-haut { padding-left: calc(12px + env(safe-area-inset-left)); padding-right: calc(12px + env(safe-area-inset-right)); }
+}
+/* Téléphone : panneau clair au-dessus de la barre du bas, dont le bouton « Menu » devient « Fermer » */
+@media screen and (max-width: 700px) {
+  body:has(.onglets-bas) .bouton-tiroir { display: none; }
+  body.menu-ouvert .onglets-bas { z-index: 61; }
+  body:has(.onglets-bas) nav.menu { top: auto; right: 0; bottom: calc(63px + env(safe-area-inset-bottom)); width: auto !important; height: auto; max-height: calc(100dvh - 63px - 48px - env(safe-area-inset-bottom)); padding: 16px 12px 14px; background: var(--blanc); color: var(--texte); border-radius: 16px 16px 0 0; box-shadow: none; transform: translateY(calc(100% + 63px + env(safe-area-inset-bottom))); }
+  body.menu-ouvert:has(.onglets-bas) nav.menu { transform: none; }
+  body:has(.onglets-bas) nav.menu > * { flex-shrink: 0; }
+  body:has(.onglets-bas) nav.menu .marque { padding: 0 8px 10px; }
+  body:has(.onglets-bas) nav.menu .marque strong { color: var(--texte); font-size: 16px; }
+  body:has(.onglets-bas) nav.menu .marque span { color: var(--texte-3); }
+  body:has(.onglets-bas) nav.menu .groupe { margin: 14px 8px 8px; color: var(--texte-3); }
+  body:has(.onglets-bas) nav.menu a.lien { min-height: 44px; padding: 8px 10px; gap: 12px; color: var(--texte); font-size: 15.5px; }
+  body:has(.onglets-bas) nav.menu a.lien svg { width: 21px; height: 21px; color: var(--texte-2); }
+  body:has(.onglets-bas) nav.menu a.lien:hover { background: var(--fond); }
+  body:has(.onglets-bas) nav.menu a.lien.actif { background: var(--primaire-clair); color: var(--primaire-fonce); }
+  body:has(.onglets-bas) nav.menu a.lien.actif svg { color: inherit; }
+  nav.menu a.lien.actif::before { display: none; }
+  /* « Accueil » est dans la barre du bas */
+  nav.menu:has(.menu-apps) .retour-admin { display: none; }
+  body:has(.onglets-bas) nav.menu .retour-admin { background: var(--fond); color: var(--texte); }
+  .menu-apps { display: block; margin-top: 8px; border-top: 1px solid var(--bord); }
+  .menu-apps-grille { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .menu-apps-grille a { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; border-radius: 4px; color: var(--texte); font-size: 11px; font-weight: 500; line-height: 1.2; text-align: center; overflow-wrap: break-word; }
+  .menu-apps-grille a:hover { background: var(--fond); text-decoration: none; }
+  .menu-apps-icone { width: 44px; height: 44px; border-radius: 11px; background: var(--primaire-clair); color: var(--primaire); display: grid; place-items: center; }
+  .menu-apps-icone svg { width: 22px; height: 22px; }
+  /* Code de gestion sur une ligne */
+  body:has(.onglets-bas) nav.menu .gs-code-bloc { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 12px; padding: 10px 12px; background: var(--fond); border-color: var(--bord); border-left-color: var(--primaire); color: var(--texte); }
+  nav.menu .gs-logo-societe, nav.menu .gs-code-titre, nav.menu .gs-code-type { display: none; }
+  nav.menu .gs-code { font-size: 17px; }
+  body:has(.onglets-bas) nav.menu .selecteur-site { margin: 0 0 12px; color: var(--texte-3); }
+  body:has(.onglets-bas) nav.menu .selecteur-site select { font-size: 16px; color: var(--texte); background: var(--blanc); border-color: var(--bord-2); }
+  body:has(.onglets-bas) nav.menu .pied { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; margin-top: 12px; padding: 10px 8px 0; border-top-color: var(--bord); }
+  nav.menu .pied .role { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  nav.menu .pied .actions { grid-column: 2; grid-row: 1 / span 2; align-items: center; gap: 16px; margin: 0; }
+  body:has(.onglets-bas) nav.menu .pied .nom { color: var(--texte); }
+  body:has(.onglets-bas) nav.menu :is(.pied a, .lien-bouton) { display: inline-flex; align-items: center; min-height: 44px; color: var(--primaire-fonce); }
+}
+@media screen and (max-width: 359px) { .menu-apps-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { nav.menu { transition: none; } }

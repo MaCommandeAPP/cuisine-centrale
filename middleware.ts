@@ -23,5 +23,5 @@ export function middleware(req: NextRequest) {
 
 export const config = {
   runtime: "nodejs",
-  matcher: ["/((?!_next/|favicon.ico|icon|apple-icon|manifest.webmanifest).*)"],
+  matcher: ["/((?!_next/|favicon.ico|icon|apple-icon|installation/).*)"],
 };

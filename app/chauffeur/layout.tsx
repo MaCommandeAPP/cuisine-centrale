@@ -5,10 +5,11 @@ import Link from "next/link";
 import { exigerRole, peut } from "@/lib/auth";
 import { deconnexion } from "@/lib/actions-auth";
 import { lireParametres } from "@/lib/parametres";
+import { ESPACES_INSTALLABLES, metadataInstallation } from "@/lib/installation";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Livraisons", manifest: "/manifest.webmanifest", appleWebApp: { capable: true, title: "Livraisons", statusBarStyle: "default" as const } };
-export const viewport = { themeColor: "#1e2228", width: "device-width", initialScale: 1 };
+export const metadata = { title: "Livraisons", ...metadataInstallation("chauffeur") };
+export const viewport = { width: "device-width", initialScale: 1, themeColor: ESPACES_INSTALLABLES.chauffeur.couleur };
 
 // Espace chauffeur : pensé pour le téléphone
 export default async function Layout({ children }: { children: React.ReactNode }) {

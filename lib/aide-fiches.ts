@@ -43,7 +43,9 @@ const FICHES_APPLICATION: FicheAide[] = [
   { id: "parler-humain", publics: ["connexion", "equipe", "client", "chauffeur"], question: "Comment parler à quelqu'un ?", mots: "humain personne contact téléphone appeler joindre support assistance conseiller aide robot",
     reponse: "Je suis un assistant automatique et je ne peux pas transmettre de message. Pour une commande ou une livraison, appelez votre cuisine centrale. Pour un accès ou un réglage, adressez-vous à l'administrateur de votre société." },
   { id: "telephone", publics: equipe, question: "L'application marche-t-elle sur téléphone et tablette ?", mots: "mobile smartphone ipad installer navigateur écran écran d'accueil",
-    reponse: "Oui, elle s'ouvre dans le navigateur, sans rien installer. Sur téléphone, les apps principales sont dans la barre du bas. L'espace chauffeur peut être ajouté à l'écran d'accueil depuis le menu du navigateur." },
+    reponse: "Oui, elle s'ouvre dans le navigateur, sans rien installer. Sur téléphone, les apps principales sont dans la barre du bas. Pour l'avoir avec une icône et en plein écran, ajoutez-la à l'écran d'accueil." },
+  { id: "installer-telephone", publics: ["connexion", "equipe", "client", "chauffeur"], question: "Comment ajouter l'application à l'écran d'accueil ?", mots: "installer icône raccourci iphone android safari chrome plein écran app store play store télécharger",
+    reponse: "Ouvrez votre espace dans le navigateur, puis ajoutez-le à l'écran d'accueil. Sur iPhone et iPad, dans Safari : bouton Partager, puis « Sur l'écran d'accueil ». Sur Android, dans Chrome : menu ⋮, puis « Ajouter à l'écran d'accueil » ou « Installer l'application ». L'icône rouvre cet espace en plein écran. Il n'y a rien à télécharger dans un magasin d'applications." },
 
   /* ----- Administration ----- */
   { id: "premiers-pas", publics: equipe, question: "Par quoi commencer pour préparer l'application ?", mots: "démarrer premiers pas installation paramétrage début configurer commencer", page: "/admin/premiers-pas",

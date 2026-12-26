@@ -75,11 +75,11 @@ const PAGES_FICHES = [
 ];
 const CONVIVES = p("/admin/convives", "convives", "Types de convives");
 const referentiels: AppModule = {
-  cle: "referentiels", titre: "Fiches et référentiels", icone: "recettes", detail: "Recettes, produits, fournisseurs", pages: [...PAGES_FICHES, CONVIVES],
+  cle: "referentiels", titre: "Fiches et référentiels", titreCourt: "Fiches", icone: "recettes", detail: "Recettes, produits, fournisseurs", pages: [...PAGES_FICHES, CONVIVES],
 };
 // Les besoins sont calculés par la cuisine centrale : un site commande sans cette page
 const fournisseurs = (besoins: boolean): AppModule => ({
-  cle: "fournisseurs", titre: "Commandes fournisseurs", icone: "panier", detail: besoins ? "Besoins, bons de commande, mercuriale" : "Catalogue, bons de commande, mercuriale",
+  cle: "fournisseurs", titre: "Commandes fournisseurs", titreCourt: "Fournisseurs", icone: "panier", detail: besoins ? "Besoins, bons de commande, mercuriale" : "Catalogue, bons de commande, mercuriale",
   pages: [
     p("/commandes-fournisseurs", "panier", "Tableau de bord achats"),
     p("/commandes-fournisseurs/catalogue", "produits", "Catalogue de commande"),
@@ -153,7 +153,7 @@ function controleGestion(u: UtilisateurConnecte): AppModule[] {
     ["siege_cessions", p("/admin/gestion/cessions", "livraison", "Cessions et frais du siège")],
   ];
   const ouvertes = pages.filter(([d]) => u.droits.includes(d)).map(([, page]) => page);
-  return ouvertes.length ? [{ cle: "siege", titre: "Contrôle de gestion", icone: "budget", detail: "Factures, comptes et clôtures des sites", principale: true, pages: ouvertes }] : [];
+  return ouvertes.length ? [{ cle: "siege", titre: "Contrôle de gestion", titreCourt: "Contrôle", icone: "budget", detail: "Factures, comptes et clôtures des sites", principale: true, pages: ouvertes }] : [];
 }
 
 /* ----- Espaces ----- */
@@ -175,7 +175,7 @@ export async function espaceAdministration(u: UtilisateurConnecte): Promise<Espa
     apps: [
       ...(v("cuisine") ? [clients] : []),
       {
-        cle: "siege", titre: "Contrôle de gestion", icone: "budget", detail: "Suivi des saisies, factures, comptes, clôture", principale: true, badge: aTraiter ? `${aTraiter} à traiter` : undefined,
+        cle: "siege", titre: "Contrôle de gestion", titreCourt: "Contrôle", icone: "budget", detail: "Suivi des saisies, factures, comptes, clôture", principale: true, badge: aTraiter ? `${aTraiter} à traiter` : undefined,
         pages: [
           p("/admin/gestion/suivi", "analyse", "Suivi des saisies"),
           p("/admin/gestion/envois", "fournisseurs", `Factures des sites${nombre(factures.length)}`),
@@ -185,7 +185,7 @@ export async function espaceAdministration(u: UtilisateurConnecte): Promise<Espa
         ],
       },
       {
-        cle: "codes", titre: "Codes de gestion", icone: "cle", detail: "Sites, modules, données, taux", principale: true,
+        cle: "codes", titre: "Codes de gestion", titreCourt: "Codes", icone: "cle", detail: "Sites, modules, données, taux", principale: true,
         pages: [
           p("/admin/gestion", "cle", "Codes et modules"),
           p("/gestion/donnees", "budget", "Données des gestions"),
@@ -228,7 +228,7 @@ export async function espaceDirection(u: UtilisateurConnecte): Promise<EspaceApp
     contexte: `${u.nom} · Direction`, accueil: "/direction", nom: "Direction", sousTitre: `${u.nom} · ${moi?.secteur ?? "Mon secteur"}`, sigle: null, logo, estProfil: true, compte: "/direction/compte", lecture: pagesEnLecture(u.droits, u.lecture),
     apps: [
       {
-        cle: "codes", titre: "Codes de gestion", icone: "cle", detail: "Codes, modules, factures des sites", badge: aViser + aValider ? `${aViser + aValider} à traiter` : undefined, principale: true,
+        cle: "codes", titre: "Codes de gestion", titreCourt: "Codes", icone: "cle", detail: "Codes, modules, factures des sites", badge: aViser + aValider ? `${aViser + aValider} à traiter` : undefined, principale: true,
         pages: [p("/direction/codes", "cle", "Codes et modules"), p("/direction/envois", "fournisseurs", `Factures des sites${aViser ? ` (${aViser})` : ""}`), p("/direction/cloture", "cle", `Clôture des mois${aValider ? ` (${aValider})` : ""}`)],
       },
       { ...mesGestions(sites.map((s) => ({ ...s, nom: `${s.nom}${s.actif ? "" : " (suspendu)"}` })), false), principale: true },

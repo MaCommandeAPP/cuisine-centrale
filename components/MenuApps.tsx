@@ -18,6 +18,7 @@ export default function MenuApps({ espace, entete, children }: { espace: EspaceA
   useEffect(() => { document.body.toggleAttribute("data-lecture", lecture); return () => document.body.removeAttribute("data-lecture"); }, [lecture]);
   if (chemin === espace.accueil) return null;
   const ici = trouverPage(espace.apps, chemin);
+  const autres = ici ? appsVisibles(espace).filter((a) => a !== ici.app) : [];
   return (
     <nav className="menu" aria-label={ici ? ici.app.titre : "Applications"}>
       {entete}
@@ -30,6 +31,15 @@ export default function MenuApps({ espace, entete, children }: { espace: EspaceA
         ? ici.app.pages.filter((p) => p.onglet === ici.page.onglet).map((p) => <LienMenu key={p.href} href={p.href} icone={p.icone} nouvelOnglet={p.nouvelOnglet} actif={p === ici.page}>{p.titre}</LienMenu>)
         // Page qui n'appartient à aucune app de la personne : on lui propose ses apps
         : appsVisibles(espace).map((a) => <LienMenu key={a.cle} href={a.pages[0].href} icone={a.icone} actif={false}>{a.titre}</LienMenu>)}
+      {/* Téléphone : passer d'une app à l'autre sans revenir à l'accueil */}
+      {autres.length > 0 && (
+        <div className="menu-apps">
+          <div className="groupe">Autres apps</div>
+          <div className="menu-apps-grille">
+            {autres.map((a) => <Link key={a.cle} href={a.pages[0].href}><span className="menu-apps-icone"><Icone nom={a.icone} /></span>{a.titre}</Link>)}
+          </div>
+        </div>
+      )}
       {children}
     </nav>
   );

@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
   if (type !== "racine") return { title: NOM_LOGICIEL, ...metadataInstallation(type === "editeur" ? "editeur" : "equipe") };
   return { title: `${NOM_LOGICIEL} · Logiciel de restauration collective`, description: DESCRIPTION_SITE };
 }
-export const viewport = { width: "device-width", initialScale: 1, themeColor: ESPACES_INSTALLABLES.equipe.couleur };
+export const viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" as const, themeColor: ESPACES_INSTALLABLES.equipe.couleur };
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   // Domaine principal : le site du logiciel. Plusieurs sociétés : l'adresse doit mener à une société active (ou à l'espace éditeur)

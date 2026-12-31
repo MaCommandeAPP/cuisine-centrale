@@ -1,8 +1,7 @@
 import { estVendu, exigerModuleVendu } from "@/lib/modules-vendus";
 import { exigerDroit, peut } from "@/lib/auth";
 import { espaceCourant } from "@/lib/espaces";
-import Accueil from "@/components/Accueil";
-import GrilleApps from "@/components/GrilleApps";
+import Accueil, { type CarteApercu } from "@/components/Accueil";
 import { filtreCommandesClients, perimetreLivraisons, cuisineCourante } from "@/lib/contexte";
 import { espaceCuisine } from "@/lib/stock";
 import { redirect } from "next/navigation";
@@ -30,11 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
   // Compte sans la cuisine centrale (ex. diététicienne) : ses apps seules, sans la journée de la cuisine
   const sansCuisine = (u.role === "CUISINE" || u.role === "DIRECTEUR") && (!aDroitCuisine(u.droits) || (u.droits.includes("menus") && !u.droits.includes("production")));
   if (accueil && u.role === "CUISINE" && (sansCuisine || !estVendu(u.vendus, "cuisine"))) return (
-    <>
-      <h2>Bonjour {u.nom.split(" ")[0]}</h2>
-      <p className="sous">Choisissez une app pour commencer.</p>
-      <GrilleApps espace={espace} />
-    </>
+    <Accueil espace={espace} titre={`Bonjour ${u.nom.split(" ")[0]}`} sous="Choisissez une app pour commencer." />
   );
   if (sansCuisine && !accueil) redirect(espace.accueil);
   await exigerModuleVendu("cuisine");
@@ -68,17 +63,26 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
     { t: "Établissements actifs", v: etabs, l: "/admin/etablissements", i: "etablissements" },
     { t: "Livrés aujourd'hui", v: `${livraisons.tournees.reduce((n, t) => n + t.livres, 0)} / ${livraisons.tournees.reduce((n, t) => n + t.arrets.length, 0)}`, l: "/livraisons", i: "livraison" },
   ];
+  // Sur l'accueil du compte, ces chiffres sont à côté des apps
+  const livres = tuiles[3];
+  const apercu: CarteApercu[] = [
+    { titre: "Pour demain", lignes: [{ titre: "Commandes reçues", valeur: tuiles[0].v as string, href: tuiles[0].l }, { titre: "Portions à préparer", valeur: portions.toLocaleString("fr-FR"), href: tuiles[1].l }, { titre: "Établissements actifs", valeur: String(etabs), href: tuiles[2].l }] },
+    { titre: "Livraisons du jour", lignes: [
+      { titre: "Livrés", valeur: livres.v as string, href: livres.l },
+      ...tourneesActives.slice(0, 4).map((t) => ({ titre: t.tournee.nom, valeur: `${t.livres} / ${t.arrets.length}`, href: "/livraisons", detail: `${t.chauffeur?.nom ?? "Sans chauffeur"} · ${t.statut === "TERMINEE" ? "terminée" : t.statut === "EN_COURS" ? "en route" : `départ ${t.heureDepart}`}` })),
+    ] },
+  ];
   // Les chiffres d'abord, puis les alertes et le détail
   const tableau = (
     <>
-      <div className="grille">
+      {!accueil && <div className="grille">
         {tuiles.map((x) => (
           <Link key={x.t} href={x.l} className="carte">
             <div className="tuile-icone"><Icone nom={x.i} /></div>
             <div className="stat">{x.v}</div><div className="stat-titre">{x.t}</div>
           </Link>
         ))}
-      </div>
+      </div>}
       <AlertesIncidents retour="/" />
       {peut(u, "haccp") && (ncHaccp > 0 || lotsDlc > 0) && (
         <div className="alerte">HACCP : {ncHaccp > 0 && <>{ncHaccp} non-conformité(s) à traiter. </>}{lotsDlc > 0 && <>{lotsDlc} lot(s) en stock à DLC dépassée ou du jour. </>}
@@ -126,17 +130,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
       )}
     </>
   );
+  const titre = `Bonjour ${u.nom.split(" ")[0]}`, sous = `Livraisons du ${formatDate(aujourdhui).toLowerCase()} et préparation du ${formatDate(demain).toLowerCase()}.`;
+  const refus = refuseLib && <div className="erreur">Votre compte n&apos;a pas le droit « {refuseLib} ». Demandez à l&apos;administrateur de l&apos;ajouter si besoin.</div>;
+  if (accueil) return <Accueil espace={espace} titre={titre} sous={sous} actions={<Actualisation />} avis={refus} apercu={apercu}>{tableau}</Accueil>;
   return (
     <>
       <div className="entete-page">
-        <div>
-          <h2>Bonjour {u.nom.split(" ")[0]}</h2>
-          <p className="sous">Livraisons du {formatDate(aujourdhui).toLowerCase()} et préparation du {formatDate(demain).toLowerCase()}.</p>
-        </div>
+        <div><h2>{titre}</h2><p className="sous">{sous}</p></div>
         <Actualisation />
       </div>
-      {refuseLib && <div className="erreur">Votre compte n&apos;a pas le droit « {refuseLib} ». Demandez à l&apos;administrateur de l&apos;ajouter si besoin.</div>}
-      {accueil ? <Accueil espace={espace}>{tableau}</Accueil> : tableau}
+      {refus}
+      {tableau}
     </>
   );
 }

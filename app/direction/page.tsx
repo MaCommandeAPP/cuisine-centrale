@@ -19,9 +19,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   ]);
   return (
     <div className="gs">
-      <h2>Bonjour {u.nom.split(" ")[0]}</h2>
-      <p className="sous">Vos apps, l&apos;analyse consolidée de votre secteur et ses sites.</p>
-      <Accueil espace={await espaceDirection(u)}>
+      <Accueil espace={await espaceDirection(u)} titre={`Bonjour ${u.nom.split(" ")[0]}`} sous="Vos apps, l'analyse consolidée de votre secteur et ses sites.">
       {aViser > 0 && <div className="alerte">{aViser} envoi(s) de factures à viser. <Link href="/direction/envois">Les contrôler</Link></div>}
       <VueConsolidee sites={sites} mois={mois} cumul={sp.cumul === "1"} base="/direction" lienCodes="/direction/codes" code={Number(sp.code) || undefined} />
       <h3>Mes sites</h3>

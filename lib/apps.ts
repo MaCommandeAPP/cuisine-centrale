@@ -1,10 +1,10 @@
-// Apps de l'écran d'accueil : chaque module est une app, avec son propre menu à gauche une fois ouverte.
+// Apps de l'écran d'accueil : chaque module est une app, avec ses pages en onglets en haut de l'écran une fois ouverte.
 // Fichier sans dépendance serveur : utilisé par les menus, la barre du haut et les onglets (composants client).
 
 /** Une page d'une app. La première page de l'app est celle qui s'ouvre au clic sur sa tuile. */
 export type PageApp = {
   href: string; titre: string; icone: string; nouvelOnglet?: boolean; chemins?: string[];
-  /** Sous-onglet de l'app qui contient la page (ex. « Saisies » dans « Ma gestion ») */
+  /** Partie de l'app qui contient la page (ex. « Saisies » dans « Ma gestion ») */
   onglet?: string;
 };
 
@@ -26,6 +26,8 @@ export type EspaceApps = {
   contexte: string;
   accueil: string;
   nom: string; sousTitre: string; sigle: string | null; logo: string | null;
+  /** Espace d'une seule app, sans page d'accueil (éditeur) */
+  sansAccueil?: boolean;
   /** Accueil du compte lui-même : « Mon profil » y ramènerait sur place */
   estProfil: boolean;
   compte?: string;
@@ -51,14 +53,32 @@ export function trouverPage(apps: AppModule[], chemin: string): { app: AppModule
   return trouve;
 }
 
+/** La page affichée est l'accueil de l'espace. */
+export const estAccueil = (e: EspaceApps, chemin: string) => !e.sansAccueil && chemin === e.accueil;
+
 /** La personne ne peut que consulter cette page. */
 export const enLecture = (e: EspaceApps, chemin: string) => (e.lecture ?? []).some((base) => contient(base, chemin.replace(/^\/gestion\/\d+/, "/gestion/*")));
 
-/** Sous-onglets d'une app, chacun avec sa première page ; vide si l'app n'en a pas au moins deux. */
+/** Parties d'une app, chacune avec sa première page ; vide si l'app n'en a pas au moins deux. */
 export function sousOnglets(app: AppModule): { titre: string; href: string }[] {
   const premieres = new Map<string, string>();
   for (const p of app.pages) if (p.onglet && !premieres.has(p.onglet)) premieres.set(p.onglet, p.href);
   return premieres.size > 1 ? [...premieres].map(([titre, href]) => ({ titre, href })) : [];
+}
+
+/**
+ * Onglets de pages qui tiennent dans la largeur ; les autres vont sous « Plus » (largeur `plus`).
+ * L'onglet actif reste toujours affiché, à la place du dernier s'il le faut.
+ */
+export function ongletsVisibles(largeurs: number[], place: number, plus: number, actif: number): number[] {
+  const tous = largeurs.map((_, i) => i), somme = (l: number[]) => l.reduce((t, i) => t + largeurs[i], 0);
+  if (somme(tous) <= place) return tous;
+  let n = 0;
+  while (n < tous.length && somme(tous.slice(0, n + 1)) <= place - plus) n++;
+  const gardes = tous.slice(0, n);
+  if (actif < 0 || gardes.includes(actif)) return gardes;
+  while (gardes.length && somme(gardes) + largeurs[actif] > place - plus) gardes.pop();
+  return [...gardes, actif];
 }
 
 export const appsVisibles = (e: EspaceApps) => e.apps.filter((a) => !a.sansTuile && a.pages.length > 0);

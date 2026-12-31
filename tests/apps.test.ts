@@ -1,7 +1,7 @@
 // Apps de l'accueil : app et page de menu retrouvées d'après l'adresse affichée.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appsTelephone, appsVisibles, chercherApps, sousOnglets, trouverPage, type AppModule, type EspaceApps } from "../lib/apps";
+import { appsTelephone, appsVisibles, chercherApps, estAccueil, ongletsVisibles, sousOnglets, trouverPage, type AppModule, type EspaceApps } from "../lib/apps";
 import { fondValide } from "../lib/fond-accueil";
 
 const page = (href: string, plus = {}) => ({ href, titre: href, icone: "accueil", ...plus });
@@ -66,4 +66,19 @@ test("fond d'écran : une valeur inconnue revient au fond par défaut", () => {
   assert.equal(fondValide("potager"), "potager");
   assert.equal(fondValide("url(x)"), "saone");
   assert.equal(fondValide(undefined), "saone");
+});
+
+test("onglets de pages : ce qui ne tient pas passe sous « Plus », jamais l'onglet actif", () => {
+  const l = [100, 100, 100, 100];
+  assert.deepEqual(ongletsVisibles(l, 400, 50, 0), [0, 1, 2, 3]);
+  assert.deepEqual(ongletsVisibles(l, 399, 50, 0), [0, 1, 2]);
+  assert.deepEqual(ongletsVisibles(l, 260, 50, 3), [0, 3]);
+  assert.deepEqual(ongletsVisibles([60, 60, 200], 270, 50, 2), [2]);
+  assert.deepEqual(ongletsVisibles(l, 80, 50, 2), [2]);
+});
+
+test("un espace sans accueil reste toujours dans son app", () => {
+  const e = { accueil: "/editeur" } as EspaceApps;
+  assert.equal(estAccueil(e, "/editeur"), true);
+  assert.equal(estAccueil({ ...e, sansAccueil: true }, "/editeur"), false);
 });

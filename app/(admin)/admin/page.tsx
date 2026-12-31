@@ -41,22 +41,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   ];
   const analyseVisible = voir("chiffres") || voir("evolution") || voir("surveiller") || voir("sites");
   return (
-    <>
-      <div className="entete-page entete-siege">
-        <div><h2>Bonjour {u.nom.split(" ")[0]}</h2><p className="sous">{tous.length} site{tous.length > 1 ? "s" : ""} en gestion</p></div>
-        <div className="ligne no-print">
-          <ChoixBlocs masques={masques} />
-          <Menu titre="+ Créer" principal>
-            <Link href="/admin/gestion#nouveau">Un code de gestion (site)</Link>
-            <Link href="/admin/utilisateurs#nouveau">Un utilisateur</Link>
-            {cuisine && <Link href="/admin/etablissements">Un client livré</Link>}
-            {fiches && <Link href="/admin/recettes/ia">Une fiche recette avec l&apos;IA</Link>}
-            <Link href="/admin/gestion/cessions">Une charge du siège à répartir</Link>
-          </Menu>
-        </div>
-      </div>
-
-      <Accueil espace={await espaceAdministration(u)}>
+    <Accueil espace={await espaceAdministration(u)} titre={`Bonjour ${u.nom.split(" ")[0]}`} sous={`${tous.length} site${tous.length > 1 ? "s" : ""} en gestion`} actions={<>
+      <ChoixBlocs masques={masques} />
+      <Menu titre="+ Créer" principal>
+        <Link href="/admin/gestion#nouveau">Un code de gestion (site)</Link>
+        <Link href="/admin/utilisateurs#nouveau">Un utilisateur</Link>
+        {cuisine && <Link href="/admin/etablissements">Un client livré</Link>}
+        {fiches && <Link href="/admin/recettes/ia">Une fiche recette avec l&apos;IA</Link>}
+        <Link href="/admin/gestion/cessions">Une charge du siège à répartir</Link>
+      </Menu>
+    </>}>
         {voir("taches") && <Taches sites={tous} vendus={u.vendus} />}
         {!tous.length ? <div className="carte"><strong>Aucun site en gestion.</strong> <Link href="/admin/gestion#nouveau">Créer un code de gestion</Link></div> : analyseVisible && (
           <>
@@ -74,8 +68,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
           </>
         )}
         {voir("referentiel") && <Referentiel cuisine={cuisine} fiches={fiches} />}
-      </Accueil>
-    </>
+    </Accueil>
   );
 }
 

@@ -39,15 +39,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
         </div>
       </>
     );
+    const sous = `${libelleFonction(u.fonction) ?? "Équipe"} · vos codes de gestion, ensemble ou un par un.`;
     return (
       <div className="app">
         <OublierGestion />
         <MenuCuisine u={u} profil />
         <main>
-          <div className="entete-page">
-            <div><h2>Mon profil · {u.nom}</h2><p className="sous">{libelleFonction(u.fonction) ?? "Équipe"} · vos codes de gestion, ensemble ou un par un.</p></div>
-          </div>
-          {espace.accueil === "/gestion" ? <Accueil espace={espace}>{tableau}</Accueil> : tableau}
+          {espace.accueil === "/gestion" ? <Accueil espace={espace} titre={`Bonjour ${u.nom.split(" ")[0]}`} sous={sous}>{tableau}</Accueil> : <>
+            <div className="entete-page"><div><h2>Mon profil · {u.nom}</h2><p className="sous">{sous}</p></div></div>
+            {tableau}
+          </>}
         </main>
       </div>
     );

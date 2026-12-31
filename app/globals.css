@@ -1172,15 +1172,7 @@ body.avec-barre:has(.onglets-travail) main { padding-top: calc(var(--hauteur-bar
 /* Logo de la société sur les menus imprimés */
 img.fm-logo.logo-image { width:auto; max-width:170px; height:56px; border-radius:6px; background:#fff !important; padding:0; }
 
-/* ===== Accueil en apps : une tuile par module, sans menu à gauche ===== */
-.apps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin: 16px 0 22px; }
-.app-tuile { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 20px 14px 18px; background: var(--blanc); border: 1px solid var(--bord); border-radius: var(--rayon); color: var(--texte); transition: border-color .15s, box-shadow .15s; }
-.app-tuile:hover { border-color: var(--primaire-moyen); box-shadow: var(--ombre-2); color: var(--texte); text-decoration: none; }
-.app-icone { width: 60px; height: 60px; margin-bottom: 12px; border-radius: 14px; background: var(--primaire-clair); color: var(--primaire); display: grid; place-items: center; }
-.app-icone svg { width: 30px; height: 30px; }
-.app-tuile strong { font-size: 15px; font-weight: 600; line-height: 1.25; }
-.app-tuile small { margin-top: 4px; font-size: 12.5px; line-height: 1.35; color: var(--texte-3); }
-.app-badge { position: absolute; top: 10px; right: 8px; }
+/* ===== Accueil : barre du haut et page sans menu à gauche ===== */
 /* Sans menu à gauche, la page prend toute la largeur et reste centrée */
 body:not(:has(nav.menu)) { --largeur-menu: 0px; }
 body.avec-barre:not(:has(nav.menu)) .app > main { padding-left: max(36px, calc((100% - 1280px) / 2)); padding-right: max(36px, calc((100% - 1280px) / 2)); }
@@ -1198,32 +1190,103 @@ nav.menu .logo-app svg { width: 19px; height: 19px; }
 .choix-site { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 12px 0 0; font-size: 13px; }
 .choix-site .selecteur-site { flex-direction: row; align-items: center; gap: 10px; margin: 0; color: var(--texte-2); font-size: 13px; font-weight: 500; text-transform: none; letter-spacing: 0; }
 .choix-site .selecteur-site select { width: auto; max-width: 340px; background: var(--blanc); color: var(--texte); border-color: var(--bord-2); }
-@media (max-width: 1100px) { .apps { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 960px) {
   body.avec-barre:not(:has(nav.menu)) .app > main { padding-left: 16px; padding-right: 16px; }
-  .apps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
-  .apps { gap: 10px; margin: 14px 0 18px; }
-  .app-tuile { padding: 14px 4px 12px; }
-  .app-icone { width: 52px; height: 52px; margin-bottom: 8px; }
-  .app-tuile strong { font-size: 11.5px; } .app-tuile small { display: none; }
-  .app-badge { top: 4px; right: 4px; font-size: 10.5px; padding: 1px 6px; }
   .barre-sortie span { display: none; } .barre-sortie svg { display: block; } .barre-sortie .barre-bouton { padding: 6px; }
 }
-.entete-page + .apps, .choix-site + .apps { margin-top: 8px; }
 nav.menu .selecteur-site + .marque { padding-top: 8px; }
 
-/* Accueil avec tableau de bord : les apps en petit à gauche, les chiffres à droite */
-.accueil { display: grid; grid-template-columns: 228px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 8px; }
-.accueil-corps > :first-child { margin-top: 0; }
-.accueil .apps { position: sticky; top: calc(var(--hauteur-barre) + var(--hauteur-onglets) + 16px); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
-.accueil .app-tuile { padding: 11px 3px 10px; }
-.accueil .app-icone { width: 36px; height: 36px; margin-bottom: 6px; border-radius: 9px; }
-.accueil .app-icone svg { width: 20px; height: 20px; }
-.accueil .app-tuile strong { max-width: 100%; font-size: 12px; overflow-wrap: break-word; }
-.accueil .app-tuile small { display: none; }
-.accueil .app-badge { position: static; margin-top: 5px; font-size: 10.5px; padding: 1px 6px; }
+/* ===== Accueil « bureau » : fond d'écran, heure, chiffres du jour, recherche et une icône de couleur par app ===== */
+:is(.bureau, .choix-fond button)[data-fond="saone"], body:has(.bureau[data-fond="saone"]) { --ciel: #173a78; --c1: #143368; --c2: #102a57; --c3: #0c2146; --c4: #081833; --verre: rgba(7,20,46,.72); --barre: #0b1d40; }
+:is(.bureau, .choix-fond button)[data-fond="nuit"], body:has(.bureau[data-fond="nuit"]) { --ciel: #262b35; --c1: #20252e; --c2: #1a1e26; --c3: #14171d; --c4: #0e1014; --verre: rgba(10,12,16,.72); --barre: #12151a; }
+:is(.bureau, .choix-fond button)[data-fond="potager"], body:has(.bureau[data-fond="potager"]) { --ciel: #1d4d3b; --c1: #194434; --c2: #14382b; --c3: #0f2c22; --c4: #0a2018; --verre: rgba(6,26,19,.72); --barre: #0b271d; }
+main:has(.bureau) { overflow-x: clip; }
+/* Le fond va d'un bord à l'autre de la fenêtre et remonte sous la barre du haut */
+.bureau { position: relative; margin: -22px calc(50% - 50vw) 0; padding: 40px max(36px, calc(50vw - 740px)) 56px; background: var(--ciel); color: #fff; }
+.accueil-seul .bureau { min-height: calc(100dvh - var(--hauteur-barre) - var(--hauteur-onglets)); }
+main:has(.accueil-seul) { padding-bottom: 0; }
+.bureau-fond { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bureau-fond path:nth-child(1) { fill: var(--c1); } .bureau-fond path:nth-child(2) { fill: var(--c2); } .bureau-fond path:nth-child(3) { fill: var(--c3); } .bureau-fond path:nth-child(4) { fill: var(--c4); }
+.bureau-grille { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 32px; align-items: start; }
+.bureau.avec-apercu .bureau-grille { grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; }
+.avec-apercu .bureau-grille > * { grid-column: 2; }
+.avec-apercu .bureau-grille > .bureau-apercu { grid-column: 1; grid-row: 1 / span 4; }
+.bureau-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+.bureau-titre { flex: 1 1 300px; min-width: 0; }
+.bureau h2 { margin: 0; color: #fff; font-size: 34px; line-height: 1.15; font-weight: 600; }
+.bureau .sous { margin: 6px 0 0; color: #dbe4f3; font-size: 15px; }
+.bureau-outils { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.bureau-avis > :last-child { margin-bottom: 0; }
+.bureau .choix-site { margin: 0; } .bureau .choix-site .selecteur-site { min-width: 0; max-width: 100%; } .bureau .choix-site select { min-width: 0; flex: 1 1 auto; } .bureau .choix-site .selecteur-site, .bureau .choix-site > a { color: #fff; }
+.choix-fond { display: flex; }
+.choix-fond button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: none; border: 0; }
+.choix-fond button:hover { background: none; }
+.choix-fond span { width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); background: var(--ciel); }
+.choix-fond [aria-pressed="true"] span { border-color: #fff; box-shadow: 0 0 0 2px var(--c4), 0 0 0 4px #fff; }
+.horloge time { display: block; font-size: 40px; line-height: 1; font-weight: 500; font-variant-numeric: tabular-nums; }
+.horloge span { display: block; margin-top: 6px; font-size: 15px; }
+.bureau-tete .horloge { text-align: right; } .avec-apercu .bureau-tete .horloge { display: none; }
+.bureau-apercu { display: grid; gap: 16px; }
+.bureau-carte { padding: 18px 20px; border: 1px solid rgba(255,255,255,.16); border-radius: 16px; background: var(--verre); }
+.bureau-carte.horloge time { font-size: 60px; } .bureau-carte.horloge span { margin-top: 10px; font-size: 16px; }
+.bureau-carte h3 { margin: 0 0 6px; color: #fff; font-size: 16px; font-weight: 600; }
+.bureau-carte a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 12px; padding: 5px 0; color: #fff; font-size: 14px; }
+.bureau-carte a:hover { color: #fff; } .bureau-carte a:hover span { text-decoration: underline; }
+.bureau-carte a strong { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bureau-carte .avec-detail span { font-weight: 600; font-size: 15px; } .bureau-carte .avec-detail strong { font-size: 15px; font-weight: 500; }
+.bureau-carte small { grid-column: 1 / -1; color: #d3dcec; font-size: 13px; }
+.bureau-recherche { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 18px; border-radius: 14px; background: #fff; color: var(--texte-2); }
+.bureau-recherche svg { flex: none; width: 21px; height: 21px; }
+.bureau-recherche input { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: none; font-size: 16px; } .bureau-recherche input:focus { box-shadow: none; }
+.bureau-recherche:focus-within { box-shadow: 0 0 0 3px rgba(255,255,255,.55); }
+.bureau :is(a, button):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+.avec-apercu .apps { grid-template-columns: repeat(auto-fill, minmax(max(150px, 28%), 1fr)); }
+.app-tuile { position: relative; min-height: 164px; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 12px 16px; border-radius: 16px; background: #fff; color: var(--texte); text-align: center; transition: transform .15s; }
+.app-tuile:hover { color: var(--texte); text-decoration: none; transform: translateY(-2px); }
+.app-icone { flex: none; width: 72px; height: 72px; display: grid; place-items: center; border-radius: 18px; background: var(--app, #2563d9); color: #fff; }
+.app-icone svg { width: 36px; height: 36px; }
+.app-tuile strong { max-width: 100%; font-size: 16px; font-weight: 600; line-height: 1.25; overflow-wrap: break-word; }
+.app-badge { margin-top: -5px; }
+.apps-vide { grid-column: 1 / -1; margin: 0; font-size: 16px; }
+[data-app="conditionnement"], [data-app="devis"] { --app: #8a5a2b; } [data-app="livraisons"] { --app: #c2541b; } [data-app="allotissement"], [data-app="codes"] { --app: #5b4bb7; }
+[data-app="clients"] { --app: #0f766e; } [data-app="referentiels"], [data-app="reglages"] { --app: #3f4a5c; } [data-app="fournisseurs"], [data-app="menus"] { --app: #17663f; }
+[data-app="haccp"] { --app: #b3322a; } [data-app="gestions"], [data-app="gestion"], [data-app="siege"] { --app: #0b6a94; }
+.accueil-corps { margin-top: 28px; } .accueil-corps > .deux-colonnes:first-child h3 { margin-top: 0; }
+/* Sur l'accueil, la barre du haut prend la teinte du fond */
+body:has(.bureau) .barre-haut { background: var(--barre); border-bottom-color: transparent; }
+body:has(.bureau) :is(.identite strong, .identite span, .barre-haut .barre-bouton) { color: #fff; }
+@media (max-width: 960px) { body:has(.bureau) .barre-haut .recherche-rapide { background: none !important; border-color: rgba(255,255,255,.35); color: #fff; } }
+body:has(.bureau) .barre-haut .barre-bouton { background: none; border-color: rgba(255,255,255,.35); }
+body:has(.bureau) .onglets-travail { background: var(--barre); border-bottom-color: transparent; }
+body:has(.bureau) .onglet-travail:not(.actif) :is(a, button) { color: #dbe4f3; }
+body:has(.bureau) .onglet-travail:not(.actif):hover { background: rgba(255,255,255,.14); }
+body:has(.bureau) .barre-haut .barre-bouton:hover { background: rgba(255,255,255,.14); }
+@media (prefers-reduced-motion: reduce) { .app-tuile { transition: none; } .app-tuile:hover { transform: none; } }
+@media (max-width: 960px) { .bureau { padding-left: 16px; padding-right: 16px; } .bureau-tete .horloge { display: none; } .bureau.avec-apercu .bureau-grille { grid-template-columns: 230px minmax(0, 1fr); gap: 18px 20px; } }
+/* Téléphone : comme un écran d'accueil, chiffres en deux cartes puis les icônes à même le fond */
+@media (max-width: 700px) {
+  .bureau { padding: 20px 16px 72px; }
+  .choix-fond { position: absolute; left: 0; right: 0; bottom: -60px; justify-content: center; }
+  .bureau.avec-apercu .bureau-grille { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .bureau-grille > *, .avec-apercu .bureau-grille > *, .avec-apercu .bureau-grille > .bureau-apercu { grid-column: 1; grid-row: auto; }
+  .bureau-grille { gap: 16px; }
+  .bureau-tete { gap: 10px 12px; } .bureau-titre { flex-basis: 180px; } .bureau h2 { font-size: 26px; } .bureau .sous { font-size: 14px; }
+  .bureau-tete .horloge, .avec-apercu .bureau-tete .horloge { display: block; order: 1; } .bureau-outils { order: 2; width: 100%; justify-content: space-between; }
+  .horloge time { font-size: 36px; } .horloge span { font-size: 13px; }
+  .bureau-apercu { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; } .bureau-apercu .horloge { display: none; }
+  .bureau-carte { padding: 12px 14px; } .bureau-carte h3 { font-size: 14px; margin-bottom: 2px; } .bureau-carte a { font-size: 13px; padding: 4px 0; } .bureau-carte a strong { font-size: 16px; }
+  .bureau-carte .avec-detail span { font-size: 13px; } .bureau-carte .avec-detail strong { font-size: 13px; } .bureau-carte small { display: none; }
+  .apps, .avec-apercu .apps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 4px; }
+  .app-tuile, .app-tuile:hover { min-height: 116px; gap: 9px; padding: 4px 0; background: none; color: #fff; }
+  .app-icone { width: 66px; height: 66px; } .app-icone svg { width: 33px; height: 33px; }
+  .app-tuile strong { font-size: 13px; }
+  .app-badge { margin-top: -3px; font-size: 11px; padding: 1px 6px; }
+}
+@media print { .bureau { margin: 0; padding: 0; min-height: 0 !important; background: none; color: inherit; } .bureau-fond, .bureau .horloge, .bureau-apercu { display: none; } .bureau h2, .bureau .sous { color: var(--texte); } }
+
 .accueil .gs-kpi { margin: 0; }
 .accueil .ligne:has(> .selecteur-mois) { align-items: center; }
 .accueil .deux-colonnes { grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); }
@@ -1237,15 +1300,10 @@ main:has(> .accueil, > * > .accueil) > * { max-width: var(--largeur-page); }
 body.avec-barre:not(:has(nav.menu)) .app > main:has(> .accueil, > * > .accueil) { padding-left: max(36px, calc((100% - var(--largeur-page)) / 2)); padding-right: max(36px, calc((100% - var(--largeur-page)) / 2)); }
 @media (min-width: 701px) { .accueil .grille:has(.stat) { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }
 @media (min-width: 1200px) { .accueil .gs-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 1100px) { .accueil { grid-template-columns: 112px minmax(0, 1fr); gap: 16px; } .accueil .apps { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 960px) { body.avec-barre:not(:has(nav.menu)) .app > main:has(> .accueil, > * > .accueil) { padding-left: 16px; padding-right: 16px; } }
 @media (max-width: 700px) {
-  .accueil { grid-template-columns: minmax(0, 1fr); }
-  .accueil .apps { position: static; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .accueil .app-tuile { padding: 8px 0; } .accueil .app-tuile strong { font-size: 10px; }
   .accueil .gs-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
-@media print { .accueil { display: block; } }
 
 /* Commandes reçues : prévisionnel */
 .previsionnel { display:flex; flex-direction:column; gap:16px; }

@@ -8,7 +8,6 @@ import AxesAmelioration from "@/components/gestion/AxesAmelioration";
 import Kpi from "@/components/gestion/Kpi";
 import ChoixSite from "@/components/ChoixSite";
 import Accueil from "@/components/Accueil";
-import GrilleApps from "@/components/GrilleApps";
 import { voitResultats } from "@/lib/droits";
 import { espaceGestion } from "@/lib/espaces";
 import GraphiqueCout from "@/components/gestion/GraphiqueCout";
@@ -25,7 +24,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const espace = await espaceGestion(u, site);
   const choix = u.role !== "GESTION" && <div className="choix-site no-print"><ChoixSite u={u} site={site} />{u.role === "ADMIN" && <Link href="/admin">Vue consolidée de tous les sites</Link>}</div>;
   // Code sans module de gestion (cuisine centrale seule) : ou compte qui ne voit pas les résultats : ses apps, sans indicateurs
-  if (site.modules.length === 0 || !voitResultats(u.role === "CUISINE" ? u.droits : [])) return <><h2>{site.nom}</h2><p className="sous">{site.type}</p>{sp.module === "ferme" && <div className="alerte">Votre compte n&apos;ouvre pas ce module.</div>}{choix}<GrilleApps espace={espace} /></>;
+  if (site.modules.length === 0 || !voitResultats(u.role === "CUISINE" ? u.droits : [])) return <Accueil espace={espace} titre={site.nom} sous={site.type} avis={<>{sp.module === "ferme" && <div className="alerte">Votre compte n&apos;ouvre pas ce module.</div>}{choix}</>} />;
   const analyses = await analysesMensuelles(site.id, mois), a = analyses.at(-1)!, serie = serieMensuelle(analyses);
   const al = alertes(a, site);
   const [rappel, aEnvoyer, axes] = await Promise.all([rappelFactureRepas(site), decadesAEnvoyer(site.id), axesDuSite(site, analyses)]);
@@ -41,14 +40,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     { nom: "Frais (provisions comprises)", v: a.fraisHT, budget: a.budget.FRAIS, lien: `${b}/compte?mois=${mois}` },
   ];
   return (
-    <>
-      <div className="entete-page">
-        <div><h2>Tableau de bord</h2><p className="sous">{site.nom} · {libelleMois(mois)}</p></div>
-        <Link className="bouton second" href={`${b}/rapport?debut=${mois.slice(0, 4)}-01&fin=${mois}`}>Rapport depuis janvier</Link>
-      </div>
-      {sp.module === "ferme" && <div className="alerte">Ce module n&apos;est pas ouvert pour votre code de gestion. Adressez-vous à l&apos;administrateur.</div>}
-      {choix}
-      <Accueil espace={espace}>
+    <Accueil espace={espace} titre={site.nom} sous={`Tableau de bord · ${libelleMois(mois)}`}
+      actions={<Link className="bouton second" href={`${b}/rapport?debut=${mois.slice(0, 4)}-01&fin=${mois}`}>Rapport depuis janvier</Link>}
+      avis={<>{sp.module === "ferme" && <div className="alerte">Ce module n&apos;est pas ouvert pour votre code de gestion. Adressez-vous à l&apos;administrateur.</div>}{choix}</>}>
       <SelecteurMois mois={mois} base={b} />
       <div className="gs-kpis">
         <Kpi titre="Repas servis" valeur={a.repas.toLocaleString("fr-FR")} detail={a.moyenneJour !== null ? `${Math.round(a.moyenneJour).toLocaleString("fr-FR")} par jour sur ${a.jours} jour(s)` : "aucune saisie"} />
@@ -101,7 +95,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </table>
       </details>
       {al.length > 0 && <div className="alerte"><strong>Points d'attention</strong><ul>{al.map((x) => <li key={x}>{x}</li>)}</ul></div>}
-      </Accueil>
-    </>
+    </Accueil>
   );
 }

@@ -69,3 +69,13 @@ export function appsTelephone(e: EspaceApps, max = 3): AppModule[] {
   const choisies = new Set([...v.filter((a) => a.principale), ...v.filter((a) => !a.principale)].slice(0, max));
   return v.filter((a) => choisies.has(a));
 }
+
+const sansAccent = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** Recherche de l'accueil : les apps dont le nom, la description ou une page contient tous les mots ; d'abord celles dont le nom correspond. */
+export function chercherApps(apps: AppModule[], q: string): AppModule[] {
+  const mots = sansAccent(q).split(/\s+/).filter(Boolean);
+  if (!mots.length) return apps;
+  const contientTout = (t: string) => { const s = sansAccent(t); return mots.every((m) => s.includes(m)); };
+  const parNom = apps.filter((a) => contientTout(a.titre));
+  return [...parNom, ...apps.filter((a) => !parNom.includes(a) && contientTout([a.titre, a.detail, ...a.pages.map((p) => p.titre)].join(" ")))];
+}

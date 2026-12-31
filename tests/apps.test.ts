@@ -1,7 +1,8 @@
 // Apps de l'accueil : app et page de menu retrouvées d'après l'adresse affichée.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appsTelephone, appsVisibles, sousOnglets, trouverPage, type AppModule, type EspaceApps } from "../lib/apps";
+import { appsTelephone, appsVisibles, chercherApps, sousOnglets, trouverPage, type AppModule, type EspaceApps } from "../lib/apps";
+import { fondValide } from "../lib/fond-accueil";
 
 const page = (href: string, plus = {}) => ({ href, titre: href, icone: "accueil", ...plus });
 const app = (cle: string, pages: AppModule["pages"], plus = {}): AppModule => ({ cle, titre: cle, icone: "accueil", detail: "", pages, ...plus });
@@ -47,4 +48,22 @@ test("sous-onglets : un par groupe de pages, avec sa première page", () => {
   assert.deepEqual(sousOnglets(gestion), [{ titre: "Compte", href: "/g/compte" }, { titre: "Pilotage", href: "/g/budget" }]);
   assert.deepEqual(sousOnglets(app("un", [page("/a", { onglet: "Seul" })])), []);
   assert.deepEqual(sousOnglets(apps[0]), []);
+});
+
+test("recherche de l'accueil : sans accents, par nom d'abord, puis par page", () => {
+  const liste = [
+    app("commandes", [page("/a", { titre: "Prévisionnel" })], { titre: "Commandes fournisseurs" }),
+    app("cuisine", [page("/b", { titre: "Commandes reçues" })], { titre: "Production" }),
+  ];
+  const cles = (q: string) => chercherApps(liste, q).map((a) => a.cle);
+  assert.deepEqual(cles("  "), ["commandes", "cuisine"]);
+  assert.deepEqual(cles("previsionnel"), ["commandes"]);
+  assert.deepEqual(chercherApps([...liste].reverse(), "commandes").map((a) => a.cle), ["commandes", "cuisine"]);
+  assert.deepEqual(cles("zzz"), []);
+});
+
+test("fond d'écran : une valeur inconnue revient au fond par défaut", () => {
+  assert.equal(fondValide("potager"), "potager");
+  assert.equal(fondValide("url(x)"), "saone");
+  assert.equal(fondValide(undefined), "saone");
 });

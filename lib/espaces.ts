@@ -2,6 +2,7 @@
 import type { SiteGestion } from "@prisma/client";
 import { accueilUtilisateur, peut, sitesAttribues, type UtilisateurConnecte } from "./auth";
 import type { AppModule, EspaceApps, PageApp } from "./apps";
+import type { ContexteHaccp } from "./haccp";
 import { gestionsDevis } from "./acces-devis";
 import { cuisineCourante, gestionActive } from "./contexte";
 import { db } from "./db";
@@ -16,6 +17,9 @@ const LIBELLE_ROLE = { ADMIN: "Administrateur", CUISINE: "Cuisine centrale", ETA
 const fonctionDe = (u: UtilisateurConnecte) => libelleFonction(u.fonction) ?? LIBELLE_ROLE[u.role];
 const sigleDe = (nom: string) => nom.split(/\s+/).filter(Boolean).map((m) => m[0]).join("").slice(0, 2).toUpperCase();
 const p = (href: string, icone: string, titre: string, plus: Partial<PageApp> = {}): PageApp => ({ href, icone, titre, ...plus });
+
+/** Pages d'une même partie de l'app (voir PageApp.onglet). */
+const sous = (onglet: string, pages: PageApp[]) => pages.map((page) => ({ ...page, onglet }));
 
 /* ----- Apps communes à plusieurs espaces ----- */
 
@@ -90,21 +94,27 @@ const fournisseurs = (besoins: boolean): AppModule => ({
 });
 const haccp = (espace: string, temperaturesLivraison: boolean, nc: number): AppModule => {
   const h = `/haccp/${espace}`;
+  // Deux parties, pour que les douze pages tiennent dans la ligne d'onglets
+  const jour = (l: PageApp[]) => sous("Relevés du jour", l), suivi = (l: PageApp[]) => sous(`Suivi${nc ? ` (${nc})` : ""}`, l);
   return {
     cle: "haccp", titre: "HACCP", icone: "alerte", detail: "Températures, traçabilité, registre", badge: nc ? `${nc} NC` : undefined,
     pages: [
-      p(h, "accueil", "Tableau de bord HACCP"),
-      p(`${h}/receptions`, "panier", "Réception et lots"),
-      p(`${h}/temperatures`, "alerte", "Températures"),
-      p(`${h}/cuissons`, "production", "Cuissons et refroidissement"),
-      p(`${h}/plats-temoins`, "menus", "Plats témoins"),
-      p(`${h}/nettoyage`, "historique", "Nettoyage et désinfection"),
-      p(`${h}/tracabilite`, "cle", "Traçabilité"),
-      p(`${h}/non-conformites`, "alerte", `Non-conformités${nc ? ` (${nc})` : ""}`),
-      p(`${h}/controles`, "analyse", "Contrôles périodiques"),
-      ...(temperaturesLivraison ? [p(`${h}/livraisons`, "livraison", "Températures de livraison")] : []),
-      p(`${h}/registre`, "recettes", "Registre imprimable"),
-      p(`${h}/parametres`, "parametres", "Paramétrage HACCP"),
+      ...jour([
+        p(h, "accueil", "Tableau de bord HACCP"),
+        p(`${h}/receptions`, "panier", "Réception et lots"),
+        p(`${h}/temperatures`, "alerte", "Températures"),
+        p(`${h}/cuissons`, "production", "Cuissons et refroidissement"),
+        p(`${h}/plats-temoins`, "menus", "Plats témoins"),
+        p(`${h}/nettoyage`, "historique", "Nettoyage et désinfection"),
+      ]),
+      ...suivi([
+        p(`${h}/tracabilite`, "cle", "Traçabilité"),
+        p(`${h}/non-conformites`, "alerte", `Non-conformités${nc ? ` (${nc})` : ""}`),
+        p(`${h}/controles`, "analyse", "Contrôles périodiques"),
+        ...(temperaturesLivraison ? [p(`${h}/livraisons`, "livraison", "Températures de livraison")] : []),
+        p(`${h}/registre`, "recettes", "Registre imprimable"),
+        p(`${h}/parametres`, "parametres", "Paramétrage HACCP"),
+      ]),
     ],
   };
 };
@@ -297,8 +307,7 @@ export async function espaceGestion(u: UtilisateurConnecte, site: SiteGestion): 
   const NOMS: Record<string, string> = { effectifs: "effectifs", achats: "achats", stocks: "stocks", personnel: "paie", ventes: "ventes", factures: "factures" };
   const ouvertes = Object.keys(NOMS).filter((x) => m(x) && saisies.some(([cle]) => cle === x));
   const reglages = p(`${b}/reglages`, "parametres", "Réglages du site");
-  // Une seule app pour le compte, le pilotage et les saisies : un sous-onglet pour chacun
-  const sous = (onglet: string, pages: PageApp[]) => pages.map((page) => ({ ...page, onglet }));
+  // Une seule app pour le compte, le pilotage et les saisies : une partie pour chacun
   const pagesGestion = [
     ...(compteOuvert ? sous("Compte du mois", [p(`${b}/compte`, "analyse", "Compte du mois"), ...(m("personnel") ? [personnel] : []), ...(cessionsOuvertes ? [cessions] : []), p(`${b}/compte/n-1`, "historique", "Chiffres N-1")]) : []),
     ...(m("pilotage") ? sous("Pilotage", [p(`${b}/budget`, "budget", "Budget"), p(`${b}/rapport`, "recettes", "Rapport et EGalim"), reglages]) : []),
@@ -346,4 +355,13 @@ export async function espaceCourant(u: UtilisateurConnecte): Promise<EspaceApps>
   const site = await gestionActive(u);
   if (site) return espaceGestion(u, site);
   return u.role === "DIRECTEUR" ? espaceDirection(u) : espaceEquipe(u);
+}
+
+/** HACCP ouvert seul (sans gestion ouverte) : ses pages, et l'accueil ramène à la gestion du site ou à la cuisine centrale. */
+export async function espaceHaccpSeul(ctx: ContexteHaccp): Promise<EspaceApps> {
+  const [nc, logo] = await Promise.all([db.haccpNonConformite.count({ where: { espace: ctx.espace, statut: "OUVERTE" } }), adresseLogo()]);
+  return {
+    contexte: `${ctx.u.nom} · HACCP ${ctx.nom}`, accueil: ctx.cuisine ? "/" : `/gestion/${ctx.siteId}`, nom: "HACCP", sousTitre: ctx.nom, sigle: "H", logo, estProfil: false,
+    apps: [haccp(ctx.espace, ctx.cuisine, nc)],
+  };
 }

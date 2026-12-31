@@ -6,7 +6,6 @@ import "@fontsource/ibm-plex-sans/700.css";
 import type { Metadata } from "next";
 import "./globals.css";
 import Aide from "@/components/Aide";
-import Ergonomie from "@/components/Ergonomie";
 import PageSociete from "@/components/PageSociete";
 import SiteVitrine from "@/components/SiteVitrine";
 import TableauxMobiles from "@/components/TableauxMobiles";
@@ -30,7 +29,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const bloque = etat.type === "inconnue" || etat.type === "suspendue";
   return (
     <html lang="fr">
-      <body>{etat.type === "racine" ? <SiteVitrine /> : bloque ? <PageSociete etat={etat} /> : children}<Ergonomie /><TableauxMobiles />{!bloque && <Aide />}</body>
+      <body>{etat.type === "racine" ? <SiteVitrine /> : bloque ? <PageSociete etat={etat} /> : children}<TableauxMobiles />{!bloque && <Aide />}</body>
     </html>
   );
 }

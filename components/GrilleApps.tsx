@@ -6,7 +6,7 @@ import { useState } from "react";
 import { chercherApps, type AppModule } from "@/lib/apps";
 import Icone from "./Icone";
 
-// Accueil : une recherche et une tuile par app ouverte à la personne. Chaque app s'ouvre dans son onglet, avec son menu à gauche.
+// Accueil : une recherche et une tuile par app ouverte à la personne. Chaque app s'ouvre dans son onglet, avec ses pages en dessous.
 // La couleur de l'icône est propre à chaque app (app/globals.css, « .app-tuile[data-app=…] »).
 export default function GrilleApps({ apps }: { apps: AppModule[] }) {
   const [q, setQ] = useState("");

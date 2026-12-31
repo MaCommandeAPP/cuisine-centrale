@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
-/** Bouton qui ouvre une petite liste (Créer, Afficher, Ouvrir…) ; se ferme au clic ailleurs, au choix d'un lien ou avec Échap. */
-export default function Menu({ titre, etiquette, principal = false, children }: { titre: React.ReactNode; etiquette?: string; principal?: boolean; children: React.ReactNode }) {
+/** Bouton qui ouvre une petite liste (Créer, Afficher, Ouvrir…) ; se ferme au clic ailleurs, au choix d'un lien ou avec Échap. classe : autre apparence du bouton. */
+export default function Menu({ titre, etiquette, principal = false, classe, children }: { titre: React.ReactNode; etiquette?: string; principal?: boolean; classe?: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const fermer = (e: Event) => {
@@ -26,5 +26,5 @@ export default function Menu({ titre, etiquette, principal = false, children }: 
     liste.style.top = `${haut}px`;
     liste.style.left = `${Math.max(8, Math.min(b.right - liste.offsetWidth, document.documentElement.clientWidth - liste.offsetWidth - 8))}px`;
   };
-  return <details ref={ref} className="menu-bouton" onToggle={placer}><summary className={`bouton${principal ? "" : " second"}`} aria-label={etiquette}>{titre}</summary><div className="menu-liste">{children}</div></details>;
+  return <details ref={ref} className="menu-bouton" onToggle={placer}><summary className={classe ?? `bouton${principal ? "" : " second"}`} aria-label={etiquette} title={classe ? etiquette : undefined}>{titre}</summary><div className="menu-liste">{children}</div></details>;
 }
